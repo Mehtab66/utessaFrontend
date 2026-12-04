@@ -1,7 +1,9 @@
 import LogoLoader from '../../shared/ui/LogoLoader'
+import { AddColumnButton, ColumnMenu, useColumnPicker } from '../../shared/ui/TableColumns'
+import { ActionMenu } from '../crm/ui'
 export function PageHeader({ title, subtitle, right }) {
   return (
-    <div className="mb-6 rounded-[16px] border border-mist-200 bg-white p-5">
+    <div className="mb-6 rounded-[5px] border border-mist-200 bg-white p-5">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div className="max-w-3xl">
           <h1 className="m-0 text-[clamp(28px,3vw,36px)] font-bold tracking-[-0.03em] text-brand-950">{title}</h1>
@@ -15,7 +17,7 @@ export function PageHeader({ title, subtitle, right }) {
 
 export function Panel({ title, right, children, className = '' }) {
   return (
-    <section className={`flex min-w-0 flex-col gap-4 rounded-[16px] border border-mist-200 bg-white p-[22px] ${className}`}>
+    <section className={`flex min-w-0 flex-col gap-4 rounded-[5px] border border-mist-200 bg-white p-[22px] ${className}`}>
       {(title || right) && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           {title ? <h2 className="m-0 text-xl font-bold tracking-[-0.02em] text-brand-950">{title}</h2> : <span />}
@@ -29,7 +31,7 @@ export function Panel({ title, right, children, className = '' }) {
 
 export function Kpi({ label, value, sub }) {
   return (
-    <div className="rounded-[16px] border border-mist-200 bg-white p-4">
+    <div className="rounded-[5px] border border-mist-200 bg-white p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="text-[12px] font-semibold text-mist-500">{label}</div>
         <span className="inline-flex h-2.5 w-2.5 rounded-full bg-brand-600" />
@@ -95,9 +97,9 @@ export function Cols({ rows }) {
       {rows.map((row) => (
         <div key={row.label} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
           <b className="font-mono text-sm text-brand-950">{row.value}</b>
-          <span className="flex h-28 w-full items-end rounded-[10px] bg-mist-50 px-1.5 pb-1">
+          <span className="flex h-28 w-full items-end rounded-[5px] bg-mist-50 px-1.5 pb-1">
             <i
-              className="block w-full rounded-[6px] bg-brand-600"
+              className="block w-full rounded-[5px] bg-brand-600"
               style={{ height: `${(row.value / max) * 100}%`, minHeight: row.value ? 4 : 0 }}
             />
           </span>
@@ -108,27 +110,42 @@ export function Cols({ rows }) {
   )
 }
 
-export function DataTable({ columns, rows, empty = 'No rows yet.', onRowClick, loading = false }) {
+/**
+ * Platform table. With a tableKey ("platform-…"), super admins pick its columns for the whole platform
+ * with the + at the end of the column titles and the ⋯ menu on each title.
+ */
+export function DataTable({ columns: pageColumns, rows, empty = 'No rows yet.', onRowClick, loading = false, tableKey, defaultColumns, columnTabs }) {
+  const picker = useColumnPicker({ tableKey, catalog: pageColumns, defaultColumns })
+  const columns = picker.columns
+  const extra = picker.canEdit ? 1 : 0
   return (
-    <div className="overflow-hidden rounded-[14px] border border-mist-200 bg-white">
+    <div className="overflow-hidden rounded-[5px] border border-mist-200 bg-white">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] border-collapse text-left">
           <thead>
             <tr className="bg-mist-25">
-              {columns.map((col) => (
+              {columns.map((col, i) => (
                 <th
                   key={col.key}
                   className={`border-b border-mist-200 px-3 py-3 text-[12px] font-semibold text-mist-500 ${col.num ? 'text-right' : ''}`}
                 >
-                  {col.label}
+                  <span className="inline-flex items-center gap-1">
+                    {col.label}
+                    {picker.canEdit && !col.locked && <ColumnMenu picker={picker} col={col} index={i} ActionMenu={ActionMenu} />}
+                  </span>
                 </th>
               ))}
+              {picker.canEdit && (
+                <th className="sticky right-0 z-[1] w-[52px] border-b border-l border-mist-200 bg-mist-25 p-0">
+                  <AddColumnButton catalog={pageColumns} tabs={columnTabs || [{ key: 'details', label: 'Columns' }]} keys={picker.keys} onToggle={picker.toggle} />
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {!rows.length && (
               <tr>
-                <td colSpan={columns.length} className="px-3 py-8 text-center text-sm text-mist-500">{loading ? <LogoLoader label={empty} /> : empty}</td>
+                <td colSpan={columns.length + extra} className="px-3 py-8 text-center text-sm text-mist-500">{loading ? <LogoLoader label={empty} /> : empty}</td>
               </tr>
             )}
             {rows.map((row) => (
@@ -157,6 +174,7 @@ export function DataTable({ columns, rows, empty = 'No rows yet.', onRowClick, l
                     {col.render ? col.render(row) : row[col.key] ?? '—'}
                   </td>
                 ))}
+                {picker.canEdit && <td className="sticky right-0 border-b border-l border-mist-100 bg-white" />}
               </tr>
             ))}
           </tbody>
@@ -168,7 +186,7 @@ export function DataTable({ columns, rows, empty = 'No rows yet.', onRowClick, l
 
 export function EmptyNote({ children }) {
   return (
-    <div className="rounded-[12px] border border-dashed border-mist-200 bg-mist-25 px-4 py-5 text-sm leading-relaxed text-mist-500">
+    <div className="rounded-[5px] border border-dashed border-mist-200 bg-mist-25 px-4 py-5 text-sm leading-relaxed text-mist-500">
       {children}
     </div>
   )

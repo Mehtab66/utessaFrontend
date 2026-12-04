@@ -1,10 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Alert, Button, ConfirmModal, DataTable, Field, Modal, PromptModal, SearchInput, Toolbar, fmtDate, useToast,
+  Alert, Button, ConfirmModal, DataTable, Field, Modal, PromptModal, SearchInput, Toolbar, bulkResult, deleteAction, fmtDate, useToast,
 } from '../crm/ui'
 import Icon from '../../shared/ui/Icon'
 import { ops } from './opsApi'
-import { DocumentText, LinkButton, UploadModal, fmtSize, useFileViewer } from './opsShared'
+import { folderIconStyle } from './profileLayout'
+import { DocumentText, UploadModal, fileMatches, fmtSize, searchHit, useFileViewer } from './opsShared'
+
+const PANEL_KEY = 'utessa.libraryPanel.collapsed'
+const VIEW_KEY = 'utessa.libraryView'
+/* The top of the folder tree, by library */
+const ROOT_NAMES = { RESOURCES: 'Practice resources', TRAINING: 'Training library', VENDOR: 'All files' }
+/* Square icon button, same as on the profile's collapsed folder rail */
+const RAIL_BTN = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-mist-500 transition-colors hover:bg-mist-50 hover:text-ink-950'
 
 const TRAINING_TYPES = [
   ['guide', 'Training guide'], ['sop', 'Step-by-step procedure (SOP)'], ['check', 'Checklist'], ['quiz', 'Quiz with answer key'],
@@ -109,7 +117,7 @@ function DraftModal({ open, space, folders, folderId, onClose, onSaved }) {
             <Field field={{ name: 'name', label: 'Document name *' }} value={draft.name} onChange={(x) => setDraft((d) => ({ ...d, name: x }))} />
             <Field field={{ name: 'text', label: 'Text (lines starting with “# ” are headings)', type: 'textarea', rows: 18 }} value={draft.text} onChange={(x) => setDraft((d) => ({ ...d, text: x }))} />
           </div>
-          <div className="max-h-[60vh] overflow-y-auto rounded-[12px] border border-mist-200 bg-mist-25 p-4">
+          <div className="max-h-[60vh] overflow-y-auto rounded-[5px] border border-mist-200 bg-mist-25 p-4">
             <p className="m-0 mb-2 text-[12px] font-semibold text-mist-600">Preview</p>
             <DocumentText text={draft.text} />
           </div>
@@ -119,7 +127,7 @@ function DraftModal({ open, space, folders, folderId, onClose, onSaved }) {
   )
 }
 
-function pathOf(folders, id) {
+export function pathOf(folders, id) {
   const out = []
   let cur = folders.find((f) => f.id === id)
   const seen = new Set()
@@ -135,7 +143,7 @@ function pathOf(folders, id) {
  * Folder tree + file list for one library: RESOURCES, TRAINING, or a vendor's VENDOR cabinet.
  * Readers can browse and open; editors can add folders, upload, write drafts, rename, move and delete.
  */
-export default function LibraryBrowser({ space, vendorId, writer = false, extraColumns = [], onChange }) {
+export default function LibraryBrowser({ space, vendorId, writer = false, extraColumns = [], onChange, focus }) {
   const [folders, setFolders] = useState([])
   const [files, setFiles] = useState([])
   const [canEdit, setCanEdit] = useState(false)
@@ -153,6 +161,16 @@ export default function LibraryBrowser({ space, vendorId, writer = false, extraC
   const [editText, setEditText] = useState(null)
   const [toast, showToast] = useToast()
   const viewer = useFileViewer()
+  // Folder panel collapsed to a narrow rail; remembered on this device (shared by vendor files, Training and Resources)
+  const [railOnly, setRailOnly] = useState(() => { try { return localStorage.getItem(PANEL_KEY) === '1' } catch { return false } })
+  const setPanel = (collapsed) => {
+    setRailOnly(collapsed)
+    try { localStorage.setItem(PANEL_KEY, collapsed ? '1' : '0') } catch { /* private window: just don't remember */ }
+  }
+
+  // Grid (folder and file tiles) or List (the table); remembered on this device
+  const [viewMode, setViewModeState] = useState(() => { try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid' } catch { return 'grid' } })
+  const setViewMode = (v) => { setViewModeState(v); try { localStorage.setItem(VIEW_KEY, v) } catch { /* private window: just don't remember */ } }
 
   async function load() {
     setLoading(true)
@@ -170,6 +188,13 @@ export default function LibraryBrowser({ space, vendorId, writer = false, extraC
     }
   }
   useEffect(() => { load() }, [space, vendorId]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Another part of the page asked to show one folder (focus = { folderId, n }; n changes on every request)
+  useEffect(() => {
+    if (!focus) return
+    setCurrent(focus.folderId || null)
+    setQ('')
+    if (focus.folderId) setOpen((o) => ({ ...o, ...Object.fromEntries(pathOf(folders, focus.folderId).map((x) => [x.id, true])) }))
+  }, [focus]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kids = (pid) => folders.filter((f) => (f.parentId || null) === (pid || null))
   const descendants = (id) => [id, ...kids(id).flatMap((k) => descendants(k.id))]
@@ -177,11 +202,13 @@ export default function LibraryBrowser({ space, vendorId, writer = false, extraC
   const path = current ? pathOf(folders, current) : []
 
   const shown = useMemo(() => {
-    if (q.trim()) return files.filter((f) => `${f.name} ${f.docType || ''}`.toLowerCase().includes(q.toLowerCase()))
+    // Search: every detail of a file (name, type, category, notes, uploader, dates) and the folder it sits in
+    if (q.trim()) return files.filter((f) => fileMatches(f, q, [f.folderId ? pathOf(folders, f.folderId).map((x) => x.name).join(' ') : '']))
     return files.filter((f) => (f.folderId || null) === (current || null))
-  }, [files, current, q])
+  }, [files, folders, current, q])
 
-  const subfolders = q.trim() ? [] : kids(current)
+  // While searching, the folder cards show the folders whose name matches (anywhere in the tree)
+  const subfolders = q.trim() ? folders.filter((f) => searchHit(q, [f.name])) : kids(current)
 
   const tree = []
   ;(function walk(pid, depth) {
@@ -208,18 +235,49 @@ export default function LibraryBrowser({ space, vendorId, writer = false, extraC
     ...extraColumns,
     { key: 'sizeBytes', label: 'Size', render: (f) => fmtSize(f.sizeBytes), sortValue: (f) => f.sizeBytes || 0 },
     { key: 'updatedAt', label: 'Updated', render: (f) => fmtDate(f.updatedAt) },
-    {
-      key: 'actions', label: '', sortable: false,
-      render: (f) => (
-        <span className="flex justify-end gap-1">
-          <a className="rounded-md px-2 py-1 text-[12.5px] font-semibold text-brand-700 hover:bg-brand-50" href={ops.fileUrl(f.id, true)}>Download</a>
-          {canEdit && f.written && <LinkButton onClick={async () => { try { const t = await ops.fileText(f.id); setEditText({ ...t }) } catch (e) { showToast(e.message, 'error') } }}>Edit</LinkButton>}
-          {canEdit && <LinkButton onClick={() => setRename({ file: f })}>Rename</LinkButton>}
-          {canEdit && <LinkButton onClick={() => setMove({ file: f, target: f.folderId || '' })}>Move</LinkButton>}
-          {canEdit && <LinkButton tone="danger" onClick={() => setConfirm({ file: f })}>Delete</LinkButton>}
-        </span>
-      ),
-    },
+  ]
+  // Tick files on the left; the bar above the table shows what you can do with them
+  const tickedFileActions = (sel) => {
+    const f = sel.length === 1 ? sel[0] : null
+    return [
+      f && { label: 'Download', href: ops.fileUrl(f.id, true), download: true },
+      canEdit && f?.written && { label: 'Edit text', tone: 'primary', onClick: async () => { try { const t = await ops.fileText(f.id); setEditText({ ...t }) } catch (e) { showToast(e.message, 'error') } } },
+      canEdit && f && { label: 'Rename', onClick: () => setRename({ file: f }) },
+      canEdit && f && { label: 'Move', onClick: () => setMove({ file: f, target: f.folderId || '' }) },
+      canEdit && deleteAction(sel, {
+        one: sel[0].name, many: 'files', message: 'This cannot be undone.', remove: (x) => ops.deleteFile(x.id),
+        after: (r) => { showToast(bulkResult('deleted', r), r.failed ? 'error' : undefined); load() },
+      }),
+    ]
+  }
+
+  const rootName = ROOT_NAMES[space] || 'All files'
+  const go = (id) => { setCurrent(id); setQ('') }
+  // Items directly inside a folder (its subfolders and files), shown under each folder tile
+  const itemsIn = (id) => kids(id).length + files.filter((x) => x.folderId === id).length
+  const emptyText = q.trim()
+    ? 'No files or folders match this search.'
+    : canEdit ? (writer ? 'This folder is empty. Upload a file or write a draft.' : 'This folder is empty. Upload a file.') : 'This folder is empty.'
+
+  /* ••• menu items. Locked (built-in) folders can be opened but not renamed, moved or deleted. */
+  const folderActions = (f, withOpen = false) => [
+    ...(withOpen ? [{ label: 'Open', icon: 'folderOpen', onClick: () => go(f.id) }] : []),
+    ...(canEdit ? [{ label: 'New folder inside', icon: 'plus', onClick: () => { go(f.id); setNewFolder(true) } }] : []),
+    ...(canEdit && !f.locked ? [
+      { label: 'Rename', icon: 'edit', onClick: () => setRename({ folder: f }) },
+      { label: 'Move', icon: 'arrowRight', onClick: () => setMove({ folder: f, target: f.parentId || '' }) },
+      { label: 'Delete', icon: 'trash', danger: true, onClick: () => setConfirm({ folder: f }) },
+    ] : []),
+  ]
+  const fileActions = (f) => [
+    { label: 'Open', icon: 'note', onClick: () => viewer.open(f) },
+    { label: 'Download', icon: 'download', href: ops.fileUrl(f.id, true) },
+    ...(canEdit && f.written ? [{ label: 'Edit text', icon: 'edit', onClick: async () => { try { const t = await ops.fileText(f.id); setEditText({ ...t }) } catch (e) { showToast(e.message, 'error') } } }] : []),
+    ...(canEdit ? [
+      { label: 'Rename', icon: 'edit', onClick: () => setRename({ file: f }) },
+      { label: 'Move', icon: 'arrowRight', onClick: () => setMove({ file: f, target: f.folderId || '' }) },
+      { label: 'Delete', icon: 'trash', danger: true, onClick: () => setConfirm({ file: f }) },
+    ] : []),
   ]
 
   const folderOptions = (exclude) => folders
@@ -230,64 +288,144 @@ export default function LibraryBrowser({ space, vendorId, writer = false, extraC
     <div>
       <Alert>{error}</Alert>
       <Alert tone="error">{viewer.error}</Alert>
-      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="self-start rounded-[12px] border border-mist-200 bg-white p-2">
-          <p className="m-0 px-2 pb-1 pt-1.5 text-[12px] font-semibold text-mist-600">Folders</p>
-          <button type="button" onClick={() => { setCurrent(null); setQ('') }} className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[13px] ${!current && !q ? 'bg-brand-50 font-semibold text-brand-800' : 'text-ink-950 hover:bg-mist-25'}`}>
-            <span>All folders</span><span className="text-[11.5px] text-mist-500">{files.length}</span>
-          </button>
-          {tree.map(({ f, depth, hasKids, isOpen }) => (
-            <div key={f.id} className="flex items-center" style={{ paddingLeft: depth * 14 }}>
-              <button type="button" aria-label={isOpen ? `Collapse ${f.name}` : `Expand ${f.name}`} onClick={() => setOpen((o) => ({ ...o, [f.id]: !isOpen }))} className={`flex h-6 w-5 shrink-0 items-center justify-center text-mist-400 ${hasKids ? '' : 'invisible'}`}>
-                <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} className="h-3 w-3" />
-              </button>
-              <button type="button" onClick={() => { setCurrent(f.id); setQ('') }} className={`flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] ${current === f.id && !q ? 'bg-brand-50 font-semibold text-brand-800' : 'text-ink-950 hover:bg-mist-25'}`}>
-                <span className="truncate">{f.name}</span><span className="text-[11.5px] text-mist-500">{countIn(f.id) || ''}</span>
-              </button>
+      {/* Toolbar: search, grid / list, and the editor buttons */}
+      <Toolbar
+        right={(
+          <>
+            <div className="inline-flex rounded-lg bg-mist-100 p-0.5" role="group" aria-label="View">
+              {[['grid', 'grid', 'Grid view'], ['list', 'list', 'List view']].map(([v, icon, label]) => (
+                <button key={v} type="button" onClick={() => setViewMode(v)} aria-pressed={viewMode === v} aria-label={label} title={label} className={`flex h-7 w-8 items-center justify-center rounded-md transition ${viewMode === v ? 'bg-white text-ink-950 shadow-[0_1px_2px_rgba(17,20,58,0.1)]' : 'text-mist-500 hover:text-ink-950'}`}>
+                  <Icon name={icon} className="h-4 w-4" />
+                </button>
+              ))}
             </div>
-          ))}
-        </aside>
-        <div className="min-w-0">
-          <Toolbar
-            right={canEdit && (
+            {canEdit && (
               <>
                 <Button variant="secondary" size="sm" onClick={() => setNewFolder(true)}><Icon name="plus" className="h-3.5 w-3.5" /> Folder</Button>
                 {writer && <Button variant="secondary" size="sm" onClick={() => setDrafting(true)}><Icon name="sparkles" className="h-3.5 w-3.5" /> Write with AI</Button>}
                 <Button size="sm" onClick={() => setUploading(true)}><Icon name="upload" className="h-3.5 w-3.5" /> Upload</Button>
               </>
             )}
-          >
-            <SearchInput value={q} onChange={setQ} placeholder="Search all files…" />
-          </Toolbar>
-          {!q.trim() && (
-            <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[13px]">
-              <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setCurrent(null)}>All folders</button>
-              {path.map((p) => (
-                <span key={p.id} className="flex items-center gap-1.5"><span className="text-mist-400">›</span><button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setCurrent(p.id)}>{p.name}</button></span>
-              ))}
-              {current && canEdit && (() => {
-                const f = folders.find((x) => x.id === current)
-                return f && !f.locked ? (
-                  <span className="ml-2 flex gap-1">
-                    <LinkButton onClick={() => setRename({ folder: f })}>Rename</LinkButton>
-                    <LinkButton onClick={() => setMove({ folder: f, target: f.parentId || '' })}>Move</LinkButton>
-                    <LinkButton tone="danger" onClick={() => setConfirm({ folder: f })}>Delete folder</LinkButton>
-                  </span>
-                ) : null
-              })()}
-            </div>
-          )}
-          {subfolders.length > 0 && (
-            <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              {subfolders.map((f) => (
-                <button key={f.id} type="button" onClick={() => setCurrent(f.id)} className="flex items-center justify-between gap-2 rounded-[12px] border border-mist-200 bg-white px-3.5 py-2.5 text-left transition-colors hover:border-brand-300">
-                  <span className="flex min-w-0 items-center gap-2"><Icon name="list" className="h-4 w-4 shrink-0 text-mist-500" /><span className="truncate text-[13.5px] font-semibold text-ink-950">{f.name}</span></span>
-                  <span className="text-[12px] text-mist-500">{countIn(f.id)} file{countIn(f.id) === 1 ? '' : 's'}</span>
+          </>
+        )}
+      >
+        <SearchInput value={q} onChange={setQ} placeholder="Search files, folders, types, notes…" />
+      </Toolbar>
+
+      {/* One card: folder tree on the left (light grey), folders and files on the right (white) */}
+      <div className={`grid rounded-[5px] border border-mist-200 bg-white lg:min-h-[420px] ${railOnly ? 'lg:grid-cols-[52px_minmax(0,1fr)]' : 'lg:grid-cols-[260px_minmax(0,1fr)]'}`}>
+        {railOnly ? (
+          <aside className="hidden flex-col items-center gap-1 rounded-l-[5px] border-r border-mist-200 bg-mist-25 p-2 lg:flex">
+            <button type="button" onClick={() => setPanel(false)} aria-label="Expand folders" title="Expand folders" className={RAIL_BTN}>
+              <Icon name="chevronsRight" className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={() => go(null)} aria-label={rootName} title={`${rootName} · ${files.length}`} className={`${RAIL_BTN} ${!current && !q ? 'bg-brand-50 text-brand-700' : ''}`}>
+              <Icon name="home" className="h-4 w-4" />
+            </button>
+            <span className="my-1 h-px w-6 bg-mist-200" />
+            {kids(null).map((f) => {
+              const here = current && pathOf(folders, current).some((p) => p.id === f.id)
+              return (
+                <button key={f.id} type="button" onClick={() => go(f.id)} aria-label={f.name} title={`${f.name} · ${countIn(f.id)} file${countIn(f.id) === 1 ? '' : 's'}`} className={`${RAIL_BTN} ${here && !q ? 'bg-brand-50' : ''}`}>
+                  <Icon name="folder" className="h-4 w-4" style={folderIconStyle()} />
                 </button>
-              ))}
-            </div>
+              )
+            })}
+          </aside>
+        ) : null}
+        <aside className={`rounded-t-[5px] border-b border-mist-200 bg-mist-25 p-2 lg:rounded-l-[5px] lg:rounded-tr-none lg:border-b-0 lg:border-r ${railOnly ? 'lg:hidden' : ''}`}>
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={() => go(null)} className={`flex min-w-0 flex-1 items-center rounded-lg px-3 py-2 text-left text-[14px] ${!current && !q ? 'bg-brand-50 font-semibold text-brand-800' : 'font-medium text-ink-950 hover:bg-mist-50'}`}>
+              <span className="truncate">{rootName}</span>
+            </button>
+            <button type="button" onClick={() => setPanel(true)} aria-label="Collapse folders" title="Collapse folders" className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-md text-mist-500 transition-colors hover:bg-mist-50 hover:text-ink-950 lg:flex">
+              <Icon name="chevronsLeft" className="h-4 w-4" />
+            </button>
+          </div>
+          {tree.map(({ f, depth, hasKids, isOpen }) => {
+            const active = current === f.id && !q
+            return (
+              <div key={f.id} className={`group flex items-center rounded-lg ${active ? 'bg-brand-50' : 'hover:bg-mist-50'}`} style={{ paddingLeft: 4 + depth * 18 }}>
+                <button type="button" aria-label={isOpen ? `Collapse ${f.name}` : `Expand ${f.name}`} onClick={() => setOpen((o) => ({ ...o, [f.id]: !isOpen }))} className={`flex h-8 w-5 shrink-0 items-center justify-center text-mist-500 ${hasKids ? '' : 'invisible'}`}>
+                  <svg viewBox="0 0 10 10" className={`h-2 w-2 transition-transform ${isOpen ? 'rotate-90' : ''}`} aria-hidden="true"><path d="M3 1.5 7.5 5 3 8.5z" fill="currentColor" /></svg>
+                </button>
+                <button type="button" onClick={() => go(f.id)} className={`flex min-w-0 flex-1 items-center gap-2 py-2 pr-1 text-left text-[14px] ${active ? 'font-semibold text-brand-800' : 'text-ink-950'}`}>
+                  <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                  <span className="text-[12px] font-normal text-mist-500">{countIn(f.id) || ''}</span>
+                </button>
+                <DotsMenu label={`Actions for ${f.name}`} items={folderActions(f)} />
+              </div>
+            )
+          })}
+        </aside>
+
+        <div className="min-w-0 p-4">
+          {/* Where you are (a search shows matches from every folder instead) */}
+          <p className="m-0 mb-3 flex flex-wrap items-center gap-1.5 text-[13px]">
+            {q.trim()
+              ? <span className="text-mist-600">Results for “{q.trim()}” in every folder</span>
+              : (
+                <>
+                  <button type="button" className={path.length ? 'font-semibold text-brand-700 hover:underline' : 'font-semibold text-ink-950'} onClick={() => go(null)}>{rootName}</button>
+                  {path.map((p, i) => (
+                    <span key={p.id} className="flex items-center gap-1.5">
+                      <span className="text-mist-400">›</span>
+                      <button type="button" className={i === path.length - 1 ? 'font-semibold text-ink-950' : 'font-semibold text-brand-700 hover:underline'} onClick={() => go(p.id)}>{p.name}</button>
+                    </span>
+                  ))}
+                </>
+              )}
+          </p>
+
+          {viewMode === 'grid' ? (
+            loading ? <p className="m-0 py-10 text-center text-sm text-mist-600">Loading…</p>
+              : subfolders.length + shown.length === 0 ? <p className="m-0 py-10 text-center text-sm text-mist-600">{emptyText}</p>
+                : (
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
+                    {subfolders.map((f) => (
+                      <div key={f.id} className="group relative rounded-[5px] hover:bg-mist-25">
+                        <button type="button" onClick={() => go(f.id)} title={f.name} className="flex w-full flex-col items-center px-2 pb-3 pt-4 text-center">
+                          <FolderGlyph />
+                          <span className="mt-2 line-clamp-2 text-[13.5px] leading-snug text-ink-950">{f.name}</span>
+                          <span className="mt-0.5 text-[12px] font-semibold text-brand-700">{itemsIn(f.id)} item{itemsIn(f.id) === 1 ? '' : 's'}</span>
+                          {q.trim() && f.parentId && <span className="mt-0.5 line-clamp-1 text-[11px] text-mist-500">in {pathOf(folders, f.parentId).map((x) => x.name).join(' › ')}</span>}
+                        </button>
+                        <span className="absolute right-1 top-1"><DotsMenu label={`Actions for ${f.name}`} items={folderActions(f, true)} /></span>
+                      </div>
+                    ))}
+                    {shown.map((f) => (
+                      <div key={f.id} className="group relative rounded-[5px] hover:bg-mist-25">
+                        <button type="button" onClick={() => viewer.open(f)} title={f.name} className="flex w-full flex-col items-center px-2 pb-3 pt-4 text-center">
+                          <FileGlyph file={f} />
+                          <span className="mt-2 line-clamp-2 break-words text-[13.5px] leading-snug text-ink-950">{f.name}</span>
+                          {q.trim() && <span className="mt-0.5 line-clamp-1 text-[11px] text-mist-500">in {f.folderId ? pathOf(folders, f.folderId).map((x) => x.name).join(' › ') : rootName}</span>}
+                        </button>
+                        <span className="absolute right-1 top-1"><DotsMenu label={`Actions for ${f.name}`} items={fileActions(f)} /></span>
+                      </div>
+                    ))}
+                  </div>
+                )
+          ) : (
+            <>
+              {subfolders.length > 0 && (
+                <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {subfolders.map((f) => (
+                    <button key={f.id} type="button" onClick={() => go(f.id)} className="flex items-center justify-between gap-2 rounded-[5px] border border-mist-200 bg-white px-3.5 py-2.5 text-left transition-colors hover:border-brand-300">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Icon name="folder" className="h-4 w-4 shrink-0" style={folderIconStyle()} />
+                        <span className="min-w-0">
+                          <span className="block truncate text-[13.5px] font-semibold text-ink-950">{f.name}</span>
+                          {q.trim() && f.parentId && <span className="block truncate text-[11.5px] text-mist-500">in {pathOf(folders, f.parentId).map((x) => x.name).join(' › ')}</span>}
+                        </span>
+                      </span>
+                      <span className="text-[12px] text-mist-500">{itemsIn(f.id)} item{itemsIn(f.id) === 1 ? '' : 's'}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <DataTable columns={columns} actions={tickedFileActions} rows={shown} loading={loading} empty={emptyText} />
+            </>
           )}
-          <DataTable columns={columns} rows={shown} loading={loading} empty={q.trim() ? 'No files match.' : canEdit ? (writer ? 'No files in this folder yet. Upload one or write a draft.' : 'No files in this folder yet. Upload one.') : 'No files in this folder yet.'} />
         </div>
       </div>
 
@@ -362,7 +500,7 @@ export default function LibraryBrowser({ space, vendorId, writer = false, extraC
         {editText && (
           <div className="grid gap-4 lg:grid-cols-2">
             <Field field={{ name: 'text', label: 'Text (lines starting with “# ” are headings)', type: 'textarea', rows: 20 }} value={editText.text} onChange={(x) => setEditText((t) => ({ ...t, text: x }))} />
-            <div className="max-h-[60vh] overflow-y-auto rounded-[12px] border border-mist-200 bg-mist-25 p-4"><DocumentText text={editText.text} /></div>
+            <div className="max-h-[60vh] overflow-y-auto rounded-[5px] border border-mist-200 bg-mist-25 p-4"><DocumentText text={editText.text} /></div>
           </div>
         )}
       </Modal>
@@ -385,6 +523,85 @@ export default function LibraryBrowser({ space, vendorId, writer = false, extraC
       {viewer.node}
       {toast}
     </div>
+  )
+}
+
+/** "•••" button with a small menu of actions. Closes on a choice, an outside click or Esc. Hidden when there are no actions. */
+function DotsMenu({ label, items }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
+  }, [open])
+  if (!items.length) return null
+  return (
+    <span ref={ref} className="relative inline-flex">
+      <button
+        type="button"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e) => { e.stopPropagation(); setOpen((o) => !o) }}
+        className={`flex h-7 w-7 items-center justify-center rounded-md text-mist-400 transition hover:bg-mist-100 hover:text-ink-950 ${open ? 'bg-mist-100 text-ink-950' : ''}`}
+      >
+        <svg viewBox="0 0 16 16" className="h-4 w-4" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.4" /><circle cx="8" cy="8" r="1.4" /><circle cx="13" cy="8" r="1.4" /></svg>
+      </button>
+      {open && (
+        <div role="menu" className="menu-surface absolute right-0 top-8 z-40 min-w-[180px]">
+          {items.map((it) => {
+            const cls = `menu-item text-left ${it.danger ? 'text-danger-600' : ''}`
+            const body = <><Icon name={it.icon} className="h-4 w-4 shrink-0" />{it.label}</>
+            return it.href
+              ? <a key={it.label} role="menuitem" href={it.href} className={`${cls} no-underline`} onClick={() => setOpen(false)}>{body}</a>
+              : <button key={it.label} role="menuitem" type="button" className={cls} onClick={(e) => { e.stopPropagation(); setOpen(false); it.onClick() }}>{body}</button>
+          })}
+        </div>
+      )}
+    </span>
+  )
+}
+
+/** Large yellow folder for the grid view */
+function FolderGlyph() {
+  return (
+    <svg viewBox="0 0 64 52" className="h-[52px] w-[64px]" aria-hidden="true">
+      <path d="M4 9a4 4 0 0 1 4-4h15.5a4 4 0 0 1 2.9 1.2L31 11h25a4 4 0 0 1 4 4v3H4z" fill="#E5AE3A" />
+      <rect x="4" y="15" width="56" height="34" rx="4" fill="#F4C653" />
+    </svg>
+  )
+}
+
+/* File kinds by extension or type: the short label and colour on the file icon */
+const FILE_KINDS = [
+  [/\.pdf$|application\/pdf/i, 'PDF', '#D92D20'],
+  [/\.docx?$|msword|wordprocessing/i, 'DOC', '#2563EB'],
+  [/\.(xlsx?|csv)$|spreadsheet|ms-excel|text\/csv/i, 'XLS', '#16A34A'],
+  [/\.pptx?$|presentation|powerpoint/i, 'PPT', '#D97706'],
+  [/\.(png|jpe?g|gif|webp|heic|bmp|svg)$|^image\//i, 'IMG', '#7C3AED'],
+  [/\.txt$|text\/plain/i, 'TXT', '#64748B'],
+]
+function fileKind(f) {
+  if (f.written) return ['DOC', '#1E8E94'] // written in the app
+  const hay = `${f.name || ''} ${f.contentType || ''}`
+  const hit = FILE_KINDS.find(([re]) => re.test(f.name || '') || re.test(f.contentType || '') || re.test(hay))
+  return hit ? [hit[1], hit[2]] : ['FILE', '#64748B']
+}
+
+/** Page icon with a coloured file-type label (PDF, DOC, XLS…) for the grid view */
+function FileGlyph({ file }) {
+  const [label, color] = fileKind(file)
+  return (
+    <svg viewBox="0 0 48 56" className="h-[52px] w-[45px]" aria-hidden="true">
+      <path d="M9 2h21l13 13v37a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#fff" stroke="#A3A9C2" strokeWidth="1.5" />
+      <path d="M30 2v11a2 2 0 0 0 2 2h11" fill="none" stroke="#A3A9C2" strokeWidth="1.5" />
+      <rect x="2" y="30" width={label.length > 3 ? 32 : 28} height="13" rx="2" fill={color} />
+      <text x={label.length > 3 ? 18 : 16} y="39.6" textAnchor="middle" fontSize="8" fontWeight="700" fill="#fff" fontFamily="inherit">{label}</text>
+    </svg>
   )
 }
 

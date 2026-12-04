@@ -415,7 +415,7 @@ export default function SignupPage() {
           height: 50px;
           width: 100%;
           border: 1px solid #DEE1EE;
-          border-radius: 8px;
+          border-radius: 5px;
           background: #fff;
           color: #1B1F4B;
           font: inherit;
@@ -487,7 +487,7 @@ export default function SignupPage() {
           height: 52px;
           padding: 0 14px 0 46px;
           border: 1px solid #DCE8FA;
-          border-radius: 10px;
+          border-radius: 5px;
           background: #EEF4FD;
           color: #11143A;
           font-family: var(--font-sans);
@@ -570,7 +570,7 @@ export default function SignupPage() {
           height: 52px;
           margin-top: 12px;
           border: 0;
-          border-radius: 8px;
+          border-radius: 5px;
           background: #1B1F4B;
           color: white;
           font: inherit;
@@ -593,7 +593,7 @@ export default function SignupPage() {
           flex-direction: column;
           justify-content: flex-end;
           overflow: hidden;
-          border-radius: 24px;
+          border-radius: 5px;
           min-height: 560px;
           background: #11143A;
           box-shadow:
@@ -665,7 +665,7 @@ export default function SignupPage() {
           align-items: center;
           gap: 8px;
           padding: 8px 12px;
-          border-radius: 6px;
+          border-radius: 5px;
           background: rgba(255,255,255,0.88);
           color: #1B1F4B;
           font-size: 13px;
@@ -704,7 +704,7 @@ export default function SignupPage() {
           margin-top: 10px;
           padding: 8px 10px;
           border: 1px solid #EAECFC;
-          border-radius: 10px;
+          border-radius: 5px;
           background: #FAFBFE;
           min-height: 118px;
         }
@@ -779,7 +779,7 @@ export default function SignupPage() {
           max-width: 260px;
           padding: 9px 10px;
           border: 1px solid rgba(27, 31, 75, 0.12);
-          border-radius: 10px;
+          border-radius: 5px;
           background: #1B1F4B;
           color: #fff;
           font-size: 11.5px;

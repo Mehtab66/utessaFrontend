@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Alert, Avatar, Button, DataTable, Kpi, PageHeader, Pill, Segmented, Toolbar, useToast } from '../crm/ui'
+import { Alert, Avatar, Button, DataTable, FilterSelect, PageHeader, Pill, SearchInput, Toolbar, useToast } from '../crm/ui'
 import { roleLabel } from '../../shared/security/roles'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { tc } from './timeclockApi'
-import { PeriodNav, SheetStatus, fmtDateTime, fmtMins, todayIn } from './tcShared'
+import { PeriodNav, SHEET_STATUS, SheetStatus, fmtDateTime, fmtMins, matchSearch, todayIn } from './tcShared'
 
 /** Every team member's timesheet for one pay period: review, approve (one by one or all submitted). */
 export default function ApprovalsPage() {
@@ -16,6 +16,7 @@ export default function ApprovalsPage() {
   const [tz, setTz] = useState('UTC')
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('all')
+  const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
   const [toast, showToast] = useToast()
 
@@ -32,17 +33,23 @@ export default function ApprovalsPage() {
   useEffect(() => { load() }, [load])
 
   const rows = useMemo(() => {
+    // Search: name, role, timesheet status (as shown) and "still clocked in"
     const list = (data?.rows || []).map((r) => ({ ...r, id: r.userId }))
+      .filter((r) => matchSearch(q, [r.name, (r.roleName || roleLabel(r.role)), SHEET_STATUS[r.status]?.label, r.hasOpenEntry ? 'still clocked in' : null]))
     if (filter === 'submitted') return list.filter((r) => r.status === 'SUBMITTED')
     if (filter === 'open') return list.filter((r) => r.status === 'OPEN' || r.status === 'REJECTED')
+    if (filter === 'approved') return list.filter((r) => r.status === 'APPROVED')
     return list
-  }, [data, filter])
+  }, [data, filter, q])
 
   const counts = useMemo(() => {
     const c = { SUBMITTED: 0, APPROVED: 0, OPEN: 0, REJECTED: 0, paid: 0, ot: 0 }
     ;(data?.rows || []).forEach((r) => { c[r.status] += 1; c.paid += r.totals.paidMinutes; c.ot += r.totals.overtimeMinutes })
     return c
   }, [data])
+
+  const shownSubmitted = rows.filter((r) => r.status === 'SUBMITTED').length
+  const narrowed = Boolean(q.trim()) || filter !== 'all'
 
   const goPeriod = (start) => {
     const next = new URLSearchParams(params)
@@ -54,7 +61,8 @@ export default function ApprovalsPage() {
   // Approve every submitted timesheet you're allowed to approve (not your own unless you're the owner).
   async function approveAllSubmitted() {
     const isOwner = String(user?.role || '').toUpperCase() === 'OWNER'
-    const targets = (data?.rows || []).filter((r) => r.status === 'SUBMITTED' && !r.hasOpenEntry && (isOwner || r.userId !== user?.userId))
+    // Only the timesheets shown (a search or filter hides the rest), so nothing you can't see gets approved
+    const targets = rows.filter((r) => r.status === 'SUBMITTED' && !r.hasOpenEntry && (isOwner || r.userId !== user?.userId))
     if (!targets.length) return
     setBusy(true)
     let ok = 0
@@ -80,12 +88,13 @@ export default function ApprovalsPage() {
     {
       key: 'name',
       label: 'Person',
+      locked: true,
       render: (r) => (
         <span className="flex items-center gap-2.5">
           <Avatar name={r.name} size="sm" />
           <span>
             <span className="block font-semibold">{r.name}</span>
-            <span className="block text-[12px] text-mist-500">{roleLabel(r.role)}</span>
+            <span className="block text-[12px] text-mist-500">{(r.roleName || roleLabel(r.role))}</span>
           </span>
         </span>
       ),
@@ -117,6 +126,8 @@ export default function ApprovalsPage() {
     {
       key: 'open',
       label: '',
+      locked: true,
+      end: true,
       sortable: false,
       align: 'right',
       render: (r) => <Button size="sm" variant="secondary" onClick={(e) => { e.stopPropagation(); navigate(`/app/timeclock/timesheet?user=${r.userId}&period=${data.periodStart}`) }}>Review</Button>,
@@ -134,30 +145,32 @@ export default function ApprovalsPage() {
         )}
       />
       <Alert>{error}</Alert>
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Kpi label="Waiting for approval" value={counts.SUBMITTED} tone={counts.SUBMITTED ? 'blue' : 'gray'} onClick={() => setFilter('submitted')} />
-        <Kpi label="Approved" value={counts.APPROVED} tone="teal" />
-        <Kpi label="Not submitted or sent back" value={counts.OPEN + counts.REJECTED} tone="gray" onClick={() => setFilter('open')} />
-        <Kpi label="Team paid hours" value={fmtMins(counts.paid)} tone={counts.ot ? 'amber' : 'gray'} hint={counts.ot ? `${fmtMins(counts.ot)} overtime` : 'No overtime'} />
-      </div>
       <Toolbar
         right={(
-          <Button onClick={approveAllSubmitted} disabled={busy || !counts.SUBMITTED}>
-            {busy ? 'Approving…' : 'Approve all submitted'}
+          <Button onClick={approveAllSubmitted} disabled={busy || !shownSubmitted}>
+            {busy ? 'Approving…' : narrowed ? `Approve ${shownSubmitted} shown` : 'Approve all submitted'}
           </Button>
         )}
       >
-        <Segmented
-          value={filter}
-          onChange={setFilter}
-          options={[{ value: 'all', label: 'Everyone' }, { value: 'submitted', label: 'Waiting' }, { value: 'open', label: 'Not submitted' }]}
+        <SearchInput value={q} onChange={setQ} placeholder="Search name, role, status…" />
+        <FilterSelect
+          label="Status"
+          value={filter === 'all' ? 'ALL' : filter}
+          onChange={(v) => setFilter(v === 'ALL' ? 'all' : v)}
+          allLabel="Everyone"
+          allCount={data?.rows?.length ?? 0}
+          options={[
+            { value: 'submitted', label: 'Waiting for approval', count: counts.SUBMITTED },
+            { value: 'approved', label: 'Approved', count: counts.APPROVED },
+            { value: 'open', label: 'Not submitted or sent back', count: counts.OPEN + counts.REJECTED },
+          ]}
         />
       </Toolbar>
       <DataTable
         columns={columns}
         rows={rows}
         loading={!data && !error}
-        empty="Nobody matches this filter."
+        empty={q.trim() ? 'Nobody matches this search or this filter.' : 'Nobody matches this filter.'}
         onRowClick={(r) => navigate(`/app/timeclock/timesheet?user=${r.userId}&period=${data.periodStart}`)}
       />
     </div>

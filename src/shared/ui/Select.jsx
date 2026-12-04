@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom'
  * - The list renders in a portal so it is never clipped by scrolling containers or modals,
  *   and opens upward when there's no room below.
  * - `renderValue(label, option)` customises what the closed trigger shows (used by filter chips).
+ * - `<option data-count={4}>` shows a count on the right of that choice in the open list.
  */
 
 function optionText(children) {
@@ -27,7 +28,7 @@ function readOptions(children) {
     if (!isValidElement(child)) return
     if (child.type === 'option') {
       const label = optionText(child.props.children)
-      out.push({ value: child.props.value !== undefined ? String(child.props.value) : label, label, disabled: !!child.props.disabled })
+      out.push({ value: child.props.value !== undefined ? String(child.props.value) : label, label, disabled: !!child.props.disabled, count: child.props['data-count'] })
     } else if (child.type === 'optgroup') {
       out.push(...readOptions(child.props.children))
     } else if (child.props?.children) {
@@ -209,6 +210,7 @@ export default function Select({
               className="menu-item justify-between"
             >
               <span className="min-w-0 truncate">{o.label || ' '}</span>
+              {o.count != null && <span className={`ml-auto shrink-0 pl-4 tabular-nums ${o.value === current ? 'font-semibold' : 'text-mist-500'}`}>{o.count}</span>}
               {o.value === current && (
                 <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-brand-600" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>
               )}

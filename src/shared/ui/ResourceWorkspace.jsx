@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import Select from './Select'
 import LogoLoader from './LogoLoader'
+import Icon from './Icon'
+import { ActionMenu, toneCell } from '../../features/crm/ui'
+import { AddColumnButton, useTableColumns } from './TableColumns'
 
 export function ResourceWorkspace({
   title,
   subtitle,
   addLabel,
-  columns,
+  columns: columnCatalog,
   rows,
   loading,
   error,
@@ -16,8 +19,108 @@ export function ResourceWorkspace({
   onEdit,
   onDelete,
   form,
+  statusField,
+  exportName = 'records',
+  searchFields = [],
+  searchPlaceholder = 'Search…',
+  // Practice-wide columns: tableKey turns it on; `columns` is then every column the table can show
+  tableKey,
+  defaultColumns,
+  columnTabs = [{ key: 'details', label: 'Details' }],
 }) {
+  const layout = useTableColumns(tableKey, columnCatalog, defaultColumns || columnCatalog.map((c) => c.key))
+  const allColumns = columnCatalog
+  const columns = tableKey ? layout.columns : columnCatalog
+  const toggleColumn = (key, on) => layout.save(on ? [...layout.keys, key] : layout.keys.filter((k) => k !== key)).catch(() => {})
+  const moveColumn = (key, dir) => {
+    const next = [...layout.keys]
+    const i = next.indexOf(key)
+    ;[next[i], next[i + dir]] = [next[i + dir], next[i]]
+    layout.save(next).catch(() => {})
+  }
   const [open, setOpen] = useState(false)
+  const [selected, setSelected] = useState([])
+  const [q, setQ] = useState('')
+
+  /* Search looks only at what the table shows (each column's text) plus the extra fields a page names in
+     `searchFields`, so private details that are not on screen (SSN, date of birth…) are never searchable. */
+  const needle = q.trim().toLowerCase()
+  const shownRows = !needle ? rows : rows.filter((r) => [
+    ...columns.map((col) => (col.csv ? col.csv(r) : r[col.key])),
+    ...searchFields.map((k) => r[k]),
+  ].some((v) => v !== null && v !== undefined && typeof v !== 'object' && String(v).toLowerCase().includes(needle)))
+  const [bulkStatus, setBulkStatus] = useState('')
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkMessage, setBulkMessage] = useState('')
+
+  // Drop selections for rows that are no longer in the list (after a refresh or delete)
+  useEffect(() => {
+    setSelected((s) => s.filter((id) => rows.some((r) => r.id === id)))
+  }, [rows])
+
+  // A search hides rows: unselect them, so a bulk action never touches records you can't see
+  useEffect(() => {
+    setSelected((s) => s.filter((id) => shownRows.some((r) => r.id === id)))
+  }, [q]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const selectedRows = rows.filter((r) => selected.includes(r.id))
+  const allChecked = shownRows.length > 0 && shownRows.every((r) => selected.includes(r.id))
+
+  /* Runs one action on every selected record, then reports how many worked. */
+  async function runBulk(label, fn) {
+    setBulkBusy(true)
+    setBulkMessage('')
+    let ok = 0
+    const failed = []
+    for (const row of selectedRows) {
+      try {
+        await fn(row)
+        ok++
+      } catch (err) {
+        failed.push(err.message || 'failed')
+      }
+    }
+    setBulkBusy(false)
+    setBulkStatus('')
+    setBulkMessage(`${label}: ${ok} of ${selectedRows.length} done${failed.length ? ` · ${failed.length} failed (${failed[0]})` : ''}`)
+    if (!failed.length) setSelected([])
+    await onRefresh()
+  }
+
+  /* Saves a record the same way the Edit form does, changing only the status field. */
+  function setStatus(value) {
+    const option = statusField.options.find((o) => String(o.value) === value)
+    if (!option) return
+    runBulk(`Status set to ${option.label}`, (row) => {
+      const values = form.fromRow(row)
+      Object.keys(values).forEach((k) => { if (k in row && typeof values[k] !== 'boolean') values[k] = row[k] ?? '' })
+      values[statusField.key] = option.value
+      return onEdit(row.id, values)
+    })
+  }
+
+  function deleteSelected() {
+    if (!window.confirm(`Delete ${selectedRows.length} record${selectedRows.length === 1 ? '' : 's'}? This cannot be undone.`)) return
+    runBulk('Deleted', (row) => onDelete(row.id))
+  }
+
+  function exportSelected() {
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+    const value = (col, r) => {
+      const v = col.csv ? col.csv(r) : r[col.key]
+      return v !== null && typeof v === 'object' ? '' : v
+    }
+    const csv = [
+      columns.map((c) => esc(c.label)).join(','),
+      ...selectedRows.map((r) => columns.map((c) => esc(value(c, r))).join(',')),
+    ].join('\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${exportName}-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
   const [editing, setEditing] = useState(null)
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -82,6 +185,7 @@ export function ResourceWorkspace({
       if (editing) await onEdit(editing.id, values)
       else await onCreate(values)
       setOpen(false)
+      setSelected([])
       await onRefresh()
     } catch (err) {
       setFormError(err.message || 'Could not save.')
@@ -118,61 +222,139 @@ export function ResourceWorkspace({
         </p>
       )}
 
-      <div className="overflow-hidden rounded-[12px] border border-mist-200 bg-white">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+        <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-mist-500" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" /><line x1="16.5" y1="16.5" x2="22" y2="22" />
+        </svg>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={searchPlaceholder}
+          aria-label={searchPlaceholder}
+          className="h-8 w-full rounded-lg border border-mist-200 bg-white pl-8 pr-3 text-[13px] outline-none transition placeholder:text-mist-500 hover:border-mist-300 focus:border-brand-400 focus:ring-4 focus:ring-brand-400/15"
+        />
+      </div>
+      </div>
+      {layout.error && (
+        <p className="mb-3 flex items-center justify-between gap-2 rounded-[5px] border border-danger-200 bg-danger-50 px-3 py-2 text-[13px] font-semibold text-warn" role="alert">
+          {layout.error}
+          <button type="button" className="text-[12.5px] font-semibold text-mist-600 hover:text-ink-950" onClick={layout.clearError}>Dismiss</button>
+        </p>
+      )}
+
+      {bulkMessage && (
+        <p className="mb-3 flex items-center justify-between gap-2 rounded-[5px] border border-mist-200 bg-white px-3 py-2 text-[13px] text-ink-950" role="status">
+          {bulkMessage}
+          <button type="button" className="text-[12.5px] font-semibold text-mist-600 hover:text-ink-950" onClick={() => setBulkMessage('')}>Dismiss</button>
+        </p>
+      )}
+
+      {selected.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[5px] border border-brand-100 bg-brand-50 px-3 py-2 text-[13px]">
+          <b className="text-navy">{selected.length} selected</b>
+          {selected.length === 1 && (
+            <button type="button" disabled={bulkBusy} onClick={() => openEdit(selectedRows[0])} className="min-h-8 rounded-lg border border-brand-600 bg-brand-600 px-2.5 text-[12.5px] font-semibold text-white hover:bg-brand-700 disabled:opacity-55">Edit</button>
+          )}
+          {statusField && (
+            <label className="inline-flex items-center gap-1.5">
+              <Select
+                aria-label={`Set ${statusField.label.toLowerCase()} for selected`}
+                className="min-h-8 rounded-lg border border-mist-300 bg-white px-2.5 text-[12.5px] font-semibold text-ink-950"
+                value={bulkStatus}
+                disabled={bulkBusy}
+                onChange={(e) => { setBulkStatus(e.target.value); setStatus(e.target.value) }}
+              >
+                <option value="">Set {statusField.label.toLowerCase()}…</option>
+                {statusField.options.map((o) => <option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}
+              </Select>
+            </label>
+          )}
+          <button type="button" disabled={bulkBusy} onClick={exportSelected} className="min-h-8 rounded-lg border border-mist-300 bg-white px-2.5 text-[12.5px] font-semibold text-ink-950 hover:bg-mist-25 disabled:opacity-55">Export CSV</button>
+          <button type="button" disabled={bulkBusy} onClick={deleteSelected} className="min-h-8 rounded-lg border border-danger-200 bg-white px-2.5 text-[12.5px] font-semibold text-danger-600 hover:bg-danger-50 disabled:opacity-55">Delete</button>
+          <button type="button" disabled={bulkBusy} onClick={() => setSelected([])} className="min-h-8 rounded-lg px-2.5 text-[12.5px] font-semibold text-brand-700 hover:bg-brand-100 disabled:opacity-55">Clear</button>
+          {bulkBusy && <span className="text-[12.5px] text-mist-600">Working…</span>}
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-[5px] border border-mist-200 bg-white">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="bg-mist-25">
-                {columns.map((col) => (
+                <th className="w-10 border-b border-mist-200 px-3 py-2.5">
+                  <input
+                    type="checkbox"
+                    className="h-[18px] w-[18px] cursor-pointer align-middle"
+                    aria-label="Select all"
+                    checked={allChecked}
+                    disabled={loading || shownRows.length === 0}
+                    onChange={(e) => setSelected(e.target.checked ? shownRows.map((r) => r.id) : [])}
+                  />
+                </th>
+                {columns.map((col, i) => (
                   <th
                     key={col.key}
-                    className="whitespace-nowrap border-b border-mist-200 px-3 py-2.5 text-[12px] font-semibold text-mist-600"
+                    className="group whitespace-nowrap border-b border-mist-200 px-3 py-2.5 text-[12px] font-semibold text-mist-600"
                   >
-                    {col.label}
+                    <span className="inline-flex items-center gap-1">
+                      {col.label}
+                      {layout.canEdit && !col.locked && (
+                        <span className="-my-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                          <ActionMenu
+                            label={`${col.label} column`}
+                            items={[
+                              { label: 'Move left', hidden: i === 0 || columns[i - 1]?.locked, onClick: () => moveColumn(col.key, -1) },
+                              { label: 'Move right', hidden: i === columns.length - 1, onClick: () => moveColumn(col.key, 1) },
+                              { label: 'Hide column', onClick: () => toggleColumn(col.key, false) },
+                            ]}
+                          />
+                        </span>
+                      )}
+                    </span>
                   </th>
                 ))}
-                <th className="border-b border-mist-200 px-3 py-2.5 text-right text-[12px] font-semibold text-mist-600">
-                  Actions
-                </th>
+                {layout.canEdit && (
+                  <th className="sticky right-0 z-[1] w-[52px] border-b border-l border-mist-200 bg-mist-25 p-0">
+                    <AddColumnButton catalog={allColumns} tabs={columnTabs} keys={layout.keys} onToggle={toggleColumn} />
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={columns.length + 1} className="px-3 py-8"><LogoLoader label="Loading…" /></td>
+                  <td colSpan={columns.length + (layout.canEdit ? 2 : 1)} className="px-3 py-8"><LogoLoader label="Loading…" /></td>
                 </tr>
               )}
-              {!loading && rows.length === 0 && (
+              {!loading && shownRows.length === 0 && (
                 <tr>
-                  <td colSpan={columns.length + 1} className="px-3 py-10 text-center text-sm text-mist-700">{empty}</td>
+                  <td colSpan={columns.length + (layout.canEdit ? 2 : 1)} className="px-3 py-10 text-center text-sm text-mist-700">{rows.length ? 'No records match this search.' : empty}</td>
                 </tr>
               )}
-              {!loading && rows.map((row) => (
-                <tr key={row.id} className="transition-colors hover:bg-mist-25">
-                  {columns.map((col) => (
-                    <td key={col.key} className="border-b border-mist-100 px-3 py-3 text-[13.5px] text-ink-950">
-                      {(() => {
-                        const v = col.render ? col.render(row) : row[col.key]
-                        return v === null || v === undefined || v === '' || v === '—' ? <span className="text-mist-300">—</span> : v
-                      })()}
-                    </td>
-                  ))}
-                  <td className="border-b border-mist-100 px-3 py-3 text-sm">
-                    <div className="flex justify-end gap-1">
-                      <button type="button" className="rounded-md px-2 py-1 text-[12.5px] font-semibold text-brand-700 transition-colors hover:bg-brand-50" onClick={() => openEdit(row)}>Edit</button>
-                      <button
-                        type="button"
-                        className="rounded-md px-2 py-1 text-[12.5px] font-semibold text-danger-600 transition-colors hover:bg-danger-50"
-                        onClick={async () => {
-                          if (!window.confirm('Delete this record?')) return
-                          await onDelete(row.id)
-                          await onRefresh()
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
+              {!loading && shownRows.map((row) => (
+                <tr key={row.id} className={`transition-colors ${selected.includes(row.id) ? 'bg-brand-50' : 'hover:bg-mist-25'}`}>
+                  <td className="border-b border-mist-100 px-3 py-3">
+                    <input
+                      type="checkbox"
+                      className="h-[18px] w-[18px] cursor-pointer align-middle"
+                      aria-label="Select row"
+                      checked={selected.includes(row.id)}
+                      onChange={(e) => setSelected((s) => (e.target.checked ? [...s, row.id] : s.filter((id) => id !== row.id)))}
+                    />
                   </td>
+                  {columns.map((col) => {
+                    const tone = toneCell(col.tone ? col.tone(row) : null)
+                    return (
+                      <td key={col.key} className={`border-b border-mist-100 px-3 py-3 text-[13.5px] text-ink-950 ${col.nowrap ? 'whitespace-nowrap' : ''} ${tone.className}`} style={tone.style}>
+                        {(() => {
+                          const v = col.render ? col.render(row) : row[col.key]
+                          return v === null || v === undefined || v === '' || v === '—' ? <span className="text-mist-300">—</span> : v
+                        })()}
+                      </td>
+                    )
+                  })}
+                  {layout.canEdit && <td className="sticky right-0 border-b border-l border-mist-100 bg-white" />}
                 </tr>
               ))}
             </tbody>

@@ -53,7 +53,7 @@ export default function LandingPage() {
         </section>
 
         <section className="animate-rise-delay relative flex min-h-[340px] items-center justify-center lg:min-h-[460px]">
-          <div className="animate-mosaic absolute inset-8 rounded-[2rem] bg-gradient-to-br from-cyan/20 via-transparent to-yellow/15 blur-2xl" />
+          <div className="animate-mosaic absolute inset-8 rounded-[5px] bg-gradient-to-br from-cyan/20 via-transparent to-yellow/15 blur-2xl" />
           <div className="relative grid grid-cols-2 gap-3 sm:gap-4">
             {[
               { c: 'bg-cyan', d: 'translate-x-2 -translate-y-3' },

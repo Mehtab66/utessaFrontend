@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Hospital privileges matrix – demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{
+    --brand-50:#EDFBFC;--brand-600:#1E8E94;--brand-700:#187279;
+    --ink-950:#11143A;--navy:#1B1F4B;
+    --mist-25:#FAFBFE;--mist-50:#F4F5FA;--mist-100:#ECEEF6;--mist-200:#DEE1EE;--mist-300:#C6CADF;--mist-500:#727799;--mist-600:#5A5F85;--mist-700:#464A6E;
+    --green-50:#ECFDF3;--green-700:#067647;--blue-50:#EFF4FF;--blue-700:#175CD3;--red-50:#FEF3F2;--red-700:#B42318;--amber-50:#FFFAEB;--amber-700:#B54708;--gray-50:#F2F4F7;--gray-600:#475467;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Figtree,"Segoe UI",system-ui,sans-serif;background:var(--mist-50);color:var(--navy);font-size:14px}
+  main{max-width:1180px;margin:0 auto;padding:26px 28px 80px}
+  h1{margin:0;font-weight:600;font-size:22px;color:var(--ink-950)}
+  .sub{margin:4px 0 18px;color:var(--mist-600);font-size:13.5px}
+  .note{border:1px dashed var(--mist-300);background:#fff;border-radius:5px;padding:10px 14px;font-size:12.5px;color:var(--mist-700);margin-bottom:22px;line-height:1.6}
+  .note b{color:var(--ink-950)}
+  .cap{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--mist-500);margin:0 0 8px}
+  .cap b{color:var(--ink-950)}
+  .block{margin-bottom:34px}
+  .pair{display:grid;grid-template-columns:420px 1fr;gap:28px;align-items:start}
+
+  /* page header + toolbar */
+  .ph{background:#fff;border:1px solid var(--mist-200);border-radius:5px;padding:16px 18px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+  .ph h2{margin:0;font-size:20px;font-weight:600;color:var(--ink-950)}
+  .ph p{margin:4px 0 0;font-size:13px;color:var(--mist-600);max-width:620px}
+  .btn{height:34px;padding:0 14px;border-radius:5px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;border:1px solid var(--mist-300);background:#fff;color:var(--navy);white-space:nowrap}
+  .btn.p{background:var(--brand-600);border-color:var(--brand-600);color:#fff}
+  .btn.d{color:var(--red-700);border-color:#FDA29B;margin-right:auto}
+  .tb{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+  .search{flex:1;height:36px;border:1px solid var(--mist-200);background:#fff;border-radius:5px;padding:0 12px;display:flex;align-items:center;color:var(--mist-500);font-size:13px}
+  .filter{height:36px;border:1px solid var(--mist-200);background:#fff;border-radius:5px;padding:0 12px;display:flex;align-items:center;font-size:13px;color:var(--mist-700)}
+  .seg{display:inline-flex;border:1px solid var(--mist-200);border-radius:5px;background:#fff;padding:3px;gap:2px}
+  .seg span{padding:6px 12px;border-radius:5px;font-size:13px;font-weight:500;color:var(--mist-600);white-space:nowrap}
+  .seg span.on{background:var(--brand-50);color:var(--brand-700);font-weight:600}
+  .seg span.new{outline:2px solid #FFD23F;outline-offset:1px}
+
+  /* tables */
+  .tw{background:#fff;border:1px solid var(--mist-200);border-radius:5px;overflow:hidden}
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;text-align:left}
+  th{background:var(--mist-25);font-size:12px;font-weight:600;color:var(--mist-600);padding:9px 10px;border-bottom:1px solid var(--mist-200);border-right:1px solid var(--mist-100);white-space:nowrap}
+  td{padding:8px 10px;border-bottom:1px solid var(--mist-100);border-right:1px solid var(--mist-100);font-size:13.5px}
+  td.c,th.c{text-align:center}
+  td.name{white-space:nowrap;font-weight:600;color:var(--ink-950)}
+  td.name small{display:block;font-weight:400;font-size:12px;color:var(--mist-500)}
+  .newcol{background:#FFFBEA}
+  .pill{display:inline-flex;min-width:28px;justify-content:center;padding:2px 7px;border-radius:5px;font-size:12px;font-weight:600;cursor:pointer}
+  .g{background:var(--green-50);color:var(--green-700)} .b{background:var(--blue-50);color:var(--blue-700)} .r{background:var(--red-50);color:var(--red-700)} .a{background:var(--amber-50);color:var(--amber-700)} .x{background:var(--gray-50);color:var(--gray-600)}
+  .due{box-shadow:inset 0 0 0 1.5px var(--amber-700)}
+  .over{box-shadow:inset 0 0 0 1.5px var(--red-700)}
+  .plus{color:var(--mist-300);font-weight:600;font-size:12px;padding:2px 8px;border-radius:5px;cursor:pointer}
+  .plus:hover{background:var(--brand-50);color:var(--brand-700)}
+  .foot{border-top:1px solid var(--mist-200);padding:8px 12px;font-size:12px;color:var(--mist-600);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .foot a{color:var(--brand-700);font-weight:600;text-decoration:none}
+  .muted{color:var(--mist-500)}
+  .link{color:var(--brand-700);font-weight:600}
+  .tip{position:relative}
+  #tip{position:fixed;pointer-events:none;background:var(--ink-950);color:#fff;font-size:12px;padding:6px 9px;border-radius:5px;display:none;max-width:260px;line-height:1.45;z-index:9}
+
+  /* modal */
+  .modal{background:#fff;border:1px solid var(--mist-200);border-radius:5px;box-shadow:0 12px 32px -12px rgba(17,20,58,.28)}
+  .mh{padding:14px 18px;border-bottom:1px solid var(--mist-200);font-weight:600;font-size:16px;color:var(--ink-950)}
+  .mb{padding:16px 18px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--mist-700)}
+  .f.s2{grid-column:span 2}
+  .in{height:36px;border:1px solid var(--mist-300);border-radius:5px;padding:0 10px;display:flex;align-items:center;font-weight:400;font-size:13.5px;color:var(--navy)}
+  .chk{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;color:var(--navy);font-weight:500}
+  .chk small{display:block;font-weight:400;font-size:12px;color:var(--mist-600);margin-top:2px}
+  .cb{width:18px;height:18px;border-radius:4px;border:1.5px solid var(--mist-300);flex-shrink:0;display:flex;align-items:center;justify-content:center;margin-top:1px;cursor:pointer}
+  .cb.on{background:var(--brand-600);border-color:var(--brand-600)}
+  .cb.on:after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+  .new{outline:2px solid #FFD23F;outline-offset:3px;border-radius:5px}
+  .mf{padding:12px 18px;border-top:1px solid var(--mist-200);display:flex;gap:8px;justify-content:flex-end}
+</style>
+</head>
+<body>
+<main>
+  <h1>Hospital privileges: “By provider and facility” matrix</h1>
+  <p class="sub">Demo only. Yellow outline / yellow background = what's new. Hover a box to see its details; click the checkbox in the form to hide a facility.</p>
+
+  <div class="note">
+    <b>How it works.</b> A new first view, <b>By provider and facility</b>, works like the payer matrix: providers down the side, facilities across the top,
+    each box shows the privilege status. Click a box to open that record; click <b>+</b> to request privileges for that provider at that facility.
+    A box gets an <b>amber outline</b> when reappointment is due within 90 days and a <b>red outline</b> when it's past due.
+    Each facility gets a <b>Show in matrix</b> checkbox (ticked for every facility to start). Unticking it only removes the column from the matrix;
+    the facility and its privileges stay everywhere else. The Facilities list gets an <b>In matrix</b> column.
+  </div>
+
+  <div class="block">
+    <p class="cap"><b>1.</b> Hospital privileges page, new matrix view (Mercy Imaging unticked)</p>
+    <div class="ph">
+      <div><h2>Hospital privileges</h2><p>Facility appointments for every provider: applications, committee and board review, temporary privileges, FPPE / OPPE and reappointment dates.</p></div>
+      <div style="display:flex;gap:8px"><span class="btn">Add facility</span><span class="btn p">Request privileges</span></div>
+    </div>
+    <div class="tb">
+      <div class="search">Search provider or facility…</div>
+      <div class="filter">Facility: Any facility ▾</div>
+      <div class="seg"><span class="on new">By provider and facility</span><span>Privileges</span><span>Facilities</span></div>
+    </div>
+    <div class="tw">
+      <div class="scroll"><table><thead><tr id="mhead"></tr></thead><tbody id="mbody"></tbody></table></div>
+      <div class="foot" id="mfoot"></div>
+    </div>
+  </div>
+
+  <div class="block pair">
+    <div>
+      <p class="cap"><b>2.</b> Edit facility form</p>
+      <div class="modal">
+        <div class="mh">Edit facility</div>
+        <div class="mb">
+          <label class="f s2">Facility name *<span class="in">Mercy Imaging Center</span></label>
+          <label class="f">Type<span class="in">Imaging center</span></label>
+          <label class="f">Reappointment cycle (months)<span class="in">24</span></label>
+          <label class="f s2">Medical staff office contact<span class="in">Linda Ross · (555) 201-4410</span></label>
+          <div class="chk new" style="padding:4px;grid-column:span 2"><span class="cb" id="toggle"></span><span>Show in matrix<small>Gives this facility a column in the matrix</small></span></div>
+        </div>
+        <div class="mf"><span class="btn d">Delete</span><span class="btn">Cancel</span><span class="btn p">Save</span></div>
+      </div>
+    </div>
+    <div>
+      <p class="cap"><b>3.</b> Facilities list: new “In matrix” column</p>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Facility</th><th>Type</th><th>Medical staff office</th><th>Reappointment cycle</th><th>Active appointments</th><th class="newcol">In matrix</th><th></th></tr></thead>
+          <tbody id="fbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+<div id="tip"></div>
+<script>
+  const facs = [
+    { s: 'St. Mary’s', n: 'St. Mary’s Regional Hospital', t: 'Hospital', c: 'Joan Price', cy: 24, show: true },
+    { s: 'Northside', n: 'Northside Medical Center', t: 'Hospital', c: 'Mark Diaz', cy: 24, show: true },
+    { s: 'Lakeview ASC', n: 'Lakeview Surgery Center', t: 'Ambulatory surgery center', c: 'Amy Chen', cy: 24, show: true },
+    { s: 'Mercy Imaging', n: 'Mercy Imaging Center', t: 'Imaging center', c: 'Linda Ross', cy: 24, show: false },
+    { s: 'Oak SNF', n: 'Oak Park Skilled Nursing', t: 'Skilled nursing facility', c: 'Tom Hale', cy: 36, show: true },
+  ]
+  const provs = [['Dr. Sarah Malik', 'Cardiology'], ['Dr. James Carter', 'Orthopedics'], ['Dr. Ana Lopez', 'Internal medicine'], ['Nina Patel, NP', 'Family medicine'], ['Dr. Omar Haddad', 'General surgery']]
+  // status per provider x facility: [symbol, tone, label, extra outline, tooltip date]
+  const S = {
+    G: ['✓', 'g', 'Granted'], Gd: ['✓', 'g due', 'Granted · reappointment due Feb 14, 2027'], Go: ['✓', 'g over', 'Granted · reappointment was due Nov 20, 2026'],
+    T: ['T', 'a', 'Temporary privileges · end Jan 5, 2027'], R: ['…', 'b', 'Credentials committee review'], A: ['…', 'b', 'Application submitted'],
+    D: ['✕', 'r', 'Denied'], X: ['–', 'x', 'Resigned / inactive'],
+  }
+  const grid = [
+    ['G', 'Gd', '', 'G', ''],
+    ['G', 'R', 'G', '', ''],
+    ['Go', '', '', 'A', 'G'],
+    ['T', '', '', '', 'G'],
+    ['G', 'G', 'G', '', 'X'],
+  ]
+  const tip = document.getElementById('tip')
+  function draw() {
+    const shown = facs.map((f, i) => ({ ...f, i })).filter((f) => f.show)
+    const hidden = facs.filter((f) => !f.show)
+    document.getElementById('mhead').innerHTML = '<th>Provider</th>' + shown.map((f) => `<th class="c" title="${f.n}">${f.s}</th>`).join('')
+    document.getElementById('mbody').innerHTML = provs.map((p, r) => `<tr><td class="name">${p[0]}<small>${p[1]}</small></td>${shown.map((f) => {
+      const k = grid[r][f.i]
+      if (!k) return `<td class="c"><span class="plus" data-tip="Request privileges at ${f.n}">+</span></td>`
+      const [sym, tone, label] = S[k]
+      return `<td class="c"><span class="pill ${tone}" data-tip="${f.n}: ${label}">${sym}</span></td>`
+    }).join('')}</tr>`).join('')
+    document.getElementById('mfoot').innerHTML = `<span>✓ granted · T temporary · … in review · ✕ denied · – resigned · <span style="box-shadow:inset 0 0 0 1.5px var(--amber-700);padding:0 4px;border-radius:5px">amber</span> reappointment within 90 days · <span style="box-shadow:inset 0 0 0 1.5px var(--red-700);padding:0 4px;border-radius:5px">red</span> past due · + request privileges</span>` +
+      (hidden.length ? `<span class="newcol" style="padding:0 6px;border-radius:5px">${hidden.length} hidden: ${hidden.map((f) => f.s).join(', ')} · <a href="#">Manage in Facilities</a></span>` : '')
+    document.getElementById('fbody').innerHTML = facs.map((f, i) => `<tr><td><b>${f.n}</b></td><td>${f.t}</td><td>${f.c}</td><td>${f.cy} months</td><td>${grid.filter((g) => ['G', 'Gd', 'Go', 'T'].includes(g[i])).length}</td><td class="newcol">${f.show ? 'Yes' : 'No'}</td><td><span class="link">Edit</span></td></tr>`).join('')
+    document.getElementById('toggle').className = 'cb' + (facs[3].show ? ' on' : '')
+  }
+  document.getElementById('toggle').onclick = () => { facs[3].show = !facs[3].show; draw() }
+  document.addEventListener('mouseover', (e) => { const t = e.target.closest('[data-tip]'); if (!t) { tip.style.display = 'none'; return } tip.textContent = t.dataset.tip; tip.style.display = 'block'; const r = t.getBoundingClientRect(); tip.style.left = r.left + 'px'; tip.style.top = (r.bottom + 6) + 'px' })
+  draw()
+</script>
+</body>
+</html>

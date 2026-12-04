@@ -96,6 +96,18 @@ export function staffDefaults(provider = false) {
   }
 }
 
+/** Status choices for the bulk "Set status" action on the Providers and Staff lists. */
+export const PEOPLE_STATUS = {
+  key: 'status',
+  label: 'Status',
+  options: [
+    { value: 'ACTIVE', label: 'Active' },
+    { value: 'ONBOARDING', label: 'Onboarding' },
+    { value: 'SUSPENDED', label: 'Suspended' },
+    { value: 'INACTIVE', label: 'Inactive' },
+  ],
+}
+
 export function staffFromRow(r) {
   const d = staffDefaults(Boolean(r.provider))
   for (const key of Object.keys(d)) {

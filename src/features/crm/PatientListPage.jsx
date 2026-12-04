@@ -11,6 +11,22 @@ import {
   Segmented, Toolbar, fmtDate, fmtRelative, formatPhone, useAsync, useCrmRefs, useDebounced, useToast,
 } from './ui'
 
+/** Small icon and one-line description for each column in the + list. */
+const PATIENT_COLUMN_INFO = {
+  fullName: ['person', 'Name and phone, links to the record'],
+  leadStatus: ['status', 'Where the lead is in the pipeline'],
+  mrn: ['number', 'Medical record number'],
+  priority: ['status', 'High, normal or low'],
+  source: ['status', 'How they found the practice'],
+  dateOfBirth: ['date', 'Date of birth'],
+  interestedService: ['text', 'Service they asked about'],
+  insurancePayer: ['text', 'Insurance payer, with a tick when checked'],
+  ownerName: ['person', 'Team member who follows up'],
+  nextFollowUp: ['date', 'Next call date, red when overdue'],
+  lastContactAt: ['date', 'When someone last reached them'],
+  createdAt: ['date', 'Date the record was added'],
+}
+
 const BOARD_COLUMNS = ['NEW', 'ATTEMPTING_CONTACT', 'CONTACTED', 'QUALIFIED', 'APPOINTMENT_SCHEDULED', 'SHOWED']
 
 /** mode = 'LEAD' (patient leads pipeline) | 'PATIENT' (patient directory) */
@@ -123,6 +139,49 @@ export default function PatientListPage({ mode = 'LEAD' }) {
     { key: 'lastContactAt', label: 'Last contact', nowrap: true, render: (r) => (r.lastContactAt ? fmtRelative(r.lastContactAt) : 'Never') },
     { key: 'createdAt', label: 'Created', nowrap: true, render: (r) => fmtDate(r.createdAt) },
   ]
+  columns[0].locked = true
+  const defaultColumns = columns.map((c) => c.key)
+  // Extra columns owners and admins can add with the + at the end of the column titles
+  const yesNo = (v) => (v ? 'Yes' : 'No')
+  const moreColumns = [
+    isLead
+      ? { key: 'mrn', label: 'MRN', desc: 'Medical record number', type: 'number' }
+      : { key: 'leadStatus', label: 'Lead status', desc: 'Status before converting', type: 'status', toneList: LEAD_STATUSES, render: (r) => <EnumPill list={LEAD_STATUSES} value={r.leadStatus} /> },
+    isLead
+      ? { key: 'dateOfBirth', label: 'DOB', desc: 'Date of birth', type: 'date', nowrap: true, render: (r) => fmtDate(r.dateOfBirth) }
+      : { key: 'source', label: 'Source', desc: 'Where the record came from', type: 'status' },
+    { key: 'sourceDetail', label: 'Source detail', desc: 'More about the source' },
+    { key: 'campaign', label: 'Campaign', desc: 'Marketing campaign' },
+    { key: 'referralPartnerName', label: 'Referred by', desc: 'Referral partner', type: 'person' },
+    { key: 'preferredProvider', label: 'Preferred provider', desc: 'Provider they asked for', type: 'person' },
+    { key: 'preferredLocation', label: 'Preferred location', desc: 'Location they asked for' },
+    { key: 'reasonForVisit', label: 'Reason for visit', desc: 'Why they reached out' },
+    { key: 'callOutcome', label: 'Call outcome', desc: 'Result of the last call', type: 'status' },
+    ...(isLead ? [{ key: 'lostReason', label: 'Lost reason', desc: 'Why the lead was lost' }] : []),
+    { key: 'tags', label: 'Tags', desc: 'Tags on the record' },
+    { key: 'convertedAt', label: 'Converted', desc: 'Date it became a patient', type: 'date', nowrap: true, render: (r) => fmtDate(r.convertedAt) },
+    { key: 'ehrSyncStatus', label: 'EHR sync', desc: 'Sync status with the EHR', type: 'status' },
+    { key: 'updatedAt', label: 'Updated', desc: 'Last change to the record', type: 'date', nowrap: true, render: (r) => fmtRelative(r.updatedAt) },
+    { key: 'phone', label: 'Phone', desc: 'Main phone', type: 'phone', tab: 'contact', nowrap: true, render: (r) => (r.phone ? formatPhone(r.phone) : null) },
+    { key: 'altPhone', label: 'Other phone', desc: 'Second phone number', type: 'phone', tab: 'contact', nowrap: true, render: (r) => (r.altPhone ? formatPhone(r.altPhone) : null) },
+    { key: 'email', label: 'Email', desc: 'Email address', type: 'email', tab: 'contact' },
+    { key: 'gender', label: 'Gender', desc: 'Gender', type: 'status', tab: 'contact' },
+    { key: 'preferredLanguage', label: 'Language', desc: 'Preferred language', tab: 'contact' },
+    { key: 'preferredContact', label: 'Contact by', desc: 'Preferred way to reach them', type: 'status', tab: 'contact' },
+    { key: 'bestTimeToCall', label: 'Best time to call', desc: 'When to call', tab: 'contact' },
+    { key: 'city', label: 'City', desc: 'City', tab: 'contact' },
+    { key: 'state', label: 'State', desc: 'State', tab: 'contact' },
+    { key: 'zip', label: 'ZIP', desc: 'ZIP code', type: 'number', tab: 'contact' },
+    { key: 'consentSms', label: 'Texts OK', desc: 'Agreed to text messages', type: 'status', tab: 'contact', render: (r) => yesNo(r.consentSms) },
+    { key: 'insurancePlan', label: 'Plan', desc: 'Insurance plan', tab: 'contact' },
+    { key: 'insuranceMemberId', label: 'Member ID', desc: 'Insurance member ID', type: 'number', tab: 'contact' },
+    { key: 'coverageType', label: 'Coverage', desc: 'Coverage type', type: 'status', tab: 'contact' },
+    { key: 'insuranceVerified', label: 'Verified', desc: 'Insurance checked', type: 'status', tab: 'contact', render: (r) => yesNo(r.insuranceVerified), tone: (r) => (r.insuranceVerified ? 'green' : null) },
+  ]
+  const columnTabs = [
+    { key: 'details', label: isLead ? 'Lead details' : 'Patient details', caption: 'Status, source, owner and follow-up' },
+    { key: 'contact', label: 'Contact & insurance', caption: 'Phone, address, language and insurance' },
+  ]
 
   return (
     <div>
@@ -176,7 +235,7 @@ export default function PatientListPage({ mode = 'LEAD' }) {
       </Toolbar>
 
       {selected.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[12px] border border-brand-100 bg-brand-50 px-3 py-2 text-[13px]">
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[5px] border border-brand-100 bg-brand-50 px-3 py-2 text-[13px]">
           <b className="text-navy">{selected.length} selected</b>
           <Button size="sm" variant="secondary" onClick={() => setBulk('ASSIGN')}>Assign…</Button>
           <Button size="sm" variant="secondary" onClick={() => setBulk('PRIORITY')}>Set priority…</Button>
@@ -188,7 +247,11 @@ export default function PatientListPage({ mode = 'LEAD' }) {
 
       {view === 'table' || !isLead ? (
         <DataTable
-          columns={columns}
+          columns={[...columns, ...moreColumns]}
+          tableKey={isLead ? 'patient-leads' : 'patients'}
+          columnInfo={PATIENT_COLUMN_INFO}
+          defaultColumns={defaultColumns}
+          columnTabs={columnTabs}
           rows={rows}
           loading={loading}
           selectable
@@ -240,7 +303,7 @@ function LeadBoard({ rows, counts, onOpen, onMove }) {
         return (
           <div
             key={status}
-            className="flex min-h-[360px] flex-col rounded-[14px] border border-mist-200 bg-mist-25"
+            className="flex min-h-[360px] flex-col rounded-[5px] border border-mist-200 bg-mist-25"
             onDragOver={(e) => e.preventDefault()}
             onDrop={() => {
               if (dragging && dragging.leadStatus !== status) onMove(dragging, status)
@@ -259,7 +322,7 @@ function LeadBoard({ rows, counts, onOpen, onMove }) {
                   draggable
                   onDragStart={() => setDragging(r)}
                   onClick={() => onOpen(r)}
-                  className="rounded-[10px] border border-mist-200 bg-white p-2.5 text-left transition hover:border-brand-200"
+                  className="rounded-[5px] border border-mist-200 bg-white p-2.5 text-left transition hover:border-brand-200"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="m-0 text-[13px] font-semibold text-navy">{r.fullName}</p>

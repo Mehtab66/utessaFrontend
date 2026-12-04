@@ -281,7 +281,7 @@ export default function CallDeskPage() {
       {phase === 'ended' && rcCall.current && rc.error && <Alert>{rc.error}</Alert>}
       {/* Call bar only while the call is live — it disappears the moment the call ends */}
       {phase === 'live' && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[12px] bg-brand-900 px-4 py-2.5 text-white">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[5px] bg-brand-900 px-4 py-2.5 text-white">
           <span className={`h-2.5 w-2.5 rounded-full ${phase === 'live' ? 'bg-success-500' : 'bg-mist-400'}`} aria-hidden="true" />
           <span className="text-[14px] font-semibold">
             {phase === 'live' ? (direction === 'INBOUND' ? 'On call' : 'Calling') : 'Call ended'} · {callerLabel}
@@ -320,7 +320,7 @@ export default function CallDeskPage() {
           />
           <Alert>{error}</Alert>
           {needRc && (
-            <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-[12px] border border-sun-200 bg-sun-50 px-4 py-3">
+            <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-[5px] border border-sun-200 bg-sun-50 px-4 py-3">
               <Icon name="phoneOut" className="h-5 w-5 text-sun-700" />
               <div className="min-w-0 flex-1 text-[13.5px] text-navy">
                 {rc.status?.connected && rc.phase === 'starting' ? (
@@ -441,7 +441,7 @@ function RingCard({ number, line, lookup, looking, onAnswer, onVoicemail, onDecl
   const p = match?.patient
   const next = match?.upcomingAppointments?.[0]
   return (
-    <section role="dialog" aria-labelledby="ring-h" className="rounded-[14px] border border-brand-100 bg-white p-5 shadow-[0_18px_50px_rgba(16,19,46,0.12)]">
+    <section role="dialog" aria-labelledby="ring-h" className="rounded-[5px] border border-brand-100 bg-white p-5 shadow-[0_18px_50px_rgba(16,19,46,0.12)]">
       <div className="flex items-center gap-4">
         <span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white">
           <span className="absolute inset-0 animate-ping rounded-full bg-brand-600/40" aria-hidden="true" />
@@ -463,7 +463,7 @@ function RingCard({ number, line, lookup, looking, onAnswer, onVoicemail, onDecl
           </Link>
         )}
       </div>
-      <div className="mt-4 rounded-[10px] bg-mist-50 p-4">
+      <div className="mt-4 rounded-[5px] bg-mist-50 p-4">
         {looking && (
           <p className="m-0 flex items-center gap-2 text-[14px] text-navy">
             <LogoMark size={22} />
@@ -507,7 +507,7 @@ function RingCard({ number, line, lookup, looking, onAnswer, onVoicemail, onDecl
 function Keypad({ number, setNumber, line, setLine, disabled, onIncoming, onOutgoing }) {
   const ready = number.replace(/\D/g, '').length >= 7
   return (
-    <aside aria-label="Phone" className="rounded-[14px] border border-mist-200 bg-white p-4">
+    <aside aria-label="Phone" className="rounded-[5px] border border-mist-200 bg-white p-4">
       <div className="mb-3 flex items-center justify-between">
         <strong className="text-[16px] text-navy">Phone</strong>
         <Link to="/app/crm/integrations" className="text-[12px] font-semibold text-brand-700">Phone system settings</Link>
@@ -530,7 +530,7 @@ function Keypad({ number, setNumber, line, setLine, disabled, onIncoming, onOutg
             type="button"
             aria-label={`Digit ${d}`}
             onClick={() => setNumber((n) => n + d)}
-            className="flex min-h-[54px] flex-col items-center justify-center rounded-[12px] border border-mist-200 bg-white text-navy transition hover:bg-mist-50"
+            className="flex min-h-[54px] flex-col items-center justify-center rounded-[5px] border border-mist-200 bg-white text-navy transition hover:bg-mist-50"
           >
             <span className="text-[20px] font-semibold leading-none">{d}</span>
             <span className="mt-0.5 min-h-[12px] text-[9.5px] tracking-[0.12em] text-mist-600">{l}</span>
@@ -608,7 +608,7 @@ function ChooseCaller({ matches, onPick, onNew }) {
       <ul className="m-0 list-none space-y-2 p-0">
         {matches.map((m) => (
           <li key={m.patient.id}>
-            <button type="button" onClick={() => onPick(m.patient.id)} className="flex w-full items-center gap-3 rounded-[10px] border border-mist-200 px-3 py-2.5 text-left hover:border-brand-600 hover:bg-brand-50">
+            <button type="button" onClick={() => onPick(m.patient.id)} className="flex w-full items-center gap-3 rounded-[5px] border border-mist-200 px-3 py-2.5 text-left hover:border-brand-600 hover:bg-brand-50">
               <Avatar name={m.patient.fullName} size="sm" />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold text-navy">{m.patient.fullName}</span>
@@ -666,12 +666,12 @@ function ExistingCaller({ match, number, direction, line, elapsed, linkedNote, e
   return (
     <div className="space-y-4">
       {linkedNote && (
-        <div role="status" className="flex items-center gap-2 rounded-[12px] border border-brand-100 bg-brand-50 px-4 py-3 text-[13.5px] text-brand-900">
+        <div role="status" className="flex items-center gap-2 rounded-[5px] border border-brand-100 bg-brand-50 px-4 py-3 text-[13.5px] text-brand-900">
           <Icon name="link" />
           <span>Linked <b className="font-mono">{linkedNote.phone}</b> to {linkedNote.name}’s profile as a second phone number. The number on file{linkedNote.oldPhone ? <>, <b className="font-mono">{linkedNote.oldPhone}</b>,</> : ''} is kept.</span>
         </div>
       )}
-      <section className="flex flex-wrap items-center gap-4 rounded-[14px] border border-mist-200 bg-white p-5">
+      <section className="flex flex-wrap items-center gap-4 rounded-[5px] border border-mist-200 bg-white p-5">
         <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-ink-900 text-[20px] font-bold text-white">
           {p.fullName.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
         </span>
@@ -870,7 +870,7 @@ function NewCaller({ number, line, callNotes, setCallNotes, elapsed, timer, onLi
 
   return (
     <div className="space-y-4">
-      <section className="flex flex-wrap items-center gap-4 rounded-[14px] border border-mist-200 bg-white p-5">
+      <section className="flex flex-wrap items-center gap-4 rounded-[5px] border border-mist-200 bg-white p-5">
         <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-sun-50 text-sun-700">
           <Icon name="user" className="h-7 w-7" />
         </span>
@@ -895,7 +895,7 @@ function NewCaller({ number, line, callNotes, setCallNotes, elapsed, timer, onLi
             {searchErr && <p role="alert" className="m-0 mt-2 text-[13px] font-semibold text-warn">{searchErr}</p>}
             <Button variant="secondary" className="mt-3" onClick={search} disabled={searching}><Icon name="search" /> {searching ? 'Searching…' : 'Search patients'}</Button>
             {found?.length > 0 && found.map((p) => (
-              <div key={p.id} className="mt-3 flex flex-wrap items-center gap-3 rounded-[10px] border border-brand-100 bg-brand-50 p-3.5">
+              <div key={p.id} className="mt-3 flex flex-wrap items-center gap-3 rounded-[5px] border border-brand-100 bg-brand-50 p-3.5">
                 <div className="min-w-0 flex-1">
                   <p className="m-0 font-semibold text-navy">{p.fullName}</p>
                   <p className="m-0 text-[12.5px] text-mist-600">DOB {fmtDate(p.dateOfBirth)}{p.mrn ? ` · MRN ${p.mrn}` : ''} · on file <span className="font-mono">{p.phone ? formatPhone(p.phone) : '—'}</span></p>
@@ -904,7 +904,7 @@ function NewCaller({ number, line, callNotes, setCallNotes, elapsed, timer, onLi
               </div>
             ))}
             {noMatch && (
-              <p className="m-0 mt-3 rounded-[10px] bg-mist-50 px-3.5 py-3 text-[13.5px] text-navy">No match in Utessa. Treat this caller as a new patient.</p>
+              <p className="m-0 mt-3 rounded-[5px] bg-mist-50 px-3.5 py-3 text-[13.5px] text-navy">No match in Utessa. Treat this caller as a new patient.</p>
             )}
           </Card>
 
@@ -1020,8 +1020,8 @@ function CreatedPatient({ result, timer, onDone }) {
   const message = `${p.fullName} was created and the appointment is booked. Records are queued for the EHR.`
   return (
     <div className="space-y-4">
-      <div role="status" className="flex items-center gap-2 rounded-[12px] border border-brand-100 bg-brand-50 px-4 py-3 text-[13.5px] text-brand-900"><Icon name="check" /> {message}</div>
-      <section className="flex flex-wrap items-center gap-4 rounded-[14px] border border-mist-200 bg-white p-5">
+      <div role="status" className="flex items-center gap-2 rounded-[5px] border border-brand-100 bg-brand-50 px-4 py-3 text-[13.5px] text-brand-900"><Icon name="check" /> {message}</div>
+      <section className="flex flex-wrap items-center gap-4 rounded-[5px] border border-mist-200 bg-white p-5">
         <Avatar name={p.fullName} size="lg" tone="ink" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">

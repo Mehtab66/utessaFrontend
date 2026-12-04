@@ -56,7 +56,7 @@ export default function PhonePage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[14px] border border-mist-200 bg-white px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[5px] border border-mist-200 bg-white px-4 py-3">
         <div className="flex items-center gap-3">
           <span className="relative">
             <Avatar name={user?.fullName} />
@@ -64,7 +64,7 @@ export default function PhonePage() {
           </span>
           <div>
             <p className="m-0 text-[14px] font-semibold text-navy">{user?.fullName}</p>
-            <p className="m-0 text-[12px] text-mist-600">{roleLabel(user?.role)}{o?.myPrefs?.extension ? ` · ext. ${o.myPrefs.extension}` : ''}</p>
+            <p className="m-0 text-[12px] text-mist-600">{user?.roleName || roleLabel(user?.role)}{o?.myPrefs?.extension ? ` · ext. ${o.myPrefs.extension}` : ''}</p>
           </div>
         </div>
         {o && (
@@ -118,7 +118,7 @@ export default function PhonePage() {
       <Alert>{overview.error}</Alert>
 
       <div className="grid gap-4 lg:grid-cols-[200px_minmax(0,1fr)]">
-        <nav aria-label="Phone sections" className="flex gap-1 overflow-x-auto rounded-[14px] border border-mist-200 bg-white p-2 lg:flex-col lg:self-start">
+        <nav aria-label="Phone sections" className="flex gap-1 overflow-x-auto rounded-[5px] border border-mist-200 bg-white p-2 lg:flex-col lg:self-start">
           {SECTIONS.map((s) => {
             const n = s.badge ? o?.[s.badge] : 0
             const active = s.id === section
@@ -181,7 +181,7 @@ function CallButton({ phone, small = true }) {
 
 function DetailsPanel({ item, onClose, onText }) {
   return (
-    <aside className="self-start rounded-[14px] border border-mist-200 bg-white p-4">
+    <aside className="self-start rounded-[5px] border border-mist-200 bg-white p-4">
       <div className="flex items-start gap-3">
         <Avatar name={item.name || formatPhone(item.phone)} />
         <div className="min-w-0 flex-1">
@@ -275,7 +275,7 @@ function CallsSection({ rcConnected, onDetails, onText }) {
         />
         <div className="mt-3 grid grid-cols-3 gap-2">
           {KEYS.map(([d, l]) => (
-            <button key={d} type="button" aria-label={`Digit ${d}`} onClick={() => setDial((v) => v + d)} className="flex min-h-[52px] flex-col items-center justify-center rounded-[12px] border border-mist-200 bg-white hover:bg-mist-50">
+            <button key={d} type="button" aria-label={`Digit ${d}`} onClick={() => setDial((v) => v + d)} className="flex min-h-[52px] flex-col items-center justify-center rounded-[5px] border border-mist-200 bg-white hover:bg-mist-50">
               <span className="text-[19px] font-semibold leading-none text-navy">{d}</span>
               <span className="mt-0.5 min-h-[11px] text-[9.5px] tracking-[0.12em] text-mist-600">{l}</span>
             </button>
@@ -460,7 +460,7 @@ function TextsSection({ overview, params, toast, onChanged, onDetails }) {
               {!thread.loading && !thread.data?.messages?.length && <p className="m-0 text-center text-[13px] text-mist-500">No messages yet.</p>}
               {(thread.data?.messages || []).map((m) => (
                 <div key={m.id} className={`flex ${m.direction === 'OUT' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[75%] rounded-[14px] px-3.5 py-2 text-[14px] ${m.direction === 'OUT' ? 'rounded-br-[4px] bg-brand-600 text-white' : 'rounded-bl-[4px] border border-mist-200 bg-white text-navy'}`}>
+                  <div className={`max-w-[75%] rounded-[5px] px-3.5 py-2 text-[14px] ${m.direction === 'OUT' ? 'rounded-br-[5px] bg-brand-600 text-white' : 'rounded-bl-[5px] border border-mist-200 bg-white text-navy'}`}>
                     <p className="m-0 whitespace-pre-line">{m.body}</p>
                     <p className={`m-0 mt-1 text-[11px] ${m.direction === 'OUT' ? 'text-brand-100' : 'text-mist-500'}`}>
                       {fmtDateTime(m.createdAt)}{m.direction === 'OUT' ? ` · ${m.sentByName} · ${m.status === 'QUEUED' ? 'Queued' : m.status.toLowerCase()}` : ''}
@@ -556,7 +556,7 @@ function VoicemailSection({ toast, onChanged, onText }) {
               <span className="font-mono text-[13px] text-mist-600">{formatPhone(sel.fromPhone)}</span>
             </div>
             <p className="m-0 mt-0.5 text-[12.5px] text-mist-600">{fmtDateTime(sel.receivedAt)} · left in {sel.mailbox} · {mmss(sel.durationSeconds)}</p>
-            <div className="mt-4 rounded-[10px] bg-mist-50 p-3.5">
+            <div className="mt-4 rounded-[5px] bg-mist-50 p-3.5">
               {sel.recordingUrl ? (
                 // eslint-disable-next-line jsx-a11y/media-has-caption
                 <audio controls src={sel.recordingUrl} className="w-full" />
@@ -687,7 +687,29 @@ function FaxSection({ overview, toast, onChanged }) {
   )
 }
 
+// last 10 digits, so "+1 (555) 123-4567" and "5551234567" compare equal
+const last10 = (n) => (n || '').replace(/\D/g, '').slice(-10)
+const localDay = (iso) => {
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 function FaxDetail({ fax, toast, onChanged }) {
+  const { partners } = useCrmRefs()
+  const editors = useCrmEditors({ toast, onSaved: () => onChanged() })
+  // the referring office, found by the number the fax came from
+  const partner = useMemo(() => {
+    const d = last10(fax.faxNumber)
+    return d.length === 10 ? partners.find((x) => last10(x.fax) === d) || null : null
+  }, [partners, fax.faxNumber])
+  const linked = fax.referrals || []
+  const createReferral = () => editors.open.referral(null, {
+    sourceFaxId: fax.id,
+    referralPartnerId: partner?.id || '',
+    receivedOn: localDay(fax.createdAt),
+    ...(fax.patientId ? { mode: 'existing', patientId: fax.patientId, __patientIdLabel: fax.patientName } : {}),
+    __faxFrom: partner?.name || fax.partyName || formatPhone(fax.faxNumber),
+  })
   const [patientId, setPatientId] = useState('')
   const [docType, setDocType] = useState('Referral')
   const [fwdOpen, setFwdOpen] = useState(false)
@@ -727,7 +749,7 @@ function FaxDetail({ fax, toast, onChanged }) {
         {fax.direction === 'IN' ? 'From' : 'To'} {fax.partyName || 'unknown'} · <span className="font-mono">{formatPhone(fax.faxNumber)}</span> · {fmtDateTime(fax.createdAt)} · {fax.pages || 1} page{fax.pages === 1 ? '' : 's'}
         {fax.coverPage ? ' · with cover page' : ''}
       </p>
-      <div className="mt-3 overflow-hidden rounded-[10px] border border-mist-200 bg-mist-50">
+      <div className="mt-3 overflow-hidden rounded-[5px] border border-mist-200 bg-mist-50">
         {!url ? (
           <div className="p-6"><Loading label="Loading document…" /></div>
         ) : isImage ? (
@@ -741,12 +763,40 @@ function FaxDetail({ fax, toast, onChanged }) {
       <a href={url || undefined} download={fax.fileName || 'fax'} className="mt-1.5 inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-700"><Icon name="download" className="h-3.5 w-3.5" /> {fax.fileName || 'Open document'}</a>
 
       {fax.direction === 'IN' && (
+        <div className="mt-4 rounded-[5px] border border-mist-200 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="m-0 text-[13.5px] font-semibold text-navy">Is this a patient referral?</p>
+              <p className="m-0 mt-0.5 text-[12.5px] text-mist-600">
+                {partner
+                  ? <>From <b className="font-semibold text-ink-950">{partner.name}</b>, matched by fax number.</>
+                  : 'The sender isn’t in your referral partners yet. You can pick or add one in the form.'}
+              </p>
+            </div>
+            <Button onClick={createReferral}><Icon name="plus" /> {linked.length ? 'Create another referral' : 'Create referral'}</Button>
+          </div>
+          {linked.length > 0 && (
+            <ul className="m-0 mt-3 list-none space-y-1.5 border-t border-mist-100 p-0 pt-3">
+              {linked.map((r) => (
+                <li key={r.id} className="flex items-center gap-2 text-[13px] text-mist-700">
+                  <Icon name="check" className="h-3.5 w-3.5 text-success-600" />
+                  Referral created for <b className="font-semibold text-ink-950">{r.patientName || 'a patient'}</b>
+                  <Link to={`/app/crm/referrals?open=${r.id}`} className="ml-auto font-semibold text-brand-700">Open referral</Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {editors.node}
+
+      {fax.direction === 'IN' && (
         fax.status === 'FILED' ? (
-          <p className="m-0 mt-3 rounded-[10px] bg-brand-50 px-3.5 py-2.5 text-[13px] text-brand-900">
+          <p className="m-0 mt-3 rounded-[5px] bg-brand-50 px-3.5 py-2.5 text-[13px] text-brand-900">
             Filed to <Link className="font-semibold" to={`/app/crm/patients/${fax.patientId}`}>{fax.patientName}</Link> as {fax.documentType || 'a document'} by {fax.filedByName} · {fmtRelative(fax.filedAt)}
           </p>
         ) : (
-          <div className="mt-4 grid gap-3 rounded-[10px] border border-mist-200 p-3.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:items-end">
+          <div className="mt-4 grid gap-3 rounded-[5px] border border-mist-200 p-3.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:items-end">
             <label className="block text-[12.5px] font-semibold text-navy">File to patient<PatientPicker value={patientId} onChange={setPatientId} /></label>
             <Field field={{ name: 'dt', label: 'Document type', type: 'select', options: FAX_DOC_TYPES, noEmpty: true }} value={docType} onChange={setDocType} />
             <Button disabled={!patientId} onClick={async () => {
@@ -769,7 +819,7 @@ function FaxDetail({ fax, toast, onChanged }) {
         <span className="text-[12px] text-mist-500">{fax.createdByName ? `Added by ${fax.createdByName}` : ''}</span>
       </div>
       {fwdOpen && (
-        <div className="mt-3 grid gap-3 rounded-[10px] border border-mist-200 p-3.5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <div className="mt-3 grid gap-3 rounded-[5px] border border-mist-200 p-3.5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <Field field={{ name: 'fn', label: 'Fax number *', type: 'tel' }} value={fwd.faxNumber} onChange={(v) => setFwd((p) => ({ ...p, faxNumber: v }))} />
           <Field field={{ name: 'pn', label: 'Recipient' }} value={fwd.partyName} onChange={(v) => setFwd((p) => ({ ...p, partyName: v }))} />
           <Button onClick={async () => {
@@ -858,7 +908,7 @@ function RecordingsSection({ overview }) {
   const days = overview.practice.recordingRetentionDays || 90
   return (
     <Card title="Call recordings" subtitle={`Kept for ${days} days, then deleted automatically · only owners and managers can download`}>
-      <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-mist-200 bg-mist-25 px-4 py-10 text-center">
+      <div className="flex flex-col items-center justify-center rounded-[5px] border border-dashed border-mist-200 bg-mist-25 px-4 py-10 text-center">
         <Icon name="play" className="h-7 w-7 text-mist-500" />
         <p className="m-0 mt-2 text-[14px] font-semibold text-navy">No recordings yet</p>
         <p className="m-0 mt-1 max-w-md text-[13px] text-mist-600">
@@ -1062,7 +1112,7 @@ function HandlingSection({ overview, toast, onSaved }) {
             {(p.queues || []).map((q, i) => {
               const upd = (k, v) => setP2('queues', p.queues.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
               return (
-                <div key={i} className="rounded-[12px] border border-mist-200 p-3.5">
+                <div key={i} className="rounded-[5px] border border-mist-200 p-3.5">
                   <input className={`${input} mb-3 w-full font-semibold`} value={q.name} onChange={(e) => upd('name', e.target.value)} aria-label="Queue name" />
                   <p className="m-0 mb-1 text-[12px] font-semibold text-mist-800">Members</p>
                   <div className="mb-3 flex flex-wrap gap-1.5">
@@ -1115,7 +1165,7 @@ function HandlingSection({ overview, toast, onSaved }) {
             <div className="max-w-xs">
               <Field field={{ name: 'rk', label: 'Keep recordings for', type: 'select', noEmpty: true, options: [{ value: 30, label: '30 days' }, { value: 90, label: '90 days' }, { value: 365, label: '1 year' }] }} value={p.recordingRetentionDays} onChange={(v) => setP2('recordingRetentionDays', Number(v))} />
             </div>
-            <p className="m-0 rounded-[10px] bg-mist-50 px-3.5 py-3 text-[12.5px] text-mist-800">Some states require every party’s consent to record. The notice covers callers from two-party-consent states — check with your compliance officer.</p>
+            <p className="m-0 rounded-[5px] bg-mist-50 px-3.5 py-3 text-[12.5px] text-mist-800">Some states require every party’s consent to record. The notice covers callers from two-party-consent states — check with your compliance officer.</p>
           </div>
         )}
 
@@ -1156,7 +1206,7 @@ function SystemSection({ overview }) {
           ['Voicemail to handle', overview.newVoicemails],
           ['Faxes to file', overview.unfiledFaxes],
         ].map(([l, v]) => (
-          <div key={l} className="rounded-[12px] bg-mist-50 px-3.5 py-3">
+          <div key={l} className="rounded-[5px] bg-mist-50 px-3.5 py-3">
             <p className="m-0 font-mono text-[20px] font-semibold text-navy">{v}</p>
             <p className="m-0 text-[12.5px] text-mist-600">{l}</p>
           </div>

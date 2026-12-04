@@ -274,7 +274,7 @@ function RingCentralCard({ canEdit, toast }) {
             <p className="m-0 text-[12.5px] text-mist-600">Connected staff: {s.connectedStaff.join(', ')}</p>
           )}
 
-          <div className="rounded-[12px] border border-mist-200 p-4">
+          <div className="rounded-[5px] border border-mist-200 p-4">
             <p className="m-0 text-[14px] font-semibold text-navy">Missed-call auto-text</p>
             <p className="m-0 mt-0.5 text-[12.5px] text-mist-600">
               Sent from your RingCentral number when a call is missed. Skipped for numbers that replied STOP, do-not-contact records and patients without SMS consent; never sent twice to the same number within 2 hours.

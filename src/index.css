@@ -8,6 +8,25 @@
  * Use them as Tailwind classes: bg-brand-600, text-ink-900, border-mist-200 …
  */
 @theme {
+  /*
+   * ═══ Corner radius — 5px everywhere ═══════════════════════════════════
+   * Project rule: every card, button, input, badge, menu and panel uses a
+   * 5px radius. All Tailwind radius steps resolve to 5px, so `rounded`,
+   * `rounded-sm` … `rounded-4xl` (and their side/corner variants) are all
+   * 5px. For hand-written CSS use `border-radius: 5px` / var(--radius-app).
+   * Only true circles keep `rounded-full` / `50%` (avatars, status dots).
+   */
+  --radius-app: 5px;
+  --radius: 5px;
+  --radius-xs: 5px;
+  --radius-sm: 5px;
+  --radius-md: 5px;
+  --radius-lg: 5px;
+  --radius-xl: 5px;
+  --radius-2xl: 5px;
+  --radius-3xl: 5px;
+  --radius-4xl: 5px;
+
   /* brand — primary teal (logo "U" = 600, turquoise tile = 400) */
   --color-brand-50: #EDFBFC;
   --color-brand-100: #D2F4F6;
@@ -43,6 +62,9 @@
   --color-mist-600: #5A5F85;
   --color-mist-700: #464A6E;
   --color-mist-800: #33375A;
+
+  /* canvas — the screen background behind every panel; dark enough that white cards stand out */
+  --color-canvas: #E4E7F0;
 
   /* iris — lavender tile, secondary accent */
   --color-iris-50: #F5F6FE;
@@ -95,7 +117,7 @@
   --color-muted: var(--color-mist-600);
   --color-faint: var(--color-mist-500);
   --color-soft: var(--color-mist-50);
-  --color-page: var(--color-mist-50);
+  --color-page: var(--color-canvas);
   --color-card: #FFFFFF;
   --color-border: var(--color-mist-200);
   --color-navy: var(--color-ink-900);
@@ -140,12 +162,29 @@
     min-height: 100vh;
   }
 
+  /*
+   * The page area is light grey, so tables and outlined buttons are white to stand out.
+   * This sits in the base layer: any element with its own bg-* class (selected states,
+   * coloured or ghost buttons, hover colours) keeps that colour.
+   */
+  main table,
+  main :is(button, a, label)[class~="border"],
+  main :is(button, a, label)[class~="border-2"] {
+    background-color: #fff;
+  }
+
   a {
     color: inherit;
   }
 
   * {
     box-sizing: border-box;
+  }
+
+  /* Ticked checkboxes and selected radio buttons use the brand teal, not the browser blue */
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-brand-600);
   }
 
   .hide-scrollbar {
@@ -155,6 +194,36 @@
 
   .hide-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+
+  /*
+   * Scrollbars everywhere: thin, soft grey, rounded, no arrows and no track.
+   * Chrome, Edge and Safari use the ::-webkit-scrollbar rules; Firefox (which
+   * has no such rules) gets the standard thin + colour properties instead.
+   */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-mist-300);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-mist-400);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-mist-300) transparent;
+    }
   }
 }
 
@@ -222,7 +291,7 @@ body {
   line-height: 1.5;
   font-feature-settings: "kern", "liga";
   color: var(--color-ink-950);
-  background: var(--color-mist-50);
+  background: var(--color-canvas);
 }
 
 /* Crisp keyboard focus in the brand color */
@@ -266,7 +335,7 @@ textarea {
 }
 .sidebar-scroll::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.14);
-  border-radius: 3px;
+  border-radius: 5px;
 }
 
 /*
@@ -280,7 +349,7 @@ textarea {
 .menu-surface,
 .menu-panel {
   background: #fff;
-  border-radius: 14px;
+  border-radius: 5px;
   box-shadow:
     0 0 0 1px rgba(17, 20, 58, 0.05),
     0 4px 10px -2px rgba(17, 20, 58, 0.07),
@@ -297,7 +366,7 @@ textarea {
   width: 100%;
   align-items: center;
   gap: 12px;
-  border-radius: 9px;
+  border-radius: 5px;
   padding: 8px 12px;
   font-size: 14px;
   line-height: 1.35;
@@ -413,7 +482,7 @@ table.border-collapse tr:hover td.tone-cell {
 .dash-loader .db-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .dash-loader .db-stack { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; }
 .dash-loader .db-grow { flex: 1; }
-.dash-loader .db-card { position: relative; background: #fff; border-radius: 14px; box-shadow: 0 6px 18px rgba(17, 20, 58, 0.1); }
+.dash-loader .db-card { position: relative; background: #fff; border-radius: 5px; box-shadow: 0 6px 18px rgba(17, 20, 58, 0.1); }
 
 /* the frame: a miniature app */
 .dash-loader .db-frame {
@@ -426,7 +495,7 @@ table.border-collapse tr:hover td.tone-cell {
   padding: 10px;
   background: #F4F5FA;
   border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 22px;
+  border-radius: 5px;
   box-shadow: 0 30px 80px rgba(17, 20, 58, 0.22);
   opacity: 0;
 }
@@ -438,7 +507,7 @@ table.border-collapse tr:hover td.tone-cell {
 .dash-loader .db-divider { width: 26px; height: 1px; background: var(--color-mist-200); }
 .dash-loader .db-mods { display: flex; flex-direction: column; gap: 10px; }
 .dash-loader .db-mod {
-  width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+  width: 30px; height: 30px; border-radius: 5px; display: grid; place-items: center;
   color: var(--color-mist-400);
   transition: background-color 0.4s, color 0.4s, box-shadow 0.4s;
 }
@@ -450,32 +519,32 @@ table.border-collapse tr:hover td.tone-cell {
 .dash-loader .db-slot-page { flex: 1; min-width: 0; }
 .dash-loader .db-slot > [data-mod]:not(.is-current) { display: none; }
 .dash-loader .db-nav { flex: 1; padding: 8px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
-.dash-loader .db-nav-head { border: 1px solid var(--color-mist-100); border-radius: 12px; padding: 9px; }
+.dash-loader .db-nav-head { border: 1px solid var(--color-mist-100); border-radius: 5px; padding: 9px; }
 .dash-loader .db-nav-group { display: flex; flex-direction: column; gap: 6px; }
 .dash-loader .db-nav-title { margin-top: 6px; padding: 0 4px; }
-.dash-loader .db-nav-item { height: 22px; padding: 0 8px; border-radius: 8px; }
+.dash-loader .db-nav-item { height: 22px; padding: 0 8px; border-radius: 5px; }
 .dash-loader .db-nav-item.is-on { background: var(--color-mist-100); }
 .dash-loader .db-page { flex: 1; min-width: 0; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .dash-loader .db-hrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .dash-loader .db-frow { display: flex; align-items: center; gap: 8px; }
 
 /* Patient leads table: every column is its own piece */
-.dash-loader .db-table { flex: 1; min-height: 0; display: flex; border: 1px solid var(--color-mist-100); border-radius: 12px; background: #fff; }
+.dash-loader .db-table { flex: 1; min-height: 0; display: flex; border: 1px solid var(--color-mist-100); border-radius: 5px; background: #fff; }
 .dash-loader .db-col { position: relative; display: flex; flex-direction: column; min-width: 0; background: #fff; border-left: 1px solid var(--color-mist-100); }
-.dash-loader .db-col:first-child { border-left: 0; border-radius: 12px 0 0 12px; }
-.dash-loader .db-col:last-child { border-radius: 0 12px 12px 0; }
+.dash-loader .db-col:first-child { border-left: 0; border-radius: 5px 0 0 5px; }
+.dash-loader .db-col:last-child { border-radius: 0 5px 5px 0; }
 .dash-loader .db-th { height: 28px; flex-shrink: 0; display: flex; align-items: center; padding: 0 8px; background: var(--color-mist-25); border-bottom: 1px solid var(--color-mist-100); }
-.dash-loader .db-col:first-child .db-th { border-top-left-radius: 12px; }
-.dash-loader .db-col:last-child .db-th { border-top-right-radius: 12px; }
+.dash-loader .db-col:first-child .db-th { border-top-left-radius: 5px; }
+.dash-loader .db-col:last-child .db-th { border-top-right-radius: 5px; }
 .dash-loader .db-td { flex: 1; min-height: 0; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-bottom: 1px solid var(--color-mist-100); }
 .dash-loader .db-td:last-child { border-bottom: 0; }
 .dash-loader .db-td.is-tone { box-shadow: inset 0 0 0 3px #fff, inset 6px 0 0 0 var(--color-mist-200); background: var(--color-mist-25); padding-left: 12px; }
 
 /* other modules: card grid */
 .dash-loader .db-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
-.dash-loader .db-blk { position: relative; min-width: 0; min-height: 0; background: #fff; border: 1px solid var(--color-mist-100); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; }
+.dash-loader .db-blk { position: relative; min-width: 0; min-height: 0; background: #fff; border: 1px solid var(--color-mist-100); border-radius: 5px; padding: 12px; display: flex; flex-direction: column; }
 .dash-loader .db-bars { flex: 1; min-height: 0; display: flex; align-items: flex-end; gap: 8px; padding-top: 10px; }
-.dash-loader .db-bars .db-sk { flex: 1; border-radius: 5px 5px 2px 2px; }
+.dash-loader .db-bars .db-sk { flex: 1; border-radius: 5px 5px 5px 5px; }
 .dash-loader .db-list { display: flex; flex-direction: column; gap: 11px; margin-top: 12px; }
 .dash-loader .db-tr { display: grid; grid-template-columns: 1.4fr 1fr 0.7fr; gap: 10px; padding: 7px 0; border-top: 1px solid var(--color-mist-100); }
 .dash-loader .db-donut { flex: 1; min-height: 0; display: flex; align-items: center; gap: 14px; padding-top: 8px; }
@@ -556,13 +625,13 @@ table.border-collapse tr:hover td.tone-cell {
  * anything that already sets its own shadow-* keep their own look.
  */
 @layer components {
-  .bg-white:is([class~="rounded-[10px]"], [class~="rounded-[12px]"], [class~="rounded-[14px]"], [class~="rounded-[16px]"], [class~="rounded-xl"], [class~="rounded-2xl"]):is(.border, .border-2):not(input, textarea, select, .border-dashed, .menu-surface, .menu-panel, [role="dialog"], [role="menu"], [class*="shadow-"]) {
+  .bg-white:is([class~="rounded-[5px]"], [class~="rounded-[5px]"], [class~="rounded-[5px]"], [class~="rounded-[5px]"], [class~="rounded-xl"], [class~="rounded-2xl"]):is(.border, .border-2):not(input, textarea, select, .border-dashed, .menu-surface, .menu-panel, [role="dialog"], [role="menu"], [class*="shadow-"]) {
     box-shadow: var(--shadow-card);
     transition-property: box-shadow, border-color, background-color, color;
     transition-duration: 150ms;
   }
   /* Clickable cards lift a little on hover */
-  :is(a, button).bg-white:is([class~="rounded-[10px]"], [class~="rounded-[12px]"], [class~="rounded-[14px]"], [class~="rounded-[16px]"], [class~="rounded-xl"], [class~="rounded-2xl"]):is(.border, .border-2):not(.border-dashed, [class*="shadow-"]):hover {
+  :is(a, button).bg-white:is([class~="rounded-[5px]"], [class~="rounded-[5px]"], [class~="rounded-[5px]"], [class~="rounded-[5px]"], [class~="rounded-xl"], [class~="rounded-2xl"]):is(.border, .border-2):not(.border-dashed, [class*="shadow-"]):hover {
     box-shadow: var(--shadow-card-hover);
   }
 }

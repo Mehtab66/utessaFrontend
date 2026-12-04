@@ -48,7 +48,7 @@ export function Toggle({ checked, onChange, label, hint }) {
         {hint && <span className="block text-[11.5px] text-mist-500">{hint}</span>}
       </span>
       <span className={`relative h-5 w-9 shrink-0 rounded-md transition ${checked ? 'bg-brand-600' : 'bg-mist-200'}`}>
-        <span className={`absolute top-0.5 h-4 w-4 rounded-[4px] bg-white shadow transition-all ${checked ? 'left-[18px]' : 'left-0.5'}`} />
+        <span className={`absolute top-0.5 h-4 w-4 rounded-[5px] bg-white shadow transition-all ${checked ? 'left-[18px]' : 'left-0.5'}`} />
       </span>
     </button>
   )

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Alert, Button, Kpi, Loading, Modal, PageHeader, Pill, useToast } from '../crm/ui'
+import { Alert, Button, Loading, Modal, PageHeader, Pill, useToast } from '../crm/ui'
 import Icon from '../../shared/ui/Icon'
 import { tc } from './timeclockApi'
 import {
@@ -80,15 +80,7 @@ export default function TimesheetPage() {
 
       <StatusBanner sheet={sheet} tz={tz} />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
-        <Kpi label="Worked" value={fmtMins(t.workedMinutes)} tone="gray" hint={t.breakMinutes ? `${fmtMins(t.breakMinutes)} of breaks` : undefined} />
-        <Kpi label="Regular" value={fmtMins(t.regularMinutes)} tone="gray" />
-        <Kpi label="Overtime" value={fmtMins(t.overtimeMinutes)} tone={t.overtimeMinutes ? 'amber' : 'gray'} hint={t.overtimeMinutes ? 'Paid at overtime rate' : undefined} />
-        <Kpi label="Time off" value={fmtMins(t.ptoMinutes)} tone="gray" />
-        <Kpi label="Total paid" value={fmtMins(t.paidMinutes)} tone="teal" hint="Regular + overtime + paid time off" />
-      </div>
-
-      <div className="overflow-hidden rounded-[12px] border border-mist-200 bg-white">
+      <div className="overflow-hidden rounded-[5px] border border-mist-200 bg-white">
         {sheet.days.map((d) => {
           const isToday = d.date === today
           const future = d.date > today
@@ -134,6 +126,17 @@ export default function TimesheetPage() {
             </div>
           )
         })}
+        {/* Period totals, in the same place a table puts its totals row */}
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t-2 border-mist-200 bg-mist-50 px-4 py-3 text-[13px]">
+          <span className="w-28 font-semibold text-ink-950">Period total</span>
+          <span className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <TotalCell label="Worked" value={fmtMins(t.workedMinutes)} note={t.breakMinutes ? `${fmtMins(t.breakMinutes)} breaks` : null} />
+            <TotalCell label="Regular" value={fmtMins(t.regularMinutes)} />
+            <TotalCell label="Overtime" value={fmtMins(t.overtimeMinutes)} tone={t.overtimeMinutes ? 'text-sun-700' : ''} />
+            <TotalCell label="Time off" value={fmtMins(t.ptoMinutes)} />
+            <TotalCell label="Total paid" value={fmtMins(t.paidMinutes)} tone="text-brand-700" />
+          </span>
+        </div>
       </div>
 
       {/* Workflow */}
@@ -258,6 +261,17 @@ function DecisionModal({ mode, sheet, onClose, onDone }) {
         maxLength={1000}
       />
     </Modal>
+  )
+}
+
+/** One labelled number in the timesheet's period total row. */
+function TotalCell({ label, value, note, tone = '' }) {
+  return (
+    <span className="inline-flex items-baseline gap-1.5">
+      <span className="text-mist-600">{label}</span>
+      <b className={`font-mono font-semibold ${tone || 'text-ink-950'}`}>{value}</b>
+      {note && <span className="text-[12px] text-mist-500">({note})</span>}
+    </span>
   )
 }
 

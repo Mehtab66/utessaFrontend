@@ -1,27 +1,40 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
-import { APPT_STATUSES, LEAD_STATUSES, OPP_STAGES, PRIORITIES, crm, labelOf } from './crmApi'
+import { crm } from './crmApi'
 import { useCrmEditors } from './CrmEditors'
-import {
-  Alert, BarList, Button, Card, EnumPill, Kpi, Loading, PageHeader, Pill, Timeline, fmtDateTime, fmtMoney, fmtTime,
-  useAsync, useToast,
-} from './ui'
+import { Donut, SegmentGauge } from './OpportunityCharts'
+import { Alert, Button, Card, Loading, PageHeader, fmtMoney, fmtTime, useAsync, useToast } from './ui'
+
+// nine lead statuses folded into five groups (validated palette order)
+const LEAD_GROUPS = [
+  { label: 'New', color: '#575DAE', keys: ['NEW'] },
+  { label: 'Working', color: '#22A8AF', keys: ['ATTEMPTING_CONTACT', 'CONTACTED', 'QUALIFIED'] },
+  { label: 'Booked', color: '#D69508', keys: ['APPOINTMENT_SCHEDULED', 'SHOWED'] },
+  { label: 'Converted', color: '#12805C', keys: ['CONVERTED'] },
+  { label: 'Lost', color: '#C4321F', keys: ['LOST', 'NOT_QUALIFIED'] },
+]
+
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+const money = (v) => `$${compact.format(Number(v || 0))}`
+const count = (v) => compact.format(Number(v || 0))
+const isMoney = (metric) => metric === 'REVENUE_WON'
+const fmtT = (t, v) => (isMoney(t.metric) ? money(v) : count(v))
+const periodDays = (t) => (new Date(t.periodEnd) - new Date(t.periodStart)) / 86400000
 
 export default function CrmDashboardPage() {
   const navigate = useNavigate()
   const [toastNode, toast] = useToast()
   const { data, loading, error, reload } = useAsync(() => crm.dashboard(), [])
+  const targets = useAsync(() => crm.targets().catch(() => []), [])
   const editors = useCrmEditors({ toast, onSaved: () => reload() })
-  const k = data?.kpis
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title="CRM dashboard"
-        subtitle="Patient acquisition, referrals, follow-ups and visit pipeline — live for your practice."
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate('/app/crm/call-desk')}><Icon name="phone" /> Calls</Button>
             <Button variant="secondary" onClick={() => editors.open.referral()}><Icon name="plus" /> Referral</Button>
             <Button onClick={() => editors.open.patient()}><Icon name="plus" /> New lead</Button>
           </>
@@ -29,138 +42,177 @@ export default function CrmDashboardPage() {
       />
       <Alert>{error}</Alert>
       {loading && !data && <Loading />}
-
-      {k && (
-        <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi label="New leads (month)" value={k.newLeadsThisMonth} hint={`${k.openLeads} open in pipeline`} onClick={() => navigate('/app/crm/leads')} />
-            <Kpi label="Conversion rate" value={`${k.conversionRate}%`} hint="Leads → patients" tone="green" />
-            <Kpi label="Follow-ups due" value={k.tasksDueToday} hint={k.tasksOverdue ? `${k.tasksOverdue} overdue` : 'None overdue'} tone={k.tasksOverdue ? 'red' : 'amber'} onClick={() => navigate('/app/crm/tasks')} />
-            <Kpi label="Appointments today" value={k.appointmentsToday} hint={`${k.appointmentsUpcoming} upcoming`} tone="ink" onClick={() => navigate('/app/crm/appointments')} />
-            <Kpi label="Open referrals" value={k.openReferrals} tone="blue" onClick={() => navigate('/app/crm/referrals')} />
-            <Kpi label="Calls today" value={k.callsToday} tone="teal" onClick={() => navigate('/app/crm/call-desk')} />
-            <Kpi label="Open pipeline" value={fmtMoney(k.openPipelineValue)} hint={`${fmtMoney(k.wonValueThisMonth)} won this month`} tone="green" onClick={() => navigate('/app/crm/opportunities')} />
-            <Kpi label="No-show rate" value={`${k.noShowRate}%`} hint="Last 90 days" tone={k.noShowRate > 15 ? 'red' : 'gray'} />
-          </div>
-
-          <div className="grid gap-4 xl:grid-cols-3">
-            <Card title="Lead funnel" subtitle="All records by lead status" className="xl:col-span-2">
-              <BarList rows={data.leadFunnel.map((r) => ({ label: r.label, value: r.count, color: r.key === 'LOST' || r.key === 'NOT_QUALIFIED' ? '#E5484D' : r.key === 'CONVERTED' ? '#1FA971' : '#1E8E94' }))} />
-            </Card>
-            <Card title="Open leads by priority">
-              <BarList rows={data.priorities.map((r) => ({ label: r.label, value: r.count, color: { URGENT: '#E5484D', HIGH: '#F4B81B', MEDIUM: '#3BC4CA', LOW: '#C6CADF' }[r.key] }))} />
-            </Card>
-          </div>
-
-          <div className="grid gap-4 xl:grid-cols-3">
-            <Card title="Lead sources">
-              <BarList rows={data.sources.map((r) => ({ label: r.label, value: r.count }))} color="#6D74C9" />
-            </Card>
-            <Card title="Opportunity pipeline" subtitle="Count · value by stage">
-              <div className="space-y-2">
-                {data.pipeline.map((p) => (
-                  <div key={p.stage} className="flex items-center justify-between gap-2 text-[13px]">
-                    <EnumPill list={OPP_STAGES} value={p.stage} />
-                    <span className="font-mono text-navy">{p.count} · {fmtMoney(p.value)}</span>
-                  </div>
-                ))}
-              </div>
-            </Card>
-            <Card title="6-month trend" subtitle="New leads · conversions · bookings">
-              <Trend rows={data.trend} />
-            </Card>
-          </div>
-
-          <div className="grid gap-4 xl:grid-cols-3">
-            <Card title="Follow-ups due" actions={<Link className="text-[12.5px] font-semibold text-brand-700" to="/app/crm/tasks">Open queue</Link>}>
-              {data.dueTasks.length === 0 && <p className="m-0 text-sm text-mist-500">You're caught up — no follow-ups due today.</p>}
-              <ul className="m-0 list-none space-y-2 p-0">
-                {data.dueTasks.map((t) => (
-                  <li key={t.id} className="flex items-start justify-between gap-2 rounded-lg border border-mist-100 px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="m-0 truncate text-[13px] font-semibold text-navy">{t.title}</p>
-                      <p className="m-0 text-[12px] text-mist-500">
-                        {t.patientId ? <Link to={`/app/crm/patients/${t.patientId}`} className="text-brand-700">{t.patientName}</Link> : 'General'} · {fmtDateTime(t.dueAt)}
-                      </p>
-                    </div>
-                    {t.overdue ? <Pill tone="red">Overdue</Pill> : <EnumPill list={PRIORITIES} value={t.priority} dot={false} />}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-            <Card title="Upcoming appointments" actions={<Link className="text-[12.5px] font-semibold text-brand-700" to="/app/crm/appointments">Schedule</Link>}>
-              {data.upcomingAppointments.length === 0 && <p className="m-0 text-sm text-mist-500">No upcoming appointments.</p>}
-              <ul className="m-0 list-none space-y-2 p-0">
-                {data.upcomingAppointments.map((a) => (
-                  <li key={a.id} className="flex items-center gap-3 rounded-lg border border-mist-100 px-3 py-2">
-                    <div className="w-16 shrink-0 text-center">
-                      <p className="m-0 text-[12px] font-semibold text-mist-500">{new Date(a.startsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</p>
-                      <p className="m-0 font-mono text-[13px] font-semibold text-navy">{fmtTime(a.startsAt)}</p>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <Link to={`/app/crm/patients/${a.patientId}`} className="block truncate text-[13px] font-semibold text-navy">{a.patientName}</Link>
-                      <p className="m-0 truncate text-[12px] text-mist-500">{a.title}{a.providerName ? ` · ${a.providerName}` : ''}</p>
-                    </div>
-                    <EnumPill list={APPT_STATUSES} value={a.status} dot={false} />
-                  </li>
-                ))}
-              </ul>
-            </Card>
-            <Card title="Hot leads" subtitle="Urgent & high priority, still open" actions={<Link className="text-[12.5px] font-semibold text-brand-700" to="/app/crm/leads">All leads</Link>}>
-              {data.hotLeads.length === 0 && <p className="m-0 text-sm text-mist-500">No urgent or high-priority leads open.</p>}
-              <ul className="m-0 list-none space-y-2 p-0">
-                {data.hotLeads.map((p) => (
-                  <li key={p.id}>
-                    <Link to={`/app/crm/patients/${p.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-mist-100 px-3 py-2 hover:bg-mist-25">
-                      <div className="min-w-0">
-                        <p className="m-0 truncate text-[13px] font-semibold text-navy">{p.fullName}</p>
-                        <p className="m-0 truncate text-[12px] text-mist-500">{p.interestedService || p.source || '—'} · {labelOf(LEAD_STATUSES, p.leadStatus)}</p>
-                      </div>
-                      <EnumPill list={PRIORITIES} value={p.priority} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </div>
-
-          <Card title="Recent activity">
-            <Timeline items={data.recentActivity} showPatient />
-          </Card>
-        </>
-      )}
+      {data?.kpis && <Dashboard data={data} k={data.kpis} targets={targets.data || []} onOpen={navigate} />}
       {editors.node}
       {toastNode}
     </div>
   )
 }
 
-function Trend({ rows }) {
-  const max = Math.max(1, ...rows.flatMap((r) => [r.leads, r.conversions, r.appointments]))
+function Dashboard({ data, k, targets, onOpen }) {
+  const today = new Date().toISOString().slice(0, 10)
+  const running = targets.filter((t) => !t.userId && t.periodStart <= today && t.periodEnd >= today)
+  // long target (year/quarter) for the gauge, a month-long one for the bar; revenue first
+  const byRevenue = (a, b) => Number(isMoney(b.metric)) - Number(isMoney(a.metric))
+  const longTarget = running.filter((t) => periodDays(t) > 35).sort(byRevenue)[0]
+  const monthTarget = running.filter((t) => periodDays(t) <= 35).sort(byRevenue)[0]
+
+  const funnel = data.leadFunnel || []
+  const leadSlices = LEAD_GROUPS.map((g) => ({ label: g.label, color: g.color, value: funnel.filter((r) => g.keys.includes(r.key)).reduce((t, r) => t + r.count, 0) }))
+
   return (
-    <div>
-      <div className="flex h-36 items-end gap-2">
-        {rows.map((r) => (
-          <div key={r.month} className="flex flex-1 flex-col items-center gap-1">
-            <div className="flex h-28 w-full items-end justify-center gap-0.5">
-              {[['leads', '#1E8E94'], ['conversions', '#155C62'], ['appointments', '#474C8E']].map(([key, color]) => (
-                <span
-                  key={key}
-                  title={`${key}: ${r[key]}`}
-                  className="w-2.5 rounded-t-[3px]"
-                  style={{ height: `${(r[key] / max) * 100}%`, minHeight: r[key] ? 4 : 0, background: key === 'conversions' ? '#8FEAEE' : color }}
-                />
-              ))}
-            </div>
-            <span className="text-[11px] font-semibold text-mist-500">{r.month}</span>
+    <>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)]">
+        <Card title={longTarget?.periodLabel ? `${longTarget.periodLabel} target` : 'Annual target'}>
+          {longTarget ? (
+            <SegmentGauge
+              value={Math.min(100, longTarget.percent)}
+              caption=""
+              stats={[
+                { label: 'Actual', value: fmtT(longTarget, longTarget.achieved) },
+                { label: 'Target', value: fmtT(longTarget, longTarget.targetValue) },
+              ]}
+            />
+          ) : <NoTarget />}
+        </Card>
+
+        <Card title="Monthly target">
+          {monthTarget ? <TargetBar t={monthTarget} /> : <NoTarget />}
+        </Card>
+
+        <div className="grid gap-4">
+          <BigNumber title="Won this month" value={fmtMoney(k.wonValueThisMonth)} />
+          <BigNumber title="Open pipeline" value={fmtMoney(k.openPipelineValue)} />
+        </div>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card title="Lead status">
+          <Donut slices={leadSlices} centerLabel="leads" />
+        </Card>
+        <Card title="New leads by month">
+          <MonthBars rows={data.trend || []} />
+        </Card>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <Card title="Today">
+          <div className="grid grid-cols-2 gap-y-5">
+            <Small label="Appointments" value={k.appointmentsToday} onClick={() => onOpen('/app/crm/appointments')} />
+            <Small label="Follow-ups" value={k.tasksDueToday} alert={k.tasksOverdue > 0} onClick={() => onOpen('/app/crm/tasks')} />
+            <Small label="Calls" value={k.callsToday} onClick={() => onOpen('/app/crm/call-desk')} />
+            <Small label="No-show rate" value={`${k.noShowRate}%`} alert={k.noShowRate > 15} onClick={() => onOpen('/app/crm/recalls')} />
           </div>
-        ))}
+        </Card>
+
+        <Card title="Upcoming visits">
+          <ShortList
+            empty="No upcoming visits."
+            rows={(data.upcomingAppointments || []).slice(0, 4).map((a) => ({
+              id: a.id, to: `/app/crm/patients/${a.patientId}`, name: a.patientName,
+              right: `${new Date(a.startsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${fmtTime(a.startsAt)}`,
+            }))}
+          />
+        </Card>
+
+        <Card title="Follow-ups due">
+          <ShortList
+            empty="You’re caught up."
+            rows={(data.dueTasks || []).slice(0, 4).map((t) => ({
+              id: t.id, to: '/app/crm/tasks', name: t.patientName || t.title,
+              right: t.overdue ? 'Overdue' : fmtTime(t.dueAt), alert: t.overdue,
+            }))}
+          />
+        </Card>
       </div>
-      <div className="mt-2 flex flex-wrap gap-3 text-[11.5px] text-mist-700">
-        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-brand-600" /> Leads</span>
-        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-aqua-300" /> Conversions</span>
-        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-iris-700" /> Bookings</span>
+    </>
+  )
+}
+
+function NoTarget() {
+  return (
+    <div className="py-12 text-center">
+      <p className="m-0 text-[13px] text-mist-500">No target set</p>
+      <Link to="/app/crm/targets-quotas" className="mt-1 inline-block text-[13px] font-semibold text-brand-700">Set target</Link>
+    </div>
+  )
+}
+
+/** Monthly target: one bar on a 0 → target scale, then Actual / Target. */
+function TargetBar({ t }) {
+  const ticks = [0, 0.25, 0.5, 0.75, 1]
+  return (
+    <div className="flex h-full flex-col justify-center py-4">
+      <div className="h-10 overflow-hidden rounded-[5px] bg-mist-100">
+        <i className="block h-full rounded-[5px] bg-brand-600" style={{ width: `${Math.min(100, t.percent)}%` }} />
       </div>
+      <div className="mt-2 flex justify-between text-[11px] text-mist-500">
+        {ticks.map((x) => <span key={x}>{fmtT(t, Number(t.targetValue) * x)}</span>)}
+      </div>
+      <div className="mt-8 grid grid-cols-2 text-center">
+        <div>
+          <div className="text-[11px] uppercase tracking-[0.05em] text-mist-500">Actual</div>
+          <div className="text-[22px] font-semibold text-ink-950">{fmtT(t, t.achieved)}</div>
+        </div>
+        <div>
+          <div className="text-[11px] uppercase tracking-[0.05em] text-mist-500">Target</div>
+          <div className="text-[22px] font-semibold text-ink-950">{fmtT(t, t.targetValue)}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function BigNumber({ title, value }) {
+  return (
+    <Card title={title} bodyClassName="flex items-center justify-center py-8">
+      <span className="text-[32px] font-semibold tracking-[-0.03em] text-ink-950">{value}</span>
+    </Card>
+  )
+}
+
+function Small({ label, value, alert, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className="text-left">
+      <span className={`block text-[26px] font-semibold leading-tight tracking-[-0.02em] ${alert ? 'text-danger-600' : 'text-ink-950'}`}>{value}</span>
+      <span className="block text-[12.5px] text-mist-500">{label}</span>
+    </button>
+  )
+}
+
+function ShortList({ rows, empty }) {
+  if (!rows.length) return <p className="m-0 py-6 text-center text-[13px] text-mist-500">{empty}</p>
+  return (
+    <ul className="m-0 list-none divide-y divide-mist-100 p-0">
+      {rows.map((r) => (
+        <li key={r.id}>
+          <Link to={r.to} className="flex items-center justify-between gap-3 py-2.5 text-[13px] hover:text-brand-700">
+            <span className="truncate font-semibold text-ink-950">{r.name}</span>
+            <span className={`shrink-0 ${r.alert ? 'font-semibold text-danger-600' : 'text-mist-500'}`}>{r.right}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** New leads per month: one bar each, number on top. */
+function MonthBars({ rows }) {
+  const [hover, setHover] = useState(null)
+  if (!rows.length) return <p className="m-0 py-12 text-center text-[13px] text-mist-500">No history yet.</p>
+  const max = Math.max(1, ...rows.map((r) => r.leads || 0))
+  return (
+    <div className="flex h-[230px] items-end gap-4 border-b border-mist-100 pb-0" onMouseLeave={() => setHover(null)}>
+      {rows.map((r, i) => (
+        <div key={r.month} className="flex h-full flex-1 flex-col items-center justify-end" onMouseEnter={() => setHover(i)}>
+          <span className="mb-1 text-[12px] font-semibold text-ink-950">{count(r.leads)}</span>
+          <span
+            className="w-full max-w-[56px] rounded-t-[5px] transition-colors"
+            style={{ height: `${Math.max(r.leads ? 3 : 0, ((r.leads || 0) / max) * 80)}%`, background: hover === i || (hover == null && i === rows.length - 1) ? '#1E8E94' : '#A6E9ED' }}
+          />
+          <span className="mt-2 pb-1 text-[11.5px] text-mist-500">{r.month}</span>
+        </div>
+      ))}
     </div>
   )
 }

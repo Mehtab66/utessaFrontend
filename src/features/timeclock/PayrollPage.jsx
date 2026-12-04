@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Avatar, Button, DataTable, Kpi, PageHeader, Pill, Toolbar, useToast } from '../crm/ui'
+import { Alert, Avatar, Button, DataTable, PageHeader, Pill, SearchInput, Toolbar, useToast } from '../crm/ui'
 import Icon from '../../shared/ui/Icon'
 import { roleLabel } from '../../shared/security/roles'
 import { tc } from './timeclockApi'
-import { SheetStatus, addDays, fmtHours, fmtMins, fmtRange } from './tcShared'
+import { SHEET_STATUS, SheetStatus, addDays, fmtHours, fmtMins, fmtRange, matchSearch } from './tcShared'
+
+/** Small icon and one-line description for each column in the + list. */
+const PAYROLL_COLUMN_INFO = {
+  name: ['person', 'Name and role'],
+  regularMinutes: ['number', 'Regular hours, in decimal'],
+  overtimeMinutes: ['number', 'Overtime hours, in decimal'],
+  ptoMinutes: ['number', 'Paid time off, in decimal'],
+  paidMinutes: ['number', 'Regular + overtime + time off'],
+  shifts: ['number', 'Number of shifts worked'],
+  timesheetStatus: ['status', 'Approved, waiting or not sent'],
+}
 
 const INPUT = 'h-8 rounded-lg border border-mist-200 bg-white px-2.5 text-[13px] outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-400/15'
 
@@ -14,6 +25,7 @@ export default function PayrollPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [downloading, setDownloading] = useState(false)
+  const [q, setQ] = useState('')
   const [toast, showToast] = useToast()
 
   const load = useCallback(async (from, to) => {
@@ -73,18 +85,26 @@ export default function PayrollPage() {
 
   const unapproved = data?.payPeriod ? data.rows.filter((r) => r.timesheetStatus !== 'APPROVED').length : 0
   const open = data ? data.rows.filter((r) => r.hasOpenEntry).length : 0
-  const t = data?.totals
+
+  // Search: name, role and timesheet status. While searching, the totals row adds up only the people shown.
+  const shown = (data?.rows || []).filter((r) => matchSearch(q, [r.name, (r.roleName || roleLabel(r.role)), SHEET_STATUS[r.timesheetStatus]?.label, r.hasOpenEntry ? 'still clocked in' : null]))
+  const searching = Boolean(q.trim())
+  const sum = (k) => shown.reduce((s, r) => s + (r[k] || 0), 0)
+  const t = !data ? null : searching
+    ? { regularMinutes: sum('regularMinutes'), overtimeMinutes: sum('overtimeMinutes'), ptoMinutes: sum('ptoMinutes'), paidMinutes: sum('paidMinutes') }
+    : data.totals
 
   const columns = [
     {
       key: 'name',
       label: 'Employee',
+      locked: true,
       render: (r) => (
         <span className="flex items-center gap-2.5">
           <Avatar name={r.name} size="sm" />
           <span>
             <span className="block font-semibold">{r.name}</span>
-            <span className="block text-[12px] text-mist-500">{roleLabel(r.role)}</span>
+            <span className="block text-[12px] text-mist-500">{(r.roleName || roleLabel(r.role))}</span>
           </span>
         </span>
       ),
@@ -104,6 +124,11 @@ export default function PayrollPage() {
         </span>
       ),
     }] : []),
+    // Extra columns owners and admins can add with the + at the end of the column titles
+    { key: 'role', label: 'Role', desc: 'Role in the practice', type: 'status', sortValue: (r) => r.roleName || roleLabel(r.role), render: (r) => r.roleName || roleLabel(r.role) },
+    { key: 'email', label: 'Email', desc: 'Work email, for matching in payroll', type: 'email' },
+    { key: 'breakMinutes', label: 'Breaks', desc: 'Unpaid break time', type: 'number', align: 'right', render: (r) => <span className="font-mono">{fmtHours(r.breakMinutes)}</span> },
+    { key: 'clockedIn', label: 'Still clocked in', desc: 'Has a shift with no clock-out', type: 'status', render: (r) => (r.hasOpenEntry ? 'Yes' : 'No'), tone: (r) => (r.hasOpenEntry ? 'amber' : null) },
   ]
 
   return (
@@ -112,7 +137,7 @@ export default function PayrollPage() {
       <PageHeader
         title="Payroll export"
         subtitle="Hours in decimal, ready for your payroll provider. Overtime follows your time clock settings."
-        actions={<Button onClick={downloadCsv} disabled={!data || downloading || !data.rows.length}><Icon name="download" className="h-4 w-4" /> {downloading ? 'Preparing…' : 'Download CSV'}</Button>}
+        actions={<Button onClick={downloadCsv} disabled={!data || downloading || !data.rows.length}><Icon name="download" className="h-4 w-4" /> {downloading ? 'Preparing…' : q.trim() ? 'Download CSV (everyone)' : 'Download CSV'}</Button>}
       />
       <Alert>{error}</Alert>
 
@@ -143,20 +168,29 @@ export default function PayrollPage() {
       )}
       {open > 0 && <Alert tone="warn">{open} {open === 1 ? 'person is' : 'people are'} still clocked in. Their open shift counts up to now.</Alert>}
 
-      {t && (
-        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Kpi label="Regular hours" value={fmtHours(t.regularMinutes)} tone="gray" />
-          <Kpi label="Overtime hours" value={fmtHours(t.overtimeMinutes)} tone={t.overtimeMinutes ? 'amber' : 'gray'} />
-          <Kpi label="Paid time off" value={fmtHours(t.ptoMinutes)} tone="gray" />
-          <Kpi label="Total paid hours" value={fmtHours(t.paidMinutes)} tone="teal" hint={fmtMins(t.paidMinutes)} />
-        </div>
-      )}
-
+      <div className="mb-3">
+        <SearchInput value={q} onChange={setQ} placeholder="Search name, role, timesheet status…" />
+      </div>
       <DataTable
         columns={columns}
-        rows={(data?.rows || []).map((r) => ({ ...r, id: r.userId }))}
+        tableKey="tc-payroll"
+        columnInfo={PAYROLL_COLUMN_INFO}
+        defaultColumns={['name', 'regularMinutes', 'overtimeMinutes', 'ptoMinutes', 'paidMinutes', 'shifts', 'timesheetStatus']}
+        columnTabs={[{ key: 'details', label: 'Payroll', caption: 'Hours in decimal for each person' }]}
+        rows={shown.map((r) => ({ ...r, id: r.userId }))}
         loading={loading && !data}
-        empty="Nobody recorded time in this range."
+        empty={searching && data?.rows.length ? 'Nobody matches this search.' : 'Nobody recorded time in this range.'}
+        totals={t && shown.length > 0 && {
+          name: searching
+            ? `Total · ${shown.length} of ${data.rows.length} people`
+            : `Total · ${data.rows.length} ${data.rows.length === 1 ? 'person' : 'people'}`,
+          regularMinutes: <span className="font-mono">{fmtHours(t.regularMinutes)}</span>,
+          overtimeMinutes: <span className={`font-mono ${t.overtimeMinutes ? 'text-sun-700' : ''}`}>{fmtHours(t.overtimeMinutes)}</span>,
+          ptoMinutes: <span className="font-mono">{fmtHours(t.ptoMinutes)}</span>,
+          breakMinutes: <span className="font-mono">{fmtHours(t.breakMinutes)}</span>,
+          paidMinutes: <span className="font-mono text-brand-700" title={fmtMins(t.paidMinutes)}>{fmtHours(t.paidMinutes)}</span>,
+          shifts: shown.reduce((s, r) => s + (r.shifts || 0), 0),
+        }}
       />
     </div>
   )

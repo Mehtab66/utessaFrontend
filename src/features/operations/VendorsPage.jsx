@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../shared/api/client'
-import { ResourceWorkspace, StatusPill, useResourceList } from '../../shared/ui/ResourceWorkspace'
+import { ResourceWorkspace, useResourceList } from '../../shared/ui/ResourceWorkspace'
+import { dateCol, dueCol, textCol } from './opsShared'
 
 const BAA_TONE = {
   SIGNED: 'green',
@@ -9,6 +10,56 @@ const BAA_TONE = {
   MISSING: 'red',
   NOT_REQUIRED: 'gray',
 }
+
+const BAA_LABEL = { SIGNED: 'Signed', PENDING: 'Pending', MISSING: 'Missing', NOT_REQUIRED: 'Not required' }
+const money = (v) => (v != null && v !== '' ? `$${Number(v).toLocaleString()}` : null)
+const yesNo = (v) => (v ? 'Yes' : 'No')
+
+const TABS = [
+  { key: 'details', label: 'Vendor details', caption: 'Who the vendor is and how to reach them' },
+  { key: 'more', label: 'Contract & compliance', caption: 'Contract dates, cost, PHI and BAA' },
+]
+
+// The columns the table shows until an owner or admin changes them
+const DEFAULT_COLUMNS = ['name', 'specialty', 'folder', 'contactName', 'handlesPhi', 'baaStatus', 'monthlyCost', 'active']
+
+/** Every column the Vendors table can show. */
+const COLUMNS = [
+  {
+    key: 'name', label: 'Vendor', locked: true, type: 'person', desc: 'Name, links to the vendor', tab: 'details',
+    csv: (r) => r.name, render: (r) => <Link to={`/app/vendors/${r.id}`} className="font-bold text-ink-950 hover:text-brand-700">{r.name}</Link>,
+  },
+  textCol('specialty', 'Specialty', 'What the vendor does'),
+  textCol('folder', 'Folder', 'Folder in the vendor list', { csv: (r) => r.folder || r.category, render: (r) => r.folder || r.category }),
+  textCol('contactName', 'Contact', 'Main contact person'),
+  textCol('contactRole', 'Contact role', 'Main contact’s job'),
+  textCol('email', 'Email', 'Contact email', { type: 'email' }),
+  textCol('phone', 'Phone', 'Contact phone', { type: 'phone', nowrap: true }),
+  textCol('website', 'Website', 'Vendor website', { type: 'link' }),
+  {
+    key: 'active', label: 'Active', type: 'status', tab: 'details', desc: 'Active or inactive', nowrap: true,
+    csv: (r) => yesNo(r.active), render: (r) => (r.active ? 'Active' : 'Inactive'), tone: (r) => (r.active ? 'green' : 'gray'),
+  },
+  {
+    key: 'handlesPhi', label: 'PHI', type: 'status', tab: 'more', desc: 'Handles patient health information', nowrap: true,
+    csv: (r) => yesNo(r.handlesPhi), render: (r) => yesNo(r.handlesPhi), tone: (r) => (r.handlesPhi ? 'red' : null),
+  },
+  {
+    key: 'baaStatus', label: 'BAA', type: 'status', tab: 'more', desc: 'Business associate agreement', nowrap: true,
+    csv: (r) => BAA_LABEL[r.baaStatus] || r.baaStatus, render: (r) => BAA_LABEL[r.baaStatus] || r.baaStatus, tone: (r) => BAA_TONE[r.baaStatus] || 'gray',
+  },
+  dateCol('baaSignedOn', 'BAA signed', 'Date the BAA was signed', { tab: 'more' }),
+  dateCol('contractStart', 'Contract start', 'First day of the contract', { tab: 'more' }),
+  dueCol('contractEnd', 'Contract end', 'Turns amber 60 days before it ends, red when ended', { tab: 'more' }),
+  { key: 'autoRenews', label: 'Auto-renews', type: 'status', tab: 'more', desc: 'Contract renews by itself', csv: (r) => yesNo(r.autoRenews), render: (r) => yesNo(r.autoRenews) },
+  textCol('cancellationNoticeDays', 'Notice days', 'Days of notice to cancel', { type: 'number', tab: 'more' }),
+  { key: 'monthlyCost', label: 'Monthly', type: 'number', tab: 'more', desc: 'Monthly cost', nowrap: true, csv: (r) => r.monthlyCost ?? '', render: (r) => money(r.monthlyCost) },
+  textCol('paymentTerms', 'Payment terms', 'For example Net 30', { tab: 'more' }),
+  {
+    key: 'documents', label: 'Documents', type: 'number', tab: 'more', desc: 'Files saved on the vendor', nowrap: true,
+    csv: (r) => r.documents?.length ?? 0, render: (r) => `${r.documents?.length ?? 0}`,
+  },
+]
 
 export default function VendorsPage() {
   const { rows, loading, error, refresh } = useResourceList(() => api('/api/v1/vendors'))
@@ -23,36 +74,18 @@ export default function VendorsPage() {
       title="Vendors"
       subtitle="Wireframe vendor record — PHI flag, contract terms, cost, BAA and account details."
       addLabel="+ Add vendor"
-      columns={[
-        { key: 'name', label: 'Vendor', render: (r) => <Link to={`/app/vendors/${r.id}`} className="font-bold text-ink-950 hover:text-brand-700">{r.name}</Link> },
-        { key: 'specialty', label: 'Specialty' },
-        { key: 'folder', label: 'Folder', render: (r) => r.folder || r.category },
-        { key: 'contactName', label: 'Contact' },
-        {
-          key: 'handlesPhi',
-          label: 'PHI',
-          render: (r) => (r.handlesPhi ? <StatusPill tone="red">Yes</StatusPill> : 'No'),
-        },
-        {
-          key: 'baaStatus',
-          label: 'BAA',
-          render: (r) => <StatusPill tone={BAA_TONE[r.baaStatus] || 'gray'}>{r.baaStatus}</StatusPill>,
-        },
-        {
-          key: 'monthlyCost',
-          label: 'Monthly',
-          render: (r) => (r.monthlyCost != null ? `$${Number(r.monthlyCost).toLocaleString()}` : '—'),
-        },
-        {
-          key: 'active',
-          label: 'Active',
-          render: (r) => (r.active ? 'Yes' : 'No'),
-        },
-      ]}
+      tableKey="vendors"
+      columns={COLUMNS}
+      defaultColumns={DEFAULT_COLUMNS}
+      columnTabs={TABS}
       rows={rows}
       loading={loading}
       error={error}
       empty="No vendors yet. Add labs, IT, billing companies and other BA partners."
+      exportName="vendors"
+      searchPlaceholder="Search vendor, specialty, contact, email…"
+      searchFields={['contactRole', 'phone', 'email', 'website', 'notes', 'paymentTerms']}
+      statusField={{ key: 'active', label: 'Status', options: [{ value: true, label: 'Active' }, { value: false, label: 'Inactive' }] }}
       onRefresh={refresh}
       onCreate={(body) => api('/api/v1/vendors', { method: 'POST', body: toPayload(body) })}
       onEdit={(id, body) => api(`/api/v1/vendors/${id}`, { method: 'PUT', body: toPayload(body) })}

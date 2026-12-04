@@ -51,7 +51,7 @@ export default function TargetsPage() {
           const [tone, label, color] = HEALTH[t.health] || HEALTH.ON_TRACK
           const money = t.metric === 'REVENUE_WON'
           return (
-            <div key={t.id} className="rounded-[14px] border border-mist-200 bg-white p-4">
+            <div key={t.id} className="rounded-[5px] border border-mist-200 bg-white p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <Avatar name={t.assigneeName} size="sm" tone={t.userId ? 'blue' : 'teal'} />

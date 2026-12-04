@@ -1,7 +1,18 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, Avatar, Button, DataTable, FilterSelect, Kpi, PageHeader, Pill, SearchInput, Toolbar, useAsync, fmtDate } from '../crm/ui'
+import { Alert, Avatar, DataTable, FilterSelect, PageHeader, Pill, SearchInput, Toolbar, useAsync, fmtDate } from '../crm/ui'
 import { ops } from './opsApi'
+import { searchHit } from './opsShared'
+
+/** Small icon and one-line description for each column in the + list. */
+const COMPLIANCE_COLUMN_INFO = {
+  name: ['person', 'Provider, links to the profile'],
+  status: ['status', 'Status and open compliance items'],
+  readiness: ['progress', 'Share of compliance checks that pass'],
+  payers: ['progress', 'Insurance credentialing approved'],
+  privs: ['progress', 'Hospital privileges granted'],
+  cme: ['progress', 'CME credits earned this cycle'],
+}
 
 const STATE_TONE = { EXPIRED: 'red', ACTION: 'red', MISSING: 'amber', DUE: 'amber' }
 const STATE_LABEL = { EXPIRED: 'Expired', ACTION: 'Action needed', MISSING: 'Missing', DUE: 'Due soon' }
@@ -15,9 +26,14 @@ function itemWhen(i) {
 }
 
 /** Every provider's compliance in one list: credentials, payers, privileges and tracker dates. */
+const COMPLIANCE_DEFAULT_COLUMNS = ['name', 'status', 'readiness', 'payers', 'privs', 'cme']
+const COMPLIANCE_COLUMN_TABS = [{ key: 'details', label: 'Compliance', caption: 'Readiness, open items, payers, privileges and CME' }]
+const countState = (r, state) => r.openItems.filter((i) => i.state === state).length
+const nextDue = (r) => r.openItems.filter((i) => i.dueOn).sort((a, b) => a.dueOn.localeCompare(b.dueOn))[0]
+
 export default function ProviderCompliancePage() {
   const navigate = useNavigate()
-  const { data, loading, error, reload } = useAsync(() => ops.compliance(), [])
+  const { data, loading, error } = useAsync(() => ops.compliance(), [])
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('ALL')
   const [kind, setKind] = useState('ALL')
@@ -29,6 +45,7 @@ export default function ProviderCompliancePage() {
   const counts = useMemo(() => ({
     all: rows.length,
     ok: rows.filter((r) => r.status === 'Fully compliant').length,
+    open: rows.filter((r) => r.openItems.length > 0).length,
     due: rows.filter((r) => r.openItems.some((i) => i.state === 'DUE')).length,
     expired: rows.filter((r) => r.openItems.some((i) => i.state === 'EXPIRED')).length,
     missing: rows.filter((r) => r.openItems.some((i) => i.state === 'MISSING')).length,
@@ -37,7 +54,8 @@ export default function ProviderCompliancePage() {
   }), [rows])
 
   const shown = rows.filter((r) => {
-    if (q && !r.name.toLowerCase().includes(q.toLowerCase())) return false
+    // Name and status, or any open item: what it is, its type, its state and its due date (as shown or as written)
+    if (!searchHit(q, [r.name, r.status, ...r.openItems.flatMap((i) => [i.label, i.kind, STATE_LABEL[i.state]])], r.openItems.map((i) => i.dueOn))) return false
     if (kind !== 'ALL' && !r.openItems.some((i) => i.kind === kind)) return false
     switch (filter) {
       case 'ok': return r.status === 'Fully compliant'
@@ -55,6 +73,7 @@ export default function ProviderCompliancePage() {
     {
       key: 'name',
       label: 'Provider',
+      locked: true,
       render: (r) => (
         <button type="button" onClick={() => navigate(`/app/providers/${r.staffId}`)} className="flex items-center gap-2.5 text-left">
           <Avatar name={r.name} size="sm" />
@@ -74,11 +93,11 @@ export default function ProviderCompliancePage() {
               {r.openItems.length} item{r.openItems.length === 1 ? '' : 's'} · Next: {r.openItems[0].label}
             </button>
           )}
-          {open === r.staffId && (
+          {(open === r.staffId || (q.trim() && r.openItems.some((i) => searchHit(q, [i.label, i.kind, STATE_LABEL[i.state]], [i.dueOn])))) && (
             <ul className="m-0 mt-1 list-none space-y-1 p-0">
               {r.openItems.map((i, k) => (
                 <li key={k} className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                  <Pill tone={STATE_TONE[i.state] || 'gray'}>{STATE_LABEL[i.state]}</Pill>
+                  <Pill tone={(i.state === 'DUE' && i.days != null && i.days <= 30 ? 'red' : STATE_TONE[i.state]) || 'gray'}>{STATE_LABEL[i.state]}</Pill>
                   <span className="text-ink-950">{i.label}</span>
                   <span className="text-mist-500">{itemWhen(i)}</span>
                 </li>
@@ -113,6 +132,12 @@ export default function ProviderCompliancePage() {
         </span>
       ) : '—'),
     },
+    // Extra columns owners and admins can add with the + at the end of the column titles
+    { key: 'checks', label: 'Checks passed', desc: 'Compliance checks that pass', type: 'progress', nowrap: true, sortValue: (r) => r.checksOk, render: (r) => (r.checks ? `${r.checksOk} of ${r.checks}` : null) },
+    { key: 'expired', label: 'Expired', desc: 'Items already expired', type: 'number', nowrap: true, sortValue: (r) => countState(r, 'EXPIRED'), render: (r) => `${countState(r, 'EXPIRED')}`, tone: (r) => (countState(r, 'EXPIRED') ? 'red' : null) },
+    { key: 'missing', label: 'Missing', desc: 'Items not on file', type: 'number', nowrap: true, sortValue: (r) => countState(r, 'MISSING'), render: (r) => `${countState(r, 'MISSING')}`, tone: (r) => (countState(r, 'MISSING') ? 'amber' : null) },
+    { key: 'nextDue', label: 'Next due', desc: 'Earliest open item with a date', type: 'date', nowrap: true, sortValue: (r) => nextDue(r)?.dueOn || '9999', render: (r) => (nextDue(r) ? `${nextDue(r).label} · ${fmtDate(nextDue(r).dueOn)}` : null) },
+    { key: 'cmeCycleEnds', label: 'CME cycle ends', desc: 'End of the current CME cycle', type: 'date', nowrap: true, render: (r) => (r.cmeCycleEnds ? fmtDate(r.cmeCycleEnds) : null) },
   ]
 
   return (
@@ -121,41 +146,37 @@ export default function ProviderCompliancePage() {
         title="Provider compliance"
         count={loading ? null : rows.length}
         subtitle="Everyone who bills under their own NPI: licenses, DEA, CAQH, payer enrollment, privileges, malpractice and CME in one list. Click a name for the full profile."
-        actions={<Button variant="secondary" onClick={reload}>Refresh</Button>}
       />
       <Alert>{error}</Alert>
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Kpi label="All providers" value={counts.all} hint="Clear filters" onClick={() => { setFilter('ALL'); setKind('ALL') }} />
-        <Kpi label="Fully compliant" value={counts.ok} hint="Nothing open" tone="green" onClick={() => setFilter('ok')} />
-        <Kpi label="Due in 90 days" value={counts.due} hint="Renewals coming up" tone="amber" onClick={() => setFilter('due')} />
-        <Kpi label="Expired" value={counts.expired} hint="Renew now" tone="red" onClick={() => setFilter('expired')} />
-        <Kpi label="Missing credentials" value={counts.missing} hint="Required items not on file" tone="amber" onClick={() => setFilter('missing')} />
-        <Kpi label="Payer asked for info" value={counts.payer} hint="Respond to keep it moving" tone="red" onClick={() => setFilter('payer')} />
-      </div>
       <Toolbar>
-        <SearchInput value={q} onChange={setQ} placeholder="Search providers…" />
+        <SearchInput value={q} onChange={setQ} placeholder="Search provider, item, payer, due date…" />
         <FilterSelect
           label="Compliance"
           value={filter}
           onChange={setFilter}
           allLabel="All providers"
+          allCount={counts.all}
           options={[
-            { value: 'ok', label: 'Fully compliant' },
-            { value: 'open', label: 'Has open items' },
-            { value: 'expired', label: 'Expired' },
-            { value: 'due', label: 'Due in 90 days' },
-            { value: 'missing', label: 'Missing credentials' },
-            { value: 'payer', label: 'Payer asked for information' },
-            { value: 'cme', label: 'CME behind' },
+            { value: 'ok', label: 'Fully compliant', count: counts.ok },
+            { value: 'open', label: 'Has open items', count: counts.open },
+            { value: 'expired', label: 'Expired', count: counts.expired },
+            { value: 'due', label: 'Due in 90 days', count: counts.due },
+            { value: 'missing', label: 'Missing credentials', count: counts.missing },
+            { value: 'payer', label: 'Payer asked for information', count: counts.payer },
+            { value: 'cme', label: 'CME behind', count: counts.cme },
           ]}
         />
-        <FilterSelect label="Item type" value={kind} onChange={setKind} allLabel="Any item" options={kinds.map((k) => ({ value: k, label: k }))} />
+        <FilterSelect label="Item type" value={kind} onChange={setKind} allLabel="Any item" allCount={counts.all} options={kinds.map((k) => ({ value: k, label: k, count: rows.filter((r) => r.openItems.some((i) => i.kind === k)).length }))} />
       </Toolbar>
       <DataTable
         columns={columns}
+        tableKey="compliance"
+        columnInfo={COMPLIANCE_COLUMN_INFO}
+        defaultColumns={COMPLIANCE_DEFAULT_COLUMNS}
+        columnTabs={COMPLIANCE_COLUMN_TABS}
         rows={shown}
         loading={loading}
-        empty={rows.length ? 'No providers match these filters.' : 'No providers yet. Register providers on the Providers page.'}
+        empty={rows.length ? 'No providers match this search or these filters.' : 'No providers yet. Register providers on the Providers page.'}
       />
     </div>
   )

@@ -63,6 +63,9 @@ export const ops = {
 
   // Trackers
   trackers: (scope) => api(`${BASE}/trackers${qs({ scope })}`),
+  profileLayout: (scope) => api(`${BASE}/profile-layouts/${scope}`),
+  saveProfileLayout: (scope, layout) => api(`${BASE}/profile-layouts/${scope}`, { method: 'PUT', body: { layout } }),
+  resetProfileLayout: (scope) => api(`${BASE}/profile-layouts/${scope}`, { method: 'DELETE' }),
   createTracker: (body) => api(`${BASE}/trackers`, { method: 'POST', body }),
   updateTracker: (id, body) => api(`${BASE}/trackers/${id}`, { method: 'PUT', body }),
   deleteTracker: (id) => api(`${BASE}/trackers/${id}`, { method: 'DELETE' }),

@@ -205,13 +205,13 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
                 <Field field={{ name: 'grp', label: 'Group number' }} value={f.insuranceGroup} onChange={set('insuranceGroup')} />
                 <Field field={{ name: 'sub', label: 'Policy holder', type: 'select', options: POLICY_HOLDERS, noEmpty: true }} value={f.policyHolder} onChange={set('policyHolder')} />
               </div>
-              <div className="mt-4 flex items-start gap-2 rounded-[10px] bg-mist-50 px-3.5 py-3 text-[13px] text-mist-800">
+              <div className="mt-4 flex items-start gap-2 rounded-[5px] bg-mist-50 px-3.5 py-3 text-[13px] text-mist-800">
                 <Icon name="info" className="mt-0.5 h-4 w-4 text-brand-700" />
                 <span>Real-time eligibility runs through your EHR or clearinghouse once it’s connected. Until then, coverage is saved as <b>not verified</b> for the front desk to confirm before the visit.</span>
               </div>
             </>
           ) : (
-            <p className="m-0 rounded-[10px] bg-mist-50 px-3.5 py-3 text-[13.5px] text-navy">Self-pay new patient. The caller can add insurance later from their intake forms.</p>
+            <p className="m-0 rounded-[5px] bg-mist-50 px-3.5 py-3 text-[13.5px] text-navy">Self-pay new patient. The caller can add insurance later from their intake forms.</p>
           )}
         </div>
       )}
@@ -244,11 +244,11 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
           </div>
           <div className="mt-3">
             {openings === null ? <Loading label="Finding openings…" /> : openings.length === 0 ? (
-              <p className="m-0 rounded-[10px] bg-mist-50 px-3.5 py-3 text-[13.5px] text-navy">No openings in this range. Try a later date or another provider.</p>
+              <p className="m-0 rounded-[5px] bg-mist-50 px-3.5 py-3 text-[13.5px] text-navy">No openings in this range. Try a later date or another provider.</p>
             ) : (
               <div className="grid gap-3 sm:grid-cols-3">
                 {openings.map((d) => (
-                  <div key={d.date} className="rounded-[10px] border border-mist-200 p-3">
+                  <div key={d.date} className="rounded-[5px] border border-mist-200 p-3">
                     <p className="m-0 mb-2 text-[13.5px] font-bold text-navy">{new Date(`${d.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {d.slots.map((s) => (
@@ -269,13 +269,13 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
         <div>
           <div className="grid gap-3 sm:grid-cols-2">
             {review.map(([k, v]) => (
-              <div key={k} className="rounded-[10px] bg-mist-50 px-3.5 py-3">
+              <div key={k} className="rounded-[5px] bg-mist-50 px-3.5 py-3">
                 <p className="m-0 text-[12px] font-semibold text-mist-600">{k}</p>
                 <p className="m-0 mt-1 text-[13.5px] font-semibold text-navy">{v}</p>
               </div>
             ))}
           </div>
-          <div className="mt-3 rounded-[10px] border border-mist-200 px-3.5 py-3">
+          <div className="mt-3 rounded-[5px] border border-mist-200 px-3.5 py-3">
             <p className="m-0 text-[12px] font-semibold text-mist-600">Call notes moving to the profile</p>
             <p className="m-0 mt-1 whitespace-pre-line text-[13.5px] text-navy">{callNotes || 'No notes typed.'}</p>
           </div>

@@ -78,7 +78,7 @@ function SupportBlock({ user, onRequestSupport, onApproveSupport, onEndSupport }
 
   if (support.state === 'pending') {
     return (
-      <div className="rounded-[12px] border border-sun-200 bg-sun-100 p-3">
+      <div className="rounded-[5px] border border-sun-200 bg-sun-100 p-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="text-[15px] font-semibold text-ink-900">Support access is waiting for approval</p>
@@ -101,7 +101,7 @@ function SupportBlock({ user, onRequestSupport, onApproveSupport, onEndSupport }
 
   if (support.state === 'active') {
     return (
-      <div className="rounded-[12px] border border-danger-200 bg-danger-100 p-3">
+      <div className="rounded-[5px] border border-danger-200 bg-danger-100 p-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="text-[15px] font-semibold text-ink-900">Support access is on until {support.until}</p>
@@ -118,7 +118,7 @@ function SupportBlock({ user, onRequestSupport, onApproveSupport, onEndSupport }
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-[12px] border border-mist-200 bg-mist-25 p-3">
+    <div className="flex items-center justify-between gap-3 rounded-[5px] border border-mist-200 bg-mist-25 p-3">
       <div>
         <p className="text-[15px] font-semibold text-ink-900">Request support access</p>
         <p className="mt-1 text-sm text-mist-700">
@@ -208,7 +208,7 @@ export default function AccessPage() {
         subtitle="Help a customer get back in. Look someone up by work email, then send a reset link, unlock or sign them out. You only see sign-in details, never what is inside their account."
       />
 
-      <div className="mb-5 rounded-[12px] border-l-[4px] border-brand-400 bg-white p-4 text-[15px] text-mist-700">
+      <div className="mb-5 rounded-[5px] border-l-[4px] border-brand-400 bg-white p-4 text-[15px] text-mist-700">
         <div className="flex gap-3">
           <div className="mt-1 text-brand-700" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -230,7 +230,7 @@ export default function AccessPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Work email or name"
-              className="min-h-[42px] rounded-[10px] border border-mist-200 bg-mist-50 px-3 text-sm font-normal text-ink-900"
+              className="min-h-[42px] rounded-[5px] border border-mist-200 bg-mist-50 px-3 text-sm font-normal text-ink-900"
             />
           </label>
 
@@ -239,7 +239,7 @@ export default function AccessPage() {
             <Select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="min-h-[42px] rounded-[10px] border border-mist-200 bg-mist-50 px-3 text-sm font-normal text-ink-900"
+              className="min-h-[42px] rounded-[5px] border border-mist-200 bg-mist-50 px-3 text-sm font-normal text-ink-900"
             >
               <option value="">All</option>
               <option value="Active">Active</option>
@@ -254,7 +254,7 @@ export default function AccessPage() {
             <Select
               value={orgFilter}
               onChange={(e) => setOrgFilter(e.target.value)}
-              className="min-h-[42px] rounded-[10px] border border-mist-200 bg-mist-50 px-3 text-sm font-normal text-ink-900"
+              className="min-h-[42px] rounded-[5px] border border-mist-200 bg-mist-50 px-3 text-sm font-normal text-ink-900"
             >
               <option value="">All</option>
               {organizations.map((org) => (
@@ -283,7 +283,7 @@ export default function AccessPage() {
         )}
 
         {filteredUsers.length > 0 && (
-          <div className="mt-3 overflow-hidden rounded-[12px] border border-mist-200">
+          <div className="mt-3 overflow-hidden rounded-[5px] border border-mist-200">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[680px] border-collapse text-left text-[15px]">
                 <thead className="bg-mist-50">
@@ -325,7 +325,7 @@ export default function AccessPage() {
         )}
 
         {selectedUser && (
-          <div className="mt-5 rounded-[14px] border border-mist-200 bg-white p-5">
+          <div className="mt-5 rounded-[5px] border border-mist-200 bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-[21px] font-bold text-ink-900">{selectedUser.name}</h3>

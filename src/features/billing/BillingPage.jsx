@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { Alert, Button, Card, Loading, PageHeader, Pill } from '../crm/ui'
 import PricingModal from '../dashboard/PricingModal'
+import PaymentCard from './PaymentCard'
 import { billing, formatDate, formatMoney, LIVE_STATUSES, MODULE_INFO, newIdempotencyKey } from './billingApi'
 
 const STATE_TEXT = {
@@ -26,6 +27,7 @@ export default function BillingPage() {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [plansOpen, setPlansOpen] = useState(false)
+  const [cardKey, setCardKey] = useState(0)
   const keys = useRef({})
 
   const load = useCallback(async () => {
@@ -45,7 +47,21 @@ export default function BillingPage() {
   useEffect(() => {
     const status = params.get('checkout')
     const sessionId = params.get('session_id')
-    if (status === 'cancelled') {
+    const card = params.get('card')
+    if (card === 'cancelled') {
+      setNotice('Your card was not changed.')
+      setParams({}, { replace: true })
+    } else if (card === 'updated' && sessionId) {
+      setNotice('Saving your new card…')
+      billing.confirmCardUpdate(sessionId)
+        .then((r) => {
+          const c = r.card
+          setNotice(c ? `Your new card ending in ${c.last4} will be used for the next payment.` : 'Your new card is saved.')
+          setParams({}, { replace: true })
+          setCardKey((k) => k + 1)
+        })
+        .catch((err) => setError(err.message))
+    } else if (status === 'cancelled') {
       setNotice('Checkout was cancelled — nothing was charged.')
       setParams({}, { replace: true })
     } else if (status === 'success' && sessionId) {
@@ -143,6 +159,12 @@ export default function BillingPage() {
           <p className="m-0 mt-2 text-[12.5px] text-mist-600">
             {sub.status === 'trialing' ? `First charge on ${formatDate(sub.trial?.endsAt)}.` : sub.currentPeriodEnd ? `Renews on ${formatDate(sub.currentPeriodEnd)}.` : ''}
           </p>
+        </Card>
+      )}
+
+      {canManage && live && (
+        <Card title="Payment card" className="mb-4">
+          <PaymentCard reloadKey={cardKey} />
         </Card>
       )}
 

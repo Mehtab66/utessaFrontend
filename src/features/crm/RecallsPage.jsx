@@ -9,7 +9,38 @@ import {
 } from './ui'
 import Select from '../../shared/ui/Select'
 
+/** Small icon and one-line description for each column in the + list. */
+const RECALL_COLUMN_INFO = {
+  patientName: ['person', 'Patient, DOB and MRN'],
+  missedAt: ['date', 'Missed visit, type and provider'],
+  missType: ['status', 'No-show or cancelled'],
+  patientPhone: ['phone', 'Number to call'],
+  attempts: ['number', 'Calls made so far'],
+  lastOutcome: ['text', 'Result of the last call'],
+  status: ['status', 'To call, not reached, rebooked or closed'],
+}
+
 const SOURCE_LABEL = { UTESSA: 'Marked in Utessa', EHR: 'From EHR', UPLOAD: 'File upload' }
+
+const RECALL_DEFAULT_COLUMNS = ['patientName', 'missedAt', 'missType', 'patientPhone', 'attempts', 'lastOutcome', 'status', 'actions']
+const RECALL_COLUMN_TABS = [
+  { key: 'details', label: 'Call list', caption: 'Missed visit, attempts and status' },
+  { key: 'more', label: 'Patient & visit', caption: 'Patient details, visit and rebooking' },
+]
+/** Extra columns owners and admins can add with the + at the end of the column titles. */
+const RECALL_MORE_COLUMNS = [
+  { key: 'nextAttemptOn', label: 'Next try', desc: 'Date of the next call attempt', type: 'date', nowrap: true, render: (r) => (r.nextAttemptOn ? fmtDate(r.nextAttemptOn) : null) },
+  { key: 'lastAttemptAt', label: 'Last call', desc: 'When they were last called', type: 'date', nowrap: true, render: (r) => (r.lastAttemptAt ? fmtRelative(r.lastAttemptAt) : null) },
+  { key: 'source', label: 'Source', desc: 'Where the missed visit came from', type: 'status', render: (r) => SOURCE_LABEL[r.source] || r.source },
+  { key: 'closeReason', label: 'Close reason', desc: 'Why it was taken off the list' },
+  { key: 'patientDob', label: 'DOB', desc: 'Date of birth', type: 'date', tab: 'more', nowrap: true, render: (r) => (r.patientDob ? fmtDate(r.patientDob) : null) },
+  { key: 'mrn', label: 'MRN', desc: 'Medical record number', type: 'number', tab: 'more' },
+  { key: 'smsConsent', label: 'Texts OK', desc: 'Agreed to text messages', type: 'status', tab: 'more', render: (r) => (r.smsConsent ? 'Yes' : 'No') },
+  { key: 'visitType', label: 'Visit type', desc: 'Type of the missed visit', tab: 'more' },
+  { key: 'providerName', label: 'Provider', desc: 'Provider of the missed visit', type: 'person', tab: 'more' },
+  { key: 'rebookedAt', label: 'Rebooked for', desc: 'Date of the new visit', type: 'date', tab: 'more', nowrap: true, render: (r) => (r.rebookedAt ? fmtDateTime(r.rebookedAt) : null), tone: (r) => (r.rebookedAt ? 'green' : null) },
+  { key: 'createdAt', label: 'Added', desc: 'When it was added to the list', type: 'date', tab: 'more', nowrap: true, render: (r) => fmtRelative(r.createdAt) },
+]
 
 export default function RecallsPage() {
   const [toastNode, toast] = useToast()
@@ -29,18 +60,6 @@ export default function RecallsPage() {
     .filter((r) => visitType === 'ALL' || r.visitType === visitType)
     .filter((r) => source === 'ALL' || r.source === source)
     .filter((r) => !needle || [r.patientName, r.patientPhone, r.mrn, r.providerName].some((v) => v?.toLowerCase().includes(needle)))
-
-  const monthStart = new Date()
-  monthStart.setDate(1)
-  monthStart.setHours(0, 0, 0, 0)
-  const today = new Date().toISOString().slice(0, 10)
-  const kpis = {
-    toCall: all.filter((r) => r.status === 'TO_CALL' || (r.status === 'NOT_REACHED' && (!r.nextAttemptOn || r.nextAttemptOn <= today))).length,
-    notReached: all.filter((r) => r.status === 'NOT_REACHED').length,
-    rebooked: all.filter((r) => r.status === 'REBOOKED' && r.lastAttemptAt && new Date(r.lastAttemptAt) >= monthStart).length,
-    total: all.length,
-  }
-  const rebookRate = all.length ? Math.round((all.filter((r) => r.status === 'REBOOKED').length * 100) / all.length) : 0
 
   return (
     <div>
@@ -71,13 +90,6 @@ export default function RecallsPage() {
         </Card>
       </div>
 
-      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
-        <Kpi label="To call today" value={kpis.toCall} tone="blue" onClick={() => setStatus('OPEN')} />
-        <Kpi label="Not reached yet" value={kpis.notReached} tone="amber" onClick={() => setStatus('NOT_REACHED')} />
-        <Kpi label="Rebooked this month" value={kpis.rebooked} tone="green" onClick={() => setStatus('REBOOKED')} />
-        <Kpi label="Rebook rate" value={`${rebookRate}%`} hint={`${kpis.total} visits on the list`} tone="teal" />
-      </div>
-
       <Toolbar>
         <SearchInput value={q} onChange={setQ} placeholder="Patient, phone, MRN, provider…" />
         <FilterSelect label="Status" value={status} onChange={setStatus} allLabel="All" options={[{ value: 'OPEN', label: 'Still to call' }, ...RECALL_STATUSES]} />
@@ -89,10 +101,15 @@ export default function RecallsPage() {
         rows={rows}
         loading={loading}
         empty="Nothing to call with these filters."
+        tableKey="recalls"
+        columnInfo={RECALL_COLUMN_INFO}
+        defaultColumns={RECALL_DEFAULT_COLUMNS}
+        columnTabs={RECALL_COLUMN_TABS}
         columns={[
           {
             key: 'patientName',
             label: 'Patient',
+            locked: true,
             render: (r) => (
               <div>
                 <Link to={`/app/crm/patients/${r.patientId}`} className="font-semibold text-navy hover:text-brand-700">{r.patientName}</Link>
@@ -137,9 +154,12 @@ export default function RecallsPage() {
             ),
           },
           { key: 'status', label: 'Status', toneList: RECALL_STATUSES, render: (r) => <EnumPill list={RECALL_STATUSES} value={r.status} /> },
+          ...RECALL_MORE_COLUMNS,
           {
             key: 'actions',
             label: '',
+            locked: true,
+            end: true,
             sortable: false,
             render: (r) => (r.status === 'TO_CALL' || r.status === 'NOT_REACHED' ? (
               <Button size="sm" onClick={() => setCalling(r)}><Icon name="phone" /> Call</Button>
@@ -240,7 +260,7 @@ function RecallCallModal({ recall, onClose, onSaved }) {
         </>
       }
     >
-      <div className="mb-4 rounded-[10px] bg-mist-50 px-3.5 py-3 text-[13.5px] text-navy">
+      <div className="mb-4 rounded-[5px] bg-mist-50 px-3.5 py-3 text-[13.5px] text-navy">
         {recall.missType === 'NO_SHOW' ? 'Missed' : 'Cancelled'} {recall.visitType || 'visit'} on <b>{fmtDateTime(recall.missedAt)}</b>
         {recall.providerName ? ` with ${recall.providerName}` : ''}. {recall.attempts ? `${recall.attempts} earlier attempt${recall.attempts === 1 ? '' : 's'}${recall.lastOutcome ? ` · last: ${recall.lastOutcome}` : ''}.` : 'First attempt.'}
       </div>
@@ -270,7 +290,7 @@ function RecallCallModal({ recall, onClose, onSaved }) {
           ) : (
             <div className="grid gap-2 sm:grid-cols-3">
               {openings.map((d) => (
-                <div key={d.date} className="rounded-[10px] border border-mist-200 p-2.5">
+                <div key={d.date} className="rounded-[5px] border border-mist-200 p-2.5">
                   <p className="m-0 mb-1.5 text-[12.5px] font-bold text-navy">{new Date(`${d.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</p>
                   <div className="flex flex-wrap gap-1">
                     {d.slots.slice(0, 8).map((s) => (
@@ -473,7 +493,7 @@ function ImportModal({ open, onClose, onDone }) {
       </ol>
 
       {step === 0 && (
-        <label className="flex cursor-pointer flex-col items-center justify-center rounded-[12px] border-2 border-dashed border-mist-300 bg-mist-25 px-6 py-10 text-center hover:border-brand-600">
+        <label className="flex cursor-pointer flex-col items-center justify-center rounded-[5px] border-2 border-dashed border-mist-300 bg-mist-25 px-6 py-10 text-center hover:border-brand-600">
           <Icon name="upload" className="h-7 w-7 text-brand-700" />
           <span className="mt-2 text-[14px] font-semibold text-navy">Choose a .csv file</span>
           <span className="mt-1 max-w-lg text-[12.5px] text-mist-600">Up to 5,000 rows, one row per missed or cancelled visit. Columns we look for: first name, last name, date of birth, phone, appointment date, visit type, status, provider, MRN. Other columns are ignored.</span>
@@ -484,7 +504,7 @@ function ImportModal({ open, onClose, onDone }) {
       {step === 1 && (
         <div>
           <p className="m-0 mb-3 text-[13.5px] text-mist-700">We found <b>{data.length}</b> rows. We filled in the columns we recognised — check them and change any that are wrong. Nothing is saved yet.</p>
-          <div className="overflow-hidden rounded-[12px] border border-mist-200">
+          <div className="overflow-hidden rounded-[5px] border border-mist-200">
             <table className="w-full border-collapse text-left text-[13px]">
               <thead className="bg-mist-25 text-[12px] text-mist-600">
                 <tr><th className="px-3 py-2">Information</th><th className="px-3 py-2">Column in your file</th><th className="px-3 py-2">First row</th></tr>
@@ -521,7 +541,7 @@ function ImportModal({ open, onClose, onDone }) {
             <Pill tone="amber">{mapped.filter((m) => m.warn).length} with a warning</Pill>
           </div>
           <p className="m-0 mb-2 text-[12.5px] text-mist-600">Utessa links each row to an existing patient (MRN, name + date of birth, or phone) or creates the patient. Visits already on the list aren’t added twice.</p>
-          <div className="max-h-[420px] overflow-auto rounded-[12px] border border-mist-200">
+          <div className="max-h-[420px] overflow-auto rounded-[5px] border border-mist-200">
             <table className="w-full min-w-[720px] border-collapse text-left text-[12.5px]">
               <thead className="sticky top-0 bg-mist-25 text-[12px] text-mist-600">
                 <tr>{['Row', 'Patient', 'DOB', 'Phone', 'Missed visit', 'Status', 'Flags'].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr>

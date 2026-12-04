@@ -244,7 +244,7 @@ export default function PlatformHome() {
         </p>
       )}
 
-      <div className="mb-5 flex flex-wrap gap-1.5 rounded-[12px] border border-mist-200 bg-white p-1.5" role="tablist" aria-label="Overview sections">
+      <div className="mb-5 flex flex-wrap gap-1.5 rounded-[5px] border border-mist-200 bg-white p-1.5" role="tablist" aria-label="Overview sections">
         {TABS.map(([id, label]) => (
           <button
             key={id}
@@ -252,7 +252,7 @@ export default function PlatformHome() {
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className={`rounded-[10px] px-3 py-2.5 text-sm font-semibold transition ${
+            className={`rounded-[5px] px-3 py-2.5 text-sm font-semibold transition ${
               tab === id
                 ? 'bg-brand-600 text-white shadow-[0_8px_22px_rgba(15,127,134,0.14)]'
                 : 'bg-transparent text-mist-500 hover:bg-brand-50 hover:text-brand-950'
@@ -303,7 +303,7 @@ function SummaryTab({ data, loading }) {
         <Panel title="Needs attention" right="Live">
           <ul className="m-0 list-none space-y-3 p-0">
             {(data?.attention || []).map((item) => (
-              <li key={`${item.priority}-${item.title}`} className="rounded-[12px] border border-mist-200 bg-mist-25 p-3">
+              <li key={`${item.priority}-${item.title}`} className="rounded-[5px] border border-mist-200 bg-mist-25 p-3">
                 <div className="mb-2">
                   <StatusPill tone={statusTone(item.priority)}>{item.priority}</StatusPill>
                 </div>

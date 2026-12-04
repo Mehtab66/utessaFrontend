@@ -30,7 +30,7 @@ export default function TasksPage() {
         ) : (
           <ul className="m-0 list-none space-y-3 p-0">
             {attention.map((item) => (
-              <li key={`${item.priority}-${item.title}`} className="rounded-[12px] border border-mist-200 bg-mist-25 px-4 py-3">
+              <li key={`${item.priority}-${item.title}`} className="rounded-[5px] border border-mist-200 bg-mist-25 px-4 py-3">
                 <div className="mb-1 flex flex-wrap items-center gap-2">
                   <StatusPill tone="info">{item.priority}</StatusPill>
                   <span className="text-[12px] font-semibold text-mist-700">Open</span>

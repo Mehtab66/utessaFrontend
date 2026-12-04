@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Team page – mockup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --brand-50:#EDFBFC;--brand-100:#D2F4F6;--brand-200:#A6E9ED;--brand-500:#22A8AF;--brand-600:#1E8E94;--brand-700:#187279;
+    --ink-900:#1B1F4B;--ink-950:#11143A;
+    --mist-25:#FAFBFE;--mist-50:#F4F5FA;--mist-100:#ECEEF6;--mist-200:#DEE1EE;--mist-300:#C6CADF;--mist-400:#9DA2C0;--mist-500:#727799;--mist-600:#5A5F85;--mist-700:#464A6E;
+    --green-bg:#E8F7EF;--green:#1F8A4C;--amber-bg:#FFF4E0;--amber:#B26A00;--red-bg:#FDECEC;--red:#C2382F;--blue-bg:#EAF1FD;--blue:#2F5FC4;--violet-bg:#F1ECFD;--violet:#6A44C2;--gray-bg:#F1F2F7;--gray:#727799;
+    --r:5px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Figtree,"Segoe UI",system-ui,sans-serif;background:var(--mist-50);color:var(--ink-900);font-size:14px}
+  button{font-family:inherit;cursor:pointer}
+  .shell{display:flex;min-height:100vh}
+  .side{width:220px;background:#fff;border-right:1px solid var(--mist-200);padding:16px 12px;flex-shrink:0}
+  .logo{font-family:Poppins;font-weight:600;font-size:18px;color:var(--ink-950);padding:4px 8px 18px}
+  .nav a{display:block;padding:8px 10px;border-radius:var(--r);color:var(--mist-700);text-decoration:none;font-size:13.5px;margin-bottom:2px}
+  .nav a.on{background:var(--mist-100);color:var(--ink-950);font-weight:600}
+  .nav .grp{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mist-500);padding:14px 10px 6px}
+  main{flex:1;padding:28px 32px 80px;min-width:0}
+
+  .hdr{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
+  h1{margin:0;font-family:Poppins;font-weight:500;font-size:24px;letter-spacing:-.02em;color:var(--ink-950)}
+  .sub{margin:4px 0 0;color:var(--mist-600);font-size:13.5px}
+  .btn{border:1px solid transparent;border-radius:var(--r);padding:8px 14px;font-size:13px;font-weight:600;background:var(--brand-600);color:#fff}
+  .btn:hover{background:var(--brand-700)}
+  .btn.sec{background:#fff;color:var(--ink-900);border-color:var(--mist-300)}
+  .btn.sec:hover{background:var(--mist-50)}
+  .btn.ghost{background:transparent;color:var(--brand-700);padding:6px 8px}
+  .btn.ghost:hover{background:var(--brand-50)}
+  .btn.danger{background:#fff;color:var(--red);border-color:#F3C3BF}
+  .btn.sm{padding:5px 10px;font-size:12.5px}
+  .row{display:flex;gap:8px;align-items:center}
+
+  /* seat strip — inline, not a card */
+  .seats{display:flex;align-items:center;gap:16px;background:#fff;border:1px solid var(--mist-200);border-radius:var(--r);padding:10px 14px;margin-bottom:18px;font-size:13px}
+  .seats b{color:var(--ink-950)}
+  .bar{flex:1;max-width:360px;height:8px;border-radius:999px;background:var(--mist-100);display:flex;overflow:hidden}
+  .bar i{display:block;height:100%}
+  .key{display:flex;gap:14px;color:var(--mist-600);font-size:12.5px}
+  .key span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:999px;margin-right:5px;background:var(--c)}
+  .seats a{margin-left:auto;color:var(--brand-700);font-weight:600;text-decoration:none;font-size:12.5px}
+
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--mist-200);margin-bottom:14px}
+  .tab{position:relative;background:none;border:0;padding:8px 14px 10px;font-size:13px;color:var(--mist-600);font-weight:500}
+  .tab.on{color:var(--ink-950);font-weight:600}
+  .tab.on::after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:2px;background:var(--brand-600);border-radius:2px 2px 0 0}
+  .tab .c{margin-left:6px;border-radius:5px;padding:1px 6px;font-size:11px;background:var(--mist-100);color:var(--mist-500)}
+  .tab.on .c{background:var(--brand-50);color:var(--brand-700)}
+
+  .attn{display:flex;gap:10px;align-items:center;background:var(--amber-bg);border:1px solid #F6D9A6;border-radius:var(--r);padding:9px 12px;margin-bottom:12px;font-size:13px;color:#7A4A00}
+  .attn b{color:#5E3900}
+  .attn .btn{margin-left:auto}
+
+  .toolbar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+  .search{border:1px solid var(--mist-300);border-radius:var(--r);padding:7px 10px;font-size:13px;width:240px;background:#fff;font-family:inherit}
+  .sel{border:1px solid var(--mist-300);border-radius:var(--r);padding:7px 10px;font-size:13px;background:#fff;font-family:inherit;color:var(--ink-900)}
+  .chips{display:flex;gap:4px;margin-left:4px}
+  .chip{border:1px solid var(--mist-200);background:#fff;border-radius:var(--r);padding:6px 10px;font-size:12.5px;color:var(--mist-700)}
+  .chip.on{background:var(--ink-900);border-color:var(--ink-900);color:#fff}
+  .chip .n{opacity:.65;margin-left:4px}
+  .seg{margin-left:auto;display:flex;border:1px solid var(--mist-300);border-radius:var(--r);overflow:hidden}
+  .seg button{border:0;background:#fff;padding:6px 12px;font-size:12.5px;color:var(--mist-700)}
+  .seg button.on{background:var(--mist-100);color:var(--ink-950);font-weight:600}
+
+  .bulk{display:none;align-items:center;gap:8px;background:var(--ink-900);color:#fff;border-radius:var(--r);padding:7px 12px;margin-bottom:10px;font-size:13px}
+  .bulk.show{display:flex}
+  .bulk .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2)}
+  .bulk .btn:hover{background:rgba(255,255,255,.2)}
+  .bulk .x{margin-left:auto;background:none;border:0;color:#fff;opacity:.7}
+
+  /* table with grid lines + coloured status cells (house style) */
+  .tbl{background:#fff;border:1px solid var(--mist-200);border-radius:var(--r);overflow:hidden}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{background:var(--mist-25);text-align:left;font-weight:600;color:var(--mist-600);font-size:12px;padding:9px 12px;border-bottom:1px solid var(--mist-200);border-right:1px solid var(--mist-100);white-space:nowrap}
+  td{padding:9px 12px;border-bottom:1px solid var(--mist-100);border-right:1px solid var(--mist-100);vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  th:last-child,td:last-child{border-right:0}
+  tbody tr{cursor:pointer}
+  tbody tr:hover td{background:var(--mist-25)}
+  tr.sel td{background:var(--brand-50)!important}
+  .tone{box-shadow:inset 0 0 0 3px #fff,inset 7px 0 0 0 var(--acc);padding-left:16px;background:var(--bg)!important;font-weight:600;color:var(--fg);white-space:nowrap}
+  .t-green{--acc:#3DB36F;--bg:var(--green-bg);--fg:var(--green)}
+  .t-amber{--acc:#F0A530;--bg:var(--amber-bg);--fg:var(--amber)}
+  .t-red{--acc:#E5605A;--bg:var(--red-bg);--fg:var(--red)}
+  .t-blue{--acc:#5B8BEA;--bg:var(--blue-bg);--fg:var(--blue)}
+  .t-violet{--acc:#9272E0;--bg:var(--violet-bg);--fg:var(--violet)}
+  .t-teal{--acc:var(--brand-500);--bg:var(--brand-50);--fg:var(--brand-700)}
+  .t-gray{--acc:var(--mist-400);--bg:var(--gray-bg);--fg:var(--gray)}
+  .person{display:flex;align-items:center;gap:10px}
+  .av{width:30px;height:30px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:11px;flex-shrink:0}
+  .av.lg{width:52px;height:52px;font-size:17px}
+  .av.xs{width:22px;height:22px;font-size:9px;border:2px solid #fff;margin-left:-6px}
+  .av.dash{background:#fff!important;border:1.5px dashed var(--mist-300);color:var(--mist-500)!important}
+  .nm{font-weight:600;color:var(--ink-950)}
+  .em{font-size:12px;color:var(--mist-600)}
+  .you{font-size:11px;color:var(--mist-500);font-weight:500;margin-left:4px}
+  .muted{color:var(--mist-500)}
+  .dots{display:inline-flex;gap:3px;vertical-align:middle;margin-right:6px}
+  .dots i{width:7px;height:7px;border-radius:2px;background:var(--mist-200)}
+  .dots i.on{background:var(--brand-500)}
+  .online{display:inline-block;width:7px;height:7px;border-radius:999px;background:#3DB36F;margin-right:6px}
+  .kebab{background:none;border:0;color:var(--mist-500);font-size:18px;line-height:1;padding:2px 6px;border-radius:var(--r)}
+  .kebab:hover{background:var(--mist-100)}
+  input[type=checkbox]{accent-color:var(--brand-600);width:15px;height:15px}
+  .foot{display:flex;justify-content:space-between;color:var(--mist-600);font-size:12.5px;margin-top:8px}
+
+  /* group by role */
+  .group{margin-bottom:14px}
+  .ghead{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:13px}
+  .ghead b{color:var(--ink-950)}
+  .ghead .muted{font-size:12.5px}
+
+  /* drawer */
+  .scrim{position:fixed;inset:0;background:rgba(17,20,58,.28);display:none;z-index:20}
+  .scrim.show{display:block}
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:520px;background:#fff;border-left:1px solid var(--mist-200);transform:translateX(100%);transition:transform .2s ease;z-index:21;display:flex;flex-direction:column}
+  .drawer.show{transform:none}
+  .dh{padding:20px 22px 0;border-bottom:1px solid var(--mist-200)}
+  .dtop{display:flex;gap:14px;align-items:center}
+  .dtop h2{margin:0;font-family:Poppins;font-weight:500;font-size:19px;color:var(--ink-950)}
+  .close{margin-left:auto;align-self:flex-start;background:none;border:0;font-size:22px;color:var(--mist-500)}
+  .pills{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+  .pill{font-size:11.5px;font-weight:600;border-radius:var(--r);padding:2px 8px;background:var(--bg);color:var(--fg)}
+  .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:16px 0 0;border:1px solid var(--mist-200);border-radius:var(--r)}
+  .facts div{padding:9px 12px;border-right:1px solid var(--mist-200)}
+  .facts div:last-child{border-right:0}
+  .facts small{display:block;color:var(--mist-500);font-size:11.5px}
+  .facts span{font-weight:600;font-size:13px;color:var(--ink-950)}
+  .dtabs{margin:14px 0 0;border:0}
+  .db{flex:1;overflow:auto;padding:18px 22px}
+  .df{border-top:1px solid var(--mist-200);padding:12px 22px;display:flex;gap:8px}
+  .field{display:block;font-size:12.5px;font-weight:600;color:var(--ink-900);margin-bottom:14px}
+  .field .sel{width:100%;margin-top:5px}
+  .field small{display:block;font-weight:400;color:var(--mist-500);margin-top:4px;font-size:11.5px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .lbl{font-size:12.5px;font-weight:600;margin:4px 0 6px}
+  .tl{list-style:none;margin:0;padding:0}
+  .tl li{display:flex;gap:12px;padding:0 0 16px;position:relative}
+  .tl li::before{content:"";position:absolute;left:5px;top:14px;bottom:0;width:1px;background:var(--mist-200)}
+  .tl li:last-child::before{display:none}
+  .tl .dot{width:11px;height:11px;border-radius:999px;background:#fff;border:2px solid var(--brand-500);margin-top:3px;flex-shrink:0}
+  .tl .what{font-weight:600;font-size:13px}
+  .tl .when{font-size:12px;color:var(--mist-500)}
+  .box{border:1px solid var(--mist-200);border-radius:var(--r);padding:12px 14px;margin-bottom:10px;display:flex;align-items:center;gap:12px}
+  .box .t{font-weight:600;font-size:13px}
+  .box .d{font-size:12px;color:var(--mist-600)}
+  .box .btn{margin-left:auto}
+
+  /* modal */
+  .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:30;background:rgba(17,20,58,.32)}
+  .modal.show{display:flex}
+  .mbox{background:#fff;border-radius:var(--r);width:760px;max-width:94vw;border:1px solid var(--mist-200)}
+  .mh{padding:18px 22px;border-bottom:1px solid var(--mist-200)}
+  .mh h3{margin:0;font-family:Poppins;font-weight:500;font-size:18px;color:var(--ink-950)}
+  .mb{padding:16px 22px}
+  .mf{padding:12px 22px;border-top:1px solid var(--mist-200);display:flex;gap:8px;justify-content:flex-end;align-items:center}
+  .irow{display:grid;grid-template-columns:1.4fr 1fr .9fr 1.2fr 28px;gap:8px;margin-bottom:8px}
+  .irow input,.irow select{border:1px solid var(--mist-300);border-radius:var(--r);padding:7px 9px;font-size:13px;font-family:inherit;width:100%;background:#fff}
+  .ihead{font-size:11.5px;font-weight:600;color:var(--mist-600);margin-bottom:4px}
+  .rm{background:none;border:0;color:var(--mist-400);font-size:18px}
+  .hint{background:var(--mist-25);border:1px solid var(--mist-200);border-radius:var(--r);padding:9px 12px;font-size:12.5px;color:var(--mist-700);margin-top:10px}
+  .modeswitch{display:flex;gap:4px;margin-bottom:14px}
+
+  /* roles tab */
+  .roles{display:grid;grid-template-columns:280px 1fr;gap:16px}
+  .rlist{background:#fff;border:1px solid var(--mist-200);border-radius:var(--r)}
+  .ritem{padding:12px 14px;border-bottom:1px solid var(--mist-100);cursor:pointer}
+  .ritem:last-child{border-bottom:0}
+  .ritem.on{background:var(--brand-50);box-shadow:inset 3px 0 0 var(--brand-600)}
+  .ritem .t{font-weight:600;font-size:13.5px;display:flex;justify-content:space-between}
+  .ritem .d{font-size:12px;color:var(--mist-600);margin-top:2px}
+  .stack{display:flex;margin-top:8px;padding-left:6px}
+  .matrix td.c,.matrix th.c{text-align:center;width:90px}
+  .tick{display:inline-block;width:16px;height:16px;border-radius:4px;border:1.5px solid var(--mist-300);vertical-align:middle}
+  .tick.on{background:var(--brand-600);border-color:var(--brand-600);position:relative}
+  .tick.on::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+
+  /* notes panel */
+  .notes{position:fixed;left:16px;bottom:16px;width:330px;background:var(--ink-900);color:#E7E9F7;border-radius:var(--r);padding:12px 14px;font-size:12.5px;z-index:40;line-height:1.45}
+  .notes b{color:#fff}
+  .notes ol{margin:6px 0 0;padding-left:18px}
+  .notes li{margin-bottom:3px}
+  .notes button{position:absolute;top:6px;right:8px;background:none;border:0;color:#9DA2C0;font-size:16px}
+  .new{display:inline-block;font-size:10px;font-weight:700;background:var(--brand-100);color:var(--brand-700);border-radius:3px;padding:0 4px;margin-left:4px;vertical-align:middle}
+  .menu{position:absolute;background:#fff;border:1px solid var(--mist-200);border-radius:var(--r);box-shadow:0 8px 24px rgba(17,20,58,.12);padding:4px;z-index:25;display:none;min-width:180px}
+  .menu.show{display:block}
+  .menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 10px;font-size:13px;border-radius:4px;color:var(--ink-900)}
+  .menu button:hover{background:var(--mist-50)}
+  .menu button.red{color:var(--red)}
+  .menu hr{border:0;border-top:1px solid var(--mist-100);margin:4px 0}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="logo">Utessa</div>
+    <nav class="nav">
+      <div class="grp">Workspace</div>
+      <a>Home</a><a>Tasks</a><a>Inbox</a>
+      <div class="grp">Practice</div>
+      <a class="on">Team</a><a>Apps &amp; modules</a><a>Billing</a><a>Settings</a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="hdr">
+      <div>
+        <h1>Team</h1>
+        <p class="sub">Invite people, choose their role and see who has access to what.</p>
+      </div>
+      <div class="row">
+        <button class="btn sec">Export list</button>
+        <button class="btn" onclick="openInvite()">Invite people</button>
+      </div>
+    </div>
+
+    <!-- 1. seat strip -->
+    <div class="seats">
+      <span><b>7 of 10</b> trial seats used</span>
+      <div class="bar"><i style="width:50%;background:var(--brand-600)"></i><i style="width:20%;background:#F0A530"></i></div>
+      <div class="key">
+        <span style="--c:var(--brand-600)">5 members</span>
+        <span style="--c:#F0A530">2 held by invites</span>
+        <span style="--c:var(--mist-200)">3 free</span>
+      </div>
+      <span class="muted" style="font-size:12.5px">The owner is free</span>
+      <a href="#">Add seats →</a>
+    </div>
+
+    <div class="tabs" id="mainTabs">
+      <button class="tab on" data-t="people">People <span class="c">8</span></button>
+      <button class="tab" data-t="roles">Roles and permissions</button>
+      <button class="tab" data-t="history">Access history</button>
+    </div>
+
+    <!-- PEOPLE -->
+    <section id="t-people">
+      <div class="attn">
+        <span><b>Needs attention:</b> 1 invite has expired · 2 people are not linked to a staff record</span>
+        <button class="btn sm sec">Review</button>
+      </div>
+
+      <div class="toolbar">
+        <input class="search" placeholder="Search name or email" oninput="render()" id="q">
+        <select class="sel" id="roleF" onchange="render()">
+          <option value="">All roles</option>
+          <option>Owner</option><option>Admin</option><option>Provider</option><option>Front desk</option><option>Biller</option><option>Member</option>
+        </select>
+        <div class="chips" id="chips"></div>
+        <div class="seg">
+          <button class="on" data-v="list">List</button>
+          <button data-v="role">By role</button>
+        </div>
+      </div>
+
+      <div class="bulk" id="bulk">
+        <b id="bulkN">0 selected</b>
+        <button class="btn sm">Change role</button>
+        <button class="btn sm">Resend invite</button>
+        <button class="btn sm">Remove access</button>
+        <button class="x" onclick="clearSel()">✕ Clear</button>
+      </div>
+
+      <div id="peopleOut"></div>
+      <div class="foot"><span>Click a person to see their access, activity and sign-in details.</span><span id="countTxt"></span></div>
+    </section>
+
+    <!-- ROLES -->
+    <section id="t-roles" class="hidden">
+      <div class="roles">
+        <div class="rlist" id="rlist"></div>
+        <div>
+          <div class="row" style="justify-content:space-between;margin-bottom:10px">
+            <div>
+              <div class="nm" style="font-size:15px" id="rTitle">Front desk</div>
+              <div class="em" id="rDesc">Check-in, scheduling and patient contact.</div>
+            </div>
+            <div class="row"><button class="btn sec sm">Reset to default</button><button class="btn sm">Save changes</button></div>
+          </div>
+          <div class="tbl">
+            <table class="matrix">
+              <thead><tr><th>Module</th><th>Pages</th><th class="c">View</th><th class="c">Edit</th><th class="c">Delete</th><th class="c">Export</th></tr></thead>
+              <tbody id="matrix"></tbody>
+            </table>
+          </div>
+          <p class="em" style="margin-top:8px">Changes apply to everyone with this role on their next click.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="t-history" class="hidden">
+      <div class="toolbar">
+        <input class="search" placeholder="Search person or detail">
+        <select class="sel"><option>Everyone</option><option>Sara Khan</option><option>Mark Lee</option></select>
+        <select class="sel"><option>All changes</option><option>Invites</option><option>Role changes</option><option>Access removed</option><option>Sign-ins</option></select>
+        <select class="sel"><option>Last 30 days</option><option>Last 7 days</option><option>Last 90 days</option><option>All time</option></select>
+        <button class="btn sec sm" style="margin-left:auto">Download CSV</button>
+      </div>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>When</th><th>By</th><th>Person</th><th>Change</th><th>Details</th></tr></thead>
+          <tbody id="hist"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- row menu -->
+<div class="menu" id="menu">
+  <button onclick="openDrawerFromMenu()">Open details</button>
+  <button>Change role</button>
+  <button>Link staff record</button>
+  <button id="mResend">Resend invite</button>
+  <button>Copy invite link</button>
+  <hr>
+  <button class="red">Remove access</button>
+</div>
+
+<!-- drawer -->
+<div class="scrim" id="scrim" onclick="closeDrawer()"></div>
+<aside class="drawer" id="drawer">
+  <div class="dh">
+    <div class="dtop">
+      <span class="av lg" id="dAv">SK</span>
+      <div>
+        <h2 id="dName">Sara Khan</h2>
+        <div class="em" id="dEmail">sara@practice.com</div>
+        <div class="pills" id="dPills"></div>
+      </div>
+      <button class="close" onclick="closeDrawer()">×</button>
+    </div>
+    <div class="facts">
+      <div><small>Joined</small><span id="dJoined">Nov 3, 2026</span></div>
+      <div><small>Last active</small><span id="dLast">2 hours ago</span></div>
+      <div><small>Modules</small><span id="dMods">5 of 7</span></div>
+    </div>
+    <div class="tabs dtabs" id="dTabs">
+      <button class="tab on" data-d="access">Access</button>
+      <button class="tab" data-d="activity">Activity</button>
+      <button class="tab" data-d="signin">Sign-in &amp; security</button>
+    </div>
+  </div>
+  <div class="db">
+    <div id="d-access">
+      <div class="grid2">
+        <label class="field">Role
+          <select class="sel" id="dRole"><option>Owner</option><option>Admin</option><option>Provider</option><option>Front desk</option><option>Biller</option><option>Member</option></select>
+          <small>Takes effect on their next click.</small>
+        </label>
+        <label class="field">Linked record
+          <select class="sel"><option>Staff · Sara Khan · Office manager</option><option>No record</option></select>
+          <small>Shown to them on My profile.</small>
+        </label>
+      </div>
+      <div class="lbl">What this role can use</div>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Module</th><th>Access</th><th>Pages</th></tr></thead>
+          <tbody id="dAccess"></tbody>
+        </table>
+      </div>
+      <p class="em" style="margin-top:8px">Access comes only from the role. To change it, pick another role or edit the role on <a href="#" style="color:var(--brand-700)">Roles and permissions</a>.</p>
+    </div>
+    <div id="d-activity" class="hidden">
+      <ul class="tl">
+        <li><span class="dot"></span><div><div class="what">Signed in</div><div class="when">Today, 9:14 AM · Chrome on Windows</div></div></li>
+        <li><span class="dot"></span><div><div class="what">Role changed: Member → Front desk</div><div class="when">Nov 20, 2026 · by Dr. Adam Patel</div></div></li>
+        <li><span class="dot"></span><div><div class="what">Linked to staff record "Sara Khan"</div><div class="when">Nov 4, 2026 · by Dr. Adam Patel</div></div></li>
+        <li><span class="dot"></span><div><div class="what">Joined the practice</div><div class="when">Nov 3, 2026</div></div></li>
+        <li><span class="dot"></span><div><div class="what">Invite sent</div><div class="when">Nov 2, 2026 · by Dr. Adam Patel</div></div></li>
+      </ul>
+    </div>
+    <div id="d-signin" class="hidden">
+      <div class="box"><div><div class="t">Last sign-in</div><div class="d">Today, 9:14 AM · Chrome on Windows · Lahore</div></div></div>
+      <div class="box"><div><div class="t">Two-step sign-in</div><div class="d">Not turned on</div></div><button class="btn sec sm">Ask them to turn on</button></div>
+      <div class="box"><div><div class="t">Password</div><div class="d">Send a reset link to their email</div></div><button class="btn sec sm">Send reset link</button></div>
+      <div class="box"><div><div class="t">Active sessions</div><div class="d">2 devices signed in</div></div><button class="btn danger sm">Sign out everywhere</button></div>
+    </div>
+  </div>
+  <div class="df">
+    <button class="btn danger" style="margin-right:auto">Remove access</button>
+    <button class="btn sec" onclick="closeDrawer()">Cancel</button>
+    <button class="btn">Save changes</button>
+  </div>
+</aside>
+
+<!-- invite modal -->
+<div class="modal" id="invite">
+  <div class="mbox">
+    <div class="mh">
+      <h3>Invite people</h3>
+      <div class="em" style="margin-top:3px">Each person gets an email link to set their password. Links work for 7 days.</div>
+    </div>
+    <div class="mb">
+      <div class="modeswitch">
+        <button class="chip on">One by one</button>
+        <button class="chip">Paste many emails</button>
+      </div>
+      <div class="irow ihead"><span>Email</span><span>Full name</span><span>Role</span><span>Link to staff record</span><span></span></div>
+      <div id="irows"></div>
+      <button class="btn ghost" onclick="addRow()">+ Add another person</button>
+      <div class="hint" id="ihint">Uses 1 seat. 2 trial seats left after this.</div>
+    </div>
+    <div class="mf">
+      <label class="em" style="margin-right:auto;display:flex;gap:6px;align-items:center"><input type="checkbox" checked> Add a personal note to the email</label>
+      <button class="btn sec" onclick="closeInvite()">Cancel</button>
+      <button class="btn" id="isend">Send 1 invite</button>
+    </div>
+  </div>
+</div>
+
+<div class="notes" id="notes">
+  <button onclick="this.parentNode.remove()">×</button>
+  <b>What changed (mockup)</b>
+  <ol>
+    <li>Seat bar shows used / held / free at a glance</li>
+    <li>Members + pending invites merged into one <b>People</b> list with status filters</li>
+    <li>"Needs attention" line for expired invites and unlinked people</li>
+    <li>New columns: status, modules, last active</li>
+    <li>Select rows → bulk change role / resend / remove</li>
+    <li>"By role" view groups people under each role</li>
+    <li>Row "⋯" menu for quick actions</li>
+    <li>Side panel instead of a pop-up: Access, Activity, Sign-in &amp; security</li>
+    <li>Invite many people at once</li>
+    <li>Roles: list with member counts + view/edit/delete/export grid</li>
+    <li>History: filters by person, change type, date + CSV</li>
+  </ol>
+</div>
+
+<script>
+const AV = [['#D2F4F6','#187279'],['#EAF1FD','#2F5FC4'],['#F1ECFD','#6A44C2'],['#FFF4E0','#B26A00'],['#E8F7EF','#1F8A4C'],['#FDECEC','#C2382F']];
+const ROLE_TONE = {Owner:'t-violet',Admin:'t-blue',Provider:'t-teal','Front desk':'t-amber',Biller:'t-green',Member:'t-gray'};
+const STATUS_TONE = {Active:'t-green',Invited:'t-amber',Expired:'t-red','Never signed in':'t-gray'};
+const people = [
+  {n:'Dr. Adam Patel',e:'adam@practice.com',role:'Owner',status:'Active',rec:'Provider · Adam Patel',mods:7,last:'Online now',on:true,joined:'Oct 12, 2026',you:true},
+  {n:'Sara Khan',e:'sara@practice.com',role:'Front desk',status:'Active',rec:'Staff · Office manager',mods:5,last:'2 hours ago',joined:'Nov 3, 2026'},
+  {n:'Dr. Lina Chen',e:'lina@practice.com',role:'Provider',status:'Active',rec:'Provider · Lina Chen',mods:6,last:'Yesterday',joined:'Nov 5, 2026'},
+  {n:'Mark Lee',e:'mark@practice.com',role:'Biller',status:'Active',rec:null,mods:3,last:'3 days ago',joined:'Nov 10, 2026'},
+  {n:'Jose Ramirez',e:'jose@practice.com',role:'Admin',status:'Never signed in',rec:null,mods:7,last:'—',joined:'Nov 28, 2026'},
+  {n:'Priya Shah',e:'priya@practice.com',role:'Front desk',status:'Invited',rec:'Staff · Receptionist',mods:5,last:'Sent Dec 1 · expires Dec 8',joined:null},
+  {n:null,e:'billing@outsource.com',role:'Biller',status:'Invited',rec:null,mods:3,last:'Sent Nov 30 · expires Dec 7',joined:null},
+  {n:'Tom Baker',e:'tom@practice.com',role:'Member',status:'Expired',rec:null,mods:2,last:'Expired Nov 26',joined:null},
+];
+let statusF = 'All', view = 'list', sel = new Set(), menuIdx = null;
+const avStyle = s => { let h=7; for (const c of s) h=(h*31+c.charCodeAt(0))>>>0; const [b,f]=AV[h%AV.length]; return `background:${b};color:${f}`; };
+const ini = p => p.n ? p.n.replace('Dr. ','').split(' ').map(x=>x[0]).slice(0,2).join('') : p.e[0].toUpperCase();
+function avatar(p, cls='') { return p.status==='Invited'||p.status==='Expired' ? `<span class="av dash ${cls}">${ini(p)}</span>` : `<span class="av ${cls}" style="${avStyle(p.e)}">${ini(p)}</span>`; }
+function dots(n){ return `<span class="dots">${Array.from({length:7},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</span>`; }
+
+function renderChips(){
+  const c = {All:people.length};
+  people.forEach(p=>c[p.status]=(c[p.status]||0)+1);
+  document.getElementById('chips').innerHTML = ['All','Active','Invited','Expired','Never signed in'].map(s=>`<button class="chip ${statusF===s?'on':''}" onclick="statusF='${s}';render()">${s}<span class="n">${c[s]||0}</span></button>`).join('');
+}
+function rowsHtml(list){
+  return list.map(p=>{const i=people.indexOf(p); return `<tr class="${sel.has(i)?'sel':''}" onclick="openDrawer(${i})">
+    <td style="width:36px" onclick="event.stopPropagation()"><input type="checkbox" ${sel.has(i)?'checked':''} onchange="toggle(${i})"></td>
+    <td><div class="person">${avatar(p)}<div><div class="nm">${p.n||'<span class=muted>No name yet</span>'}${p.you?'<span class="you">· you</span>':''}</div><div class="em">${p.e}</div></div></div></td>
+    <td class="tone ${ROLE_TONE[p.role]}">${p.role}</td>
+    <td class="tone ${STATUS_TONE[p.status]}">${p.status}</td>
+    <td>${p.rec||'<span class="muted">Not linked</span>'}</td>
+    <td style="white-space:nowrap">${dots(p.mods)}<span class="em">${p.mods} of 7</span></td>
+    <td style="white-space:nowrap">${p.on?'<span class="online"></span>':''}<span class="${p.last==='—'?'muted':''}">${p.last}</span></td>
+    <td style="width:40px;text-align:center" onclick="event.stopPropagation()"><button class="kebab" onclick="openMenu(event,${i})">⋯</button></td>
+  </tr>`}).join('');
+}
+const HEAD = `<thead><tr><th><input type="checkbox" onclick="event.stopPropagation()"></th><th>Person</th><th>Role</th><th>Status</th><th>Linked record</th><th>Modules</th><th>Last active</th><th></th></tr></thead>`;
+function render(){
+  renderChips();
+  const q = document.getElementById('q').value.toLowerCase(), r = document.getElementById('roleF').value;
+  const list = people.filter(p=>(statusF==='All'||p.status===statusF)&&(!r||p.role===r)&&(!q||`${p.n} ${p.e}`.toLowerCase().includes(q)));
+  const out = document.getElementById('peopleOut');
+  if (view==='list') out.innerHTML = `<div class="tbl"><table>${HEAD}<tbody>${rowsHtml(list)}</tbody></table></div>`;
+  else {
+    const roles = [...new Set(list.map(p=>p.role))];
+    out.innerHTML = roles.map(ro=>{const g=list.filter(p=>p.role===ro); return `<div class="group"><div class="ghead"><span class="pill ${ROLE_TONE[ro]}" style="background:var(--bg);color:var(--fg)">${ro}</span><b>${g.length} ${g.length===1?'person':'people'}</b><a href="#" class="em" style="color:var(--brand-700);margin-left:auto" onclick="go('roles')">Edit what ${ro} can use →</a></div><div class="tbl"><table>${HEAD}<tbody>${rowsHtml(g)}</tbody></table></div></div>`}).join('');
+  }
+  document.getElementById('countTxt').textContent = `Showing ${list.length} of ${people.length}`;
+  const b = document.getElementById('bulk'); b.classList.toggle('show', sel.size>0); document.getElementById('bulkN').textContent = `${sel.size} selected`;
+}
+function toggle(i){ sel.has(i)?sel.delete(i):sel.add(i); render(); }
+function clearSel(){ sel.clear(); render(); }
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.seg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');view=b.dataset.v;render();});
+
+function openMenu(e,i){ e.stopPropagation(); menuIdx=i; const m=document.getElementById('menu'); const r=e.target.getBoundingClientRect(); m.style.top=(r.bottom+window.scrollY+4)+'px'; m.style.left=(r.right-190)+'px'; document.getElementById('mResend').style.display=['Invited','Expired'].includes(people[i].status)?'block':'none'; m.classList.add('show'); }
+document.addEventListener('click',()=>document.getElementById('menu').classList.remove('show'));
+function openDrawerFromMenu(){ openDrawer(menuIdx); }
+
+const MODS = [['CRM','Leads, Patients, Opportunities'],['Scheduling','Appointments, Calendar'],['Phone','Calls, Texts, Fax'],['Billing','Invoices, Payments'],['Vault','Documents'],['Time Clock','Punch, Timesheets'],['Reports','Dashboards']];
+function openDrawer(i){
+  const p = people[i];
+  document.getElementById('dAv').outerHTML = avatar(p,'lg').replace('class="av','id="dAv" class="av');
+  document.getElementById('dName').textContent = p.n || p.e;
+  document.getElementById('dEmail').textContent = p.e;
+  document.getElementById('dPills').innerHTML = `<span class="pill ${ROLE_TONE[p.role]}">${p.role}</span><span class="pill ${STATUS_TONE[p.status]}">${p.status}</span>`;
+  document.getElementById('dJoined').textContent = p.joined || 'Not joined';
+  document.getElementById('dLast').textContent = p.last;
+  document.getElementById('dMods').textContent = `${p.mods} of 7`;
+  document.getElementById('dRole').value = p.role;
+  document.getElementById('dAccess').innerHTML = MODS.map((m,k)=>`<tr style="cursor:default"><td class="nm" style="font-weight:500">${m[0]}</td><td class="tone ${k<p.mods?'t-green':'t-gray'}">${k<p.mods?'On':'Off'}</td><td class="${k<p.mods?'':'muted'}">${k<p.mods?m[1]:'None'}</td></tr>`).join('');
+  document.getElementById('drawer').classList.add('show'); document.getElementById('scrim').classList.add('show');
+}
+function closeDrawer(){ document.getElementById('drawer').classList.remove('show'); document.getElementById('scrim').classList.remove('show'); }
+document.querySelectorAll('#dTabs .tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('#dTabs .tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');['access','activity','signin'].forEach(k=>document.getElementById('d-'+k).classList.toggle('hidden',k!==b.dataset.d));});
+
+function go(t){ document.querySelectorAll('#mainTabs .tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t)); ['people','roles','history'].forEach(k=>document.getElementById('t-'+k).classList.toggle('hidden',k!==t)); }
+document.querySelectorAll('#mainTabs .tab').forEach(b=>b.onclick=()=>go(b.dataset.t));
+
+// invite
+let nRows = 0;
+function addRow(){ nRows++; const d=document.createElement('div'); d.className='irow'; d.innerHTML=`<input placeholder="name@practice.com"><input placeholder="Full name"><select><option>Member</option><option>Front desk</option><option>Provider</option><option>Biller</option><option>Admin</option></select><select><option>No record</option><option>Staff · Receptionist</option><option>Provider · New provider</option></select><button class="rm" onclick="this.parentNode.remove();nRows--;upd()">×</button>`; document.getElementById('irows').appendChild(d); upd(); }
+function upd(){ const left=3-nRows; document.getElementById('isend').textContent=`Send ${nRows} invite${nRows===1?'':'s'}`; document.getElementById('ihint').innerHTML = left>=0 ? `Uses ${nRows} seat${nRows===1?'':'s'}. ${left} trial seat${left===1?'':'s'} left after this.` : `<b style="color:var(--red)">Not enough seats.</b> You have 3 free. Remove ${-left} row${-left===1?'':'s'} or <a href="#" style="color:var(--brand-700)">add seats</a>.`; }
+function openInvite(){ document.getElementById('irows').innerHTML=''; nRows=0; addRow(); document.getElementById('invite').classList.add('show'); }
+function closeInvite(){ document.getElementById('invite').classList.remove('show'); }
+
+// roles
+const ROLES = [['Owner','Full access. Can\'t be changed.',1],['Admin','Everything except billing ownership.',1],['Provider','Patients, appointments, notes.',1],['Front desk','Check-in, scheduling and patient contact.',2],['Biller','Invoices, payments and claims.',2],['Member','Basic workspace only.',1]];
+let curRole = 3;
+function renderRoles(){
+  document.getElementById('rlist').innerHTML = ROLES.map((r,i)=>{const ms=people.filter(p=>p.role===r[0]); return `<div class="ritem ${i===curRole?'on':''}" onclick="curRole=${i};renderRoles()"><div class="t"><span>${r[0]}</span><span class="em">${r[2]} ${r[2]===1?'person':'people'}</span></div><div class="d">${r[1]}</div><div class="stack">${ms.map(p=>avatar(p,'xs')).join('')}</div></div>`}).join('') + `<div class="ritem" style="color:var(--brand-700);font-weight:600;font-size:13px">+ Create custom role</div>`;
+  document.getElementById('rTitle').textContent = ROLES[curRole][0];
+  document.getElementById('rDesc').textContent = ROLES[curRole][1];
+  const lvl = [7,7,6,5,3,2][curRole];
+  document.getElementById('matrix').innerHTML = MODS.map((m,k)=>{const on=k<lvl; return `<tr style="cursor:default"><td class="nm" style="font-weight:500">${m[0]}</td><td class="em">${m[1]}</td><td class="c"><span class="tick ${on?'on':''}"></span></td><td class="c"><span class="tick ${on&&k%3!==2?'on':''}"></span></td><td class="c"><span class="tick ${on&&curRole<2?'on':''}"></span></td><td class="c"><span class="tick ${on&&k%2===0?'on':''}"></span></td></tr>`}).join('');
+}
+
+// history
+const HIST = [
+  ['Today, 9:02 AM','Dr. Adam Patel','priya@practice.com','Invite resent','t-amber','New link, expires Dec 8'],
+  ['Dec 1, 4:40 PM','Dr. Adam Patel','priya@practice.com','Invite sent','t-amber','Role: Front desk'],
+  ['Nov 28, 11:15 AM','Dr. Adam Patel','jose@practice.com','Joined the practice','t-green','Role: Admin'],
+  ['Nov 26, 12:00 AM','System','tom@practice.com','Invite expired','t-red','Link was not used in 7 days'],
+  ['Nov 20, 3:21 PM','Dr. Adam Patel','sara@practice.com','Role changed','t-blue','Member → Front desk'],
+  ['Nov 18, 10:05 AM','Dr. Adam Patel','Front desk','Role access changed','t-violet','Turned on: Phone'],
+  ['Nov 12, 2:44 PM','Dr. Adam Patel','old.temp@practice.com','Access removed','t-red','Seat freed'],
+];
+document.getElementById('hist').innerHTML = HIST.map(h=>`<tr style="cursor:default"><td style="white-space:nowrap">${h[0]}</td><td>${h[1]}</td><td>${h[2]}</td><td class="tone ${h[4]}">${h[3]}</td><td>${h[5]}</td></tr>`).join('');
+
+render(); renderRoles();
+</script>
+</body>
+</html>

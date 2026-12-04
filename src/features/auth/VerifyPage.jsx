@@ -215,7 +215,7 @@ export default function VerifyPage() {
         }
         .verify-dev-note {
           margin-top: 0;
-          border-radius: 12px;
+          border-radius: 5px;
           border: 1px solid #A6E9ED;
           background: #EDFBFC;
           padding: 12px 14px;
@@ -242,7 +242,7 @@ export default function VerifyPage() {
           max-width: none;
           height: 60px;
           border: 1.5px solid #DCE8FA;
-          border-radius: 12px;
+          border-radius: 5px;
           background: #EEF4FD;
           color: #11143A;
           text-align: center;
@@ -296,7 +296,7 @@ export default function VerifyPage() {
           width: 100%;
           height: 52px;
           border: 0;
-          border-radius: 8px;
+          border-radius: 5px;
           background: #1B1F4B;
           color: white;
           font-family: var(--font-sans);
@@ -325,7 +325,7 @@ export default function VerifyPage() {
           flex-direction: column;
           justify-content: flex-end;
           overflow: hidden;
-          border-radius: 24px;
+          border-radius: 5px;
           min-height: 560px;
           background: #11143A;
           box-shadow:

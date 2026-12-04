@@ -35,7 +35,7 @@ export default function OrganizationDetailPage() {
           right={
             <Link
               to="/platform/organizations"
-              className="inline-flex min-h-[42px] items-center rounded-[10px] border border-mist-200 bg-white px-3.5 text-sm font-semibold text-ink-900 hover:bg-mist-50"
+              className="inline-flex min-h-[42px] items-center rounded-[5px] border border-mist-200 bg-white px-3.5 text-sm font-semibold text-ink-900 hover:bg-mist-50"
             >
               Back to organizations
             </Link>
@@ -56,7 +56,7 @@ export default function OrganizationDetailPage() {
         right={
           <Link
             to="/platform/organizations"
-            className="inline-flex min-h-[42px] items-center rounded-[10px] border border-mist-200 bg-white px-3.5 text-sm font-semibold text-ink-900 hover:bg-mist-50"
+            className="inline-flex min-h-[42px] items-center rounded-[5px] border border-mist-200 bg-white px-3.5 text-sm font-semibold text-ink-900 hover:bg-mist-50"
           >
             Back to organizations
           </Link>

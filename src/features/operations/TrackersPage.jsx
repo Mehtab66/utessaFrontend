@@ -1,11 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Alert, Button, ConfirmModal, DataTable, Field, FilterSelect, Modal, PageHeader, Pill, SearchInput, Tabs, Toolbar,
-  fmtDate, fmtMoney, useToast,
+  bulkResult, deleteAction, fmtDate, fmtMoney, useToast,
 } from '../crm/ui'
 import Icon from '../../shared/ui/Icon'
 import { ops } from './opsApi'
-import { DueCell, LinkButton, personName, personOptions, today } from './opsShared'
+import { DueCell, LinkButton, personName, personOptions, searchHit, trackerRowMatch } from './opsShared'
+
+// Small icon and one-line description for each tracker field type in the + list
+const FIELD_ICON = { text: 'text', number: 'number', date: 'date', expiry: 'date', select: 'status', yesno: 'status', money: 'number' }
+const FIELD_DESC = {
+  text: 'Text field', number: 'Number field', date: 'Date field', expiry: 'Due date, amber when close, red when past',
+  select: 'Picked from a list', yesno: 'Yes or no', money: 'Amount in dollars',
+}
 
 const FIELD_TYPES = [
   { value: 'text', label: 'Text' },
@@ -117,18 +124,21 @@ export function TrackerRowModal({ open, tab, row, people, fixedStaffId, onClose,
 }
 
 /** Rows of one tracker as a table (used on the trackers page and on profiles). */
-export function TrackerTable({ tab, rows, people, files = [], showPerson = true, loading, onEdit, onDelete, empty }) {
+export function TrackerTable({ tab, rows, people, files = [], showPerson = true, loading, onEdit, onDeleted, empty }) {
   const byId = Object.fromEntries(people.map((m) => [m.id, m]))
   const cols = [
-    ...(showPerson ? [{ key: '__person', label: tab.scope === 'STAFF' ? 'Staff member' : 'Provider', sortValue: (r) => personName(byId[r.staffId]), render: (r) => <b className="font-semibold">{personName(byId[r.staffId]) || '—'}</b> }] : []),
-    ...tab.fields.filter((f) => f.inTable !== false && f.type !== 'file').map((f) => ({
+    ...(showPerson ? [{ key: '__person', label: tab.scope === 'STAFF' ? 'Staff member' : 'Provider', locked: true, type: 'person', desc: 'Who this row is for', sortValue: (r) => personName(byId[r.staffId]), render: (r) => <b className="font-semibold">{personName(byId[r.staffId]) || '—'}</b> }] : []),
+    // Every field of the tracker can be a column; the + list picks which ones show
+    ...tab.fields.filter((f) => f.type !== 'file').map((f) => ({
       key: f.id,
       label: f.label,
+      type: FIELD_ICON[f.type] || 'text',
+      desc: FIELD_DESC[f.type] || 'Tracker field',
       sortValue: (r) => r.vals?.[f.id] ?? '',
       render: (r) => cellValue(f, r.vals?.[f.id]),
     })),
     ...(tab.fields.some((f) => f.type === 'file') ? [{
-      key: '__files', label: 'Files', sortable: false,
+      key: '__files', label: 'Files', type: 'link', desc: 'Files attached to the row', sortable: false,
       render: (r) => {
         const mine = files.filter((x) => String(x.linkRef || '').startsWith(`row:${r.id}:`))
         return mine.length ? (
@@ -138,21 +148,32 @@ export function TrackerTable({ tab, rows, people, files = [], showPerson = true,
         ) : null
       },
     }] : []),
-    {
-      key: '__actions', label: '', sortable: false,
-      render: (r) => (
-        <span className="flex justify-end gap-1">
-          <LinkButton onClick={() => onEdit(r)}>Edit</LinkButton>
-          <LinkButton tone="danger" onClick={() => onDelete(r)}>Delete</LinkButton>
-        </span>
-      ),
-    },
   ]
-  return <DataTable columns={cols} rows={rows} loading={loading} empty={empty || `Nothing recorded in ${tab.name} yet.`} />
+  // Tick rows on the left to edit or delete them
+  const rowActions = (sel) => [
+    sel.length === 1 && { label: 'Edit', tone: 'primary', onClick: () => onEdit(sel[0]) },
+    deleteAction(sel, {
+      one: 'row', many: 'rows', message: 'Files already saved to the document vault stay there.', remove: (r) => ops.deleteRow(r.id), after: onDeleted,
+    }),
+  ]
+  // Until an owner or admin picks columns, the table shows the fields marked to show in the table
+  const defaultColumns = cols.filter((c) => !tab.fields.some((f) => f.id === c.key && f.inTable === false)).map((c) => c.key)
+  return (
+    <DataTable
+      columns={cols}
+      actions={rowActions}
+      tableKey={`tracker-${tab.id}`}
+      defaultColumns={defaultColumns}
+      columnTabs={[{ key: 'details', label: tab.name, caption: 'Fields of this tracker' }]}
+      rows={rows}
+      loading={loading}
+      empty={empty || `Nothing recorded in ${tab.name} yet.`}
+    />
+  )
 }
 
 /** Create or edit a tracker and its fields. */
-function TrackerEditor({ open, tab, scope, onClose, onSaved }) {
+export function TrackerEditor({ open, tab, scope, onClose, onSaved }) {
   const [v, setV] = useState({ name: '', groupName: '', description: '', fields: [] })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -188,9 +209,8 @@ function TrackerEditor({ open, tab, scope, onClose, onSaved }) {
     setError('')
     try {
       const body = { scope, name: v.name.trim(), groupName: v.groupName, description: v.description, fields, goal: v.goal || null, hidden: Boolean(v.hidden) }
-      if (tab?.id) await ops.updateTracker(tab.id, body)
-      else await ops.createTracker(body)
-      onSaved()
+      const saved = tab?.id ? await ops.updateTracker(tab.id, body) : await ops.createTracker(body)
+      onSaved(saved)
       onClose()
     } catch (e) {
       setError(e.message)
@@ -303,9 +323,15 @@ export default function TrackersPage({ scope = 'PROVIDER' }) {
   const tab = tabs.find((t) => t.id === current)
   const visibleTabs = tabs.filter((t) => !t.hidden)
   const byId = useMemo(() => Object.fromEntries(people.map((m) => [m.id, m])), [people])
+  /* Search: the person (name, role), any column of the row (hidden money and file columns excluded) and the names of files attached to it */
+  const rowHit = (r) => {
+    const m = byId[r.staffId]
+    const attached = files.filter((f) => f.linkRef?.startsWith(`row:${r.id}:`)).flatMap((f) => [f.name, f.docType])
+    return searchHit(q, [personName(m), m?.specialty, m?.designation, m?.jobTitle, ...attached]) || Boolean(trackerRowMatch(tab?.fields, r.vals, q))
+  }
   const shown = rows.filter((r) => byId[r.staffId]
     && (person === 'ALL' || r.staffId === person)
-    && (!q || `${personName(byId[r.staffId])} ${Object.values(r.vals || {}).join(' ')}`.toLowerCase().includes(q.toLowerCase())))
+    && (!q.trim() || rowHit(r)))
 
   // CME-style goal: credits per person in the current window
   const goal = tab?.goal?.need ? tab.goal : null
@@ -348,7 +374,7 @@ export default function TrackersPage({ scope = 'PROVIDER' }) {
         <>
           {tab.description && <p className="-mt-1 mb-4 text-[13px] text-mist-600">{tab.groupName ? <b className="font-semibold text-mist-700">{tab.groupName} · </b> : null}{tab.description}</p>}
           {goal && (
-            <div className="mb-4 rounded-[12px] border border-mist-200 bg-white p-4">
+            <div className="mb-4 rounded-[5px] border border-mist-200 bg-white p-4">
               <p className="m-0 mb-3 text-[13px] text-mist-700"><b className="font-semibold text-ink-950">Goal:</b> {goal.need} {goal.field || 'credits'} every {goal.years || 2} years{goal.label ? ` · ${goal.label}` : ''}</p>
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {goalRows.slice(0, 12).map((g) => (
@@ -365,7 +391,7 @@ export default function TrackersPage({ scope = 'PROVIDER' }) {
             <SearchInput value={q} onChange={setQ} placeholder={`Search ${tab.name}…`} />
             <FilterSelect label={isStaff ? 'Staff member' : 'Provider'} value={person} onChange={setPerson} allLabel="Everyone" options={personOptions(people)} />
           </Toolbar>
-          <TrackerTable tab={tab} rows={shown} people={people} files={files} loading={loading} onEdit={setEditing} onDelete={setDeleting} />
+          <TrackerTable tab={tab} rows={shown} people={people} files={files} loading={loading} onEdit={setEditing} onDeleted={(r) => { showToast(bulkResult('deleted', r), r.failed ? 'error' : undefined); loadRows(current) }} empty={rows.length ? `Nothing in ${tab.name} matches this search or this filter.` : undefined} />
         </>
       )}
       {!loading && !tab && <p className="text-sm text-mist-600">No trackers are shown. Use “Manage trackers” to show or add one.</p>}

@@ -28,7 +28,7 @@ export default function CalendarPage() {
   const [selectedDay, setSelectedDay] = useState(() => dayKey(new Date()))
   const [showAppts, setShowAppts] = useState(true)
 
-  const crmOn = permissionsFor(user?.role).has('patients') && serviceAllowed(user?.enabledServices, 'patients')
+  const crmOn = permissionsFor(user?.role).has('appointments') && serviceAllowed(user?.enabledServices, 'appointments')
 
   /* 6-week grid starting on the Sunday before the 1st */
   const grid = useMemo(() => {

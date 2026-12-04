@@ -1,16 +1,29 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Alert, Button, ConfirmModal, DataTable, FilterSelect, FormModal, Kpi, PageHeader, Pill, SearchInput, Segmented, Toolbar,
-  fmtDate, useToast,
+  Alert, Button, ConfirmModal, DataTable, FilterSelect, FormModal, PageHeader, Pill, SearchInput, Segmented, Toolbar,
+  bulkResult, deleteAction, fmtDate, useToast,
 } from '../crm/ui'
 import Icon from '../../shared/ui/Icon'
 import { ops } from './opsApi'
 import {
-  DOC_CATALOG, DueCell, EXPIRING_DOCS, LinkButton, UploadModal, daysUntil, fmtSize, personName, personOptions, requiredDocs, useFileViewer,
+  DOC_CATALOG, DueCell, EXPIRING_DOCS, LinkButton, UploadModal, daysUntil, fileMatches, fmtSize, personName, personOptions, requiredDocs, useFileViewer,
 } from './opsShared'
 
+/** Small icon and one-line description for each column in the + list. */
+const DOC_COLUMN_INFO = {
+  person: ['person', 'Provider or staff member'],
+  docType: ['text', 'Document, opens a preview'],
+  category: ['status', 'Kind of document'],
+  expiresOn: ['date', 'Turns amber before it expires, red after'],
+  name: ['text', 'File name and size'],
+  createdAt: ['date', 'Date added and who added it'],
+}
+
 /** Credentialing, HR and compliance documents for every provider and staff member. */
+const DOC_DEFAULT_COLUMNS = ['person', 'docType', 'category', 'expiresOn', 'name', 'createdAt', 'actions']
+const DOC_COLUMN_TABS = [{ key: 'details', label: 'Document details', caption: 'Person, document, expiry and file' }]
+
 export default function DocumentVaultPage() {
   const [view, setView] = useState('all')
   const [people, setPeople] = useState([])
@@ -60,7 +73,7 @@ export default function DocumentVaultPage() {
   }).filter((r) => r.missing.length), [people, files])
 
   const shownDocs = (view === 'expiring' ? [...expired, ...soon] : rows).filter((f) =>
-    (!q || `${f.person} ${f.docType || ''} ${f.name}`.toLowerCase().includes(q.toLowerCase()))
+    fileMatches(f, q, [f.person, byId[f.staffId]?.designation, byId[f.staffId]?.jobTitle])
     && (fCat === 'ALL' || f.category === fCat)
     && (fPerson === 'ALL' || f.staffId === fPerson)
     && (fStatus === 'ALL'
@@ -68,23 +81,36 @@ export default function DocumentVaultPage() {
       || (fStatus === 'soon' && f.expiresOn && daysUntil(f.expiresOn) >= 0 && daysUntil(f.expiresOn) <= 90)
       || (fStatus === 'current' && (!f.expiresOn || daysUntil(f.expiresOn) > 90))))
 
+  // Missing view: search the person (name, role) and the names of the documents they are missing
+  const shownMissing = missing.filter((r) => {
+    const needle = q.trim().toLowerCase()
+    return (!needle || [r.name, r.person.designation, r.person.jobTitle, ...r.missing].some((x) => String(x || '').toLowerCase().includes(needle)))
+      && (fPerson === 'ALL' || r.id === fPerson)
+  })
+
   const docColumns = [
-    { key: 'person', label: 'Person', render: (f) => <Link to={`${byId[f.staffId]?.provider ? '/app/providers' : '/app/staff'}/${f.staffId}`} className="font-semibold text-ink-950 hover:text-brand-700">{f.person}</Link> },
+    { key: 'person', label: 'Person', locked: true, render: (f) => <Link to={`${byId[f.staffId]?.provider ? '/app/providers' : '/app/staff'}/${f.staffId}`} className="font-semibold text-ink-950 hover:text-brand-700">{f.person}</Link> },
     { key: 'docType', label: 'Document', render: (f) => <button type="button" className="text-left font-semibold text-brand-700 hover:underline" onClick={() => viewer.open(f)}>{f.docType || f.name}</button> },
     { key: 'category', label: 'Category' },
     { key: 'expiresOn', label: 'Expires', render: (f) => <DueCell date={f.expiresOn} />, sortValue: (f) => f.expiresOn || '9999' },
     { key: 'name', label: 'File', render: (f) => <span className="text-mist-600">{f.name} · {fmtSize(f.sizeBytes)}</span> },
     { key: 'createdAt', label: 'Added', render: (f) => `${fmtDate(f.createdAt)}${f.uploadedBy ? ` · ${f.uploadedBy}` : ''}` },
-    {
-      key: 'actions', label: '', sortable: false,
-      render: (f) => (
-        <span className="flex justify-end gap-1">
-          <a className="rounded-md px-2 py-1 text-[12.5px] font-semibold text-brand-700 hover:bg-brand-50" href={ops.fileUrl(f.id, true)}>Download</a>
-          <LinkButton onClick={() => setEdit(f)}>Edit</LinkButton>
-          <LinkButton tone="danger" onClick={() => setConfirm(f)}>Delete</LinkButton>
-        </span>
-      ),
-    },
+    // Extra columns owners and admins can add with the + at the end of the column titles
+    { key: 'role', label: 'Role', desc: 'Person’s role in the practice', render: (f) => byId[f.staffId]?.designation || byId[f.staffId]?.jobTitle },
+    { key: 'kind', label: 'Provider or staff', desc: 'Whether the person is a provider', type: 'status', render: (f) => (byId[f.staffId] ? (byId[f.staffId].provider ? 'Provider' : 'Staff') : null) },
+    { key: 'uploadedBy', label: 'Uploaded by', desc: 'Who added the file', type: 'person' },
+    { key: 'sizeBytes', label: 'Size', desc: 'File size', type: 'number', nowrap: true, render: (f) => fmtSize(f.sizeBytes) },
+    { key: 'contentType', label: 'File type', desc: 'PDF, image, Word…', type: 'status', render: (f) => (f.contentType || '').split('/').pop()?.toUpperCase() },
+    { key: 'notes', label: 'Notes', desc: 'Notes on the document' },
+    { key: 'updatedAt', label: 'Updated', desc: 'Last change', type: 'date', nowrap: true, render: (f) => fmtDate(f.updatedAt) },
+  ]
+  const docActions = (sel) => [
+    sel.length === 1 && { label: 'Download', href: ops.fileUrl(sel[0].id, true), download: true },
+    sel.length === 1 && { label: 'Edit', tone: 'primary', onClick: () => setEdit(sel[0]) },
+    deleteAction(sel, {
+      one: 'document', many: 'documents', message: 'This cannot be undone.', remove: (f) => ops.deleteFile(f.id),
+      after: (r) => { showToast(bulkResult('deleted', r), r.failed ? 'error' : undefined); load() },
+    }),
   ]
 
   const missColumns = [
@@ -114,26 +140,20 @@ export default function DocumentVaultPage() {
       />
       <Alert>{error}</Alert>
       <Alert tone="error">{viewer.error}</Alert>
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <Kpi label="Documents on file" value={rows.length} onClick={() => { setView('all'); setFStatus('ALL') }} />
-        <Kpi label="Expired" value={expired.length} hint="Replace now" tone="red" onClick={() => { setView('all'); setFStatus('expired') }} />
-        <Kpi label="Expiring in 90 days" value={soon.length} hint="Collect renewals" tone="amber" onClick={() => { setView('all'); setFStatus('soon') }} />
-        <Kpi label="Missing required" value={missing.length} hint="People with gaps" tone="amber" onClick={() => setView('missing')} />
-        <Kpi label="Providers with files" value={new Set(rows.filter((f) => byId[f.staffId]?.provider).map((f) => f.staffId)).size} hint="Credentialing files" tone="gray" />
-      </div>
       <Toolbar right={<Segmented value={view} onChange={setView} options={[{ value: 'all', label: 'All documents' }, { value: 'missing', label: 'Missing required' }, { value: 'expiring', label: 'Expired or expiring' }]} />}>
+        <SearchInput value={q} onChange={setQ} placeholder={view === 'missing' ? 'Search person or missing document…' : 'Search person, document, notes, date…'} />
+        {view === 'missing' && <FilterSelect label="Person" value={fPerson} onChange={setFPerson} allLabel="Everyone" options={personOptions(people)} />}
         {view !== 'missing' && (
           <>
-            <SearchInput value={q} onChange={setQ} placeholder="Search person or document…" />
-            <FilterSelect label="Category" value={fCat} onChange={setFCat} allLabel="Any category" options={DOC_CATALOG.map(([c]) => ({ value: c, label: c }))} />
+            <FilterSelect label="Category" value={fCat} onChange={setFCat} allLabel="Any category" allCount={rows.length} options={DOC_CATALOG.map(([c]) => ({ value: c, label: c, count: rows.filter((f) => f.category === c).length }))} />
             <FilterSelect label="Person" value={fPerson} onChange={setFPerson} allLabel="Everyone" options={personOptions(people)} />
-            {view === 'all' && <FilterSelect label="Status" value={fStatus} onChange={setFStatus} allLabel="Any" options={[{ value: 'expired', label: 'Expired' }, { value: 'soon', label: 'Expiring in 90 days' }, { value: 'current', label: 'Current' }]} />}
+            {view === 'all' && <FilterSelect label="Status" value={fStatus} onChange={setFStatus} allLabel="Any" allCount={rows.length} options={[{ value: 'expired', label: 'Expired', count: expired.length }, { value: 'soon', label: 'Expiring in 90 days', count: soon.length }, { value: 'current', label: 'Current', count: rows.length - expired.length - soon.length }]} />}
           </>
         )}
       </Toolbar>
       {view === 'missing'
-        ? <DataTable columns={missColumns} rows={missing} loading={loading} empty="Everyone has their required documents on file." />
-        : <DataTable columns={docColumns} rows={shownDocs} loading={loading} empty={rows.length ? 'No documents match these filters.' : 'No documents yet. Upload IDs, licenses, certificates and signed forms here.'} />}
+        ? <DataTable columns={missColumns} rows={shownMissing} loading={loading} empty={missing.length ? 'No one matches this search.' : 'Everyone has their required documents on file.'} />
+        : <DataTable columns={docColumns} actions={docActions} tableKey="docvault" columnInfo={DOC_COLUMN_INFO} defaultColumns={DOC_DEFAULT_COLUMNS} columnTabs={DOC_COLUMN_TABS} rows={shownDocs} loading={loading} empty={rows.length ? 'No documents match this search or these filters.' : 'No documents yet. Upload IDs, licenses, certificates and signed forms here.'} />}
 
       <UploadModal
         open={Boolean(upload)}

@@ -80,7 +80,7 @@ export default function PracticeSetupPage() {
         </h1>
       </div>
 
-      <div className="rounded-[18px] border border-mist-200 bg-white p-5">
+      <div className="rounded-[5px] border border-mist-200 bg-white p-5">
         <p className="text-sm leading-relaxed text-mist-700">
           Turn services on or off for this practice. Hidden modules disappear from the sidebar, and direct links to them are blocked automatically.
         </p>
@@ -94,7 +94,7 @@ export default function PracticeSetupPage() {
               key={module.id}
               type="button"
               onClick={() => toggle(module.id)}
-              className={`rounded-[16px] border p-4 text-left transition ${
+              className={`rounded-[5px] border p-4 text-left transition ${
                 active
                   ? 'border-brand-400 bg-brand-100 shadow-[0_0_0_3px_rgba(59,196,202,0.18)]'
                   : 'border-mist-200 bg-white hover:border-mist-300'
@@ -111,7 +111,7 @@ export default function PracticeSetupPage() {
                   }`}
                 >
                   <span
-                    className={`ml-1 h-4 w-4 rounded-[4px] bg-white transition ${active ? 'translate-x-4' : 'translate-x-0'}`}
+                    className={`ml-1 h-4 w-4 rounded-[5px] bg-white transition ${active ? 'translate-x-4' : 'translate-x-0'}`}
                   />
                 </span>
               </div>

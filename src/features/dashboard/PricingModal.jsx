@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import Icon from '../../shared/ui/Icon'
+import { Alert, Button, Loading, Pill, Segmented } from '../crm/ui'
 import { billing, formatDate, formatMoney, LIVE_STATUSES, MODULE_INFO, newIdempotencyKey } from '../billing/billingApi'
+import PaymentCard from '../billing/PaymentCard'
 
 /*
  * Plans & pricing. Prices come from the backend (GET /api/v1/billing/pricing, read from Stripe) —
@@ -8,6 +11,7 @@ import { billing, formatDate, formatMoney, LIVE_STATUSES, MODULE_INFO, newIdempo
  */
 
 const ORDER = ['crm', 'ops', 'mkt', 'tc']
+const MAX_SEATS = 10000
 
 export default function PricingModal({ isOpen, onClose, canManage = true }) {
   const [pricing, setPricing] = useState(null)
@@ -16,6 +20,8 @@ export default function PricingModal({ isOpen, onClose, canManage = true }) {
   const [loadError, setLoadError] = useState('')
   const [modules, setModules] = useState(['crm'])
   const [seats, setSeats] = useState(0)
+  // What is typed in the seats box. Kept apart from `seats` so the box can be empty while typing.
+  const [seatText, setSeatText] = useState('0')
   const [interval, setInterval] = useState('MONTHLY')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -23,6 +29,22 @@ export default function PricingModal({ isOpen, onClose, canManage = true }) {
   const [done, setDone] = useState(null)
   // One key per user action; reused if the same action is retried.
   const keyRef = useRef({ action: null, key: null })
+
+  function setSeatCount(n) {
+    setPreview(null)
+    setSeats(n)
+    setSeatText(String(n))
+  }
+
+  // Whole numbers only: no decimals, signs or leading zeros ("012" becomes "12").
+  function onSeatInput(raw) {
+    if (!/^\d*$/.test(raw)) return
+    const clean = raw.replace(/^0+(?=\d)/, '').slice(0, 5)
+    const n = clean === '' ? 0 : Math.min(MAX_SEATS, Number(clean))
+    setPreview(null)
+    setSeats(n)
+    setSeatText(clean === '' ? '' : String(n))
+  }
 
   const keyFor = (action) => {
     if (keyRef.current.action !== action) keyRef.current = { action, key: newIdempotencyKey() }
@@ -64,11 +86,11 @@ export default function PricingModal({ isOpen, onClose, canManage = true }) {
           // Start from the plan booked for the next renewal, if any: new changes go on top of it.
           const plan = plannedFrom(s)
           setModules(plan.modules.length ? plan.modules : ['crm'])
-          setSeats(plan.seats)
+          setSeatCount(plan.seats)
           setInterval(plan.interval)
         } else {
           setModules(['crm'])
-          setSeats(Math.max(e?.members ?? 0, 0))
+          setSeatCount(Math.max(e?.members ?? 0, 0))
           setInterval('MONTHLY')
         }
       } catch (err) {
@@ -173,157 +195,188 @@ export default function PricingModal({ isOpen, onClose, canManage = true }) {
     || [...modules].sort().join() !== [...planned.modules].sort().join()
   )
 
+  const seatPrice = yearly ? pricing?.seatYearly.amount : pricing?.seatMonthly.amount
+  const per = yearly ? 'yr' : 'mo'
+  const tooFewSeats = seats < members
+  const sectionLabel = 'mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-mist-500'
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/55 p-3 backdrop-blur-sm sm:p-5 font-sans text-ink-950" onClick={onClose}>
-      <div className="relative w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Plans and pricing">
-        <div className="flex items-center justify-between border-b border-mist-200 bg-mist-50 px-6 py-4">
-          <h2 className="text-base font-bold text-ink-900">Utessa Plans & Pricing</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-mist-600 hover:bg-mist-100">✕</button>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink-950/45 px-3 py-6 font-sans text-ink-950 sm:py-10"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label="Plans and pricing"
+        className="w-full max-w-4xl overflow-hidden rounded-[5px] border border-mist-200 bg-white shadow-[0_24px_48px_-16px_rgba(17,20,58,0.28)]">
+        <div className="flex items-start justify-between gap-3 border-b border-mist-200 px-5 py-4">
+          <div>
+            <h2 className="m-0 text-lg font-semibold text-ink-950">Plans & pricing</h2>
+            <p className="m-0 mt-0.5 text-[13px] text-mist-700">Pick the modules you need. You can change them at any time.</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-[5px] px-2 py-1 text-mist-700 hover:bg-mist-50 hover:text-navy">
+            <Icon name="x" className="h-4 w-4" />
+          </button>
         </div>
 
-        {loadError && <p className="m-0 px-6 py-8 text-sm font-semibold text-danger-700">{loadError}</p>}
-        {!loadError && !pricing && <p className="m-0 px-6 py-8 text-sm text-mist-600">Loading prices…</p>}
+        {loadError && <div className="px-5 py-6"><Alert>{loadError}</Alert></div>}
+        {!loadError && !pricing && <Loading label="Loading prices…" />}
 
         {pricing && quote && (
-          <div className="grid gap-0 md:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid md:grid-cols-[minmax(0,1fr)_320px]">
             {/* ── choose ── */}
-            <div className="space-y-5 p-6">
+            <div className="space-y-6 px-5 py-5">
               {trialActive && !hasSubscription && (
-                <div className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-[13px] text-brand-900">
+                <div className="rounded-[5px] border border-brand-100 bg-brand-50 px-3.5 py-3 text-[13px] text-brand-800">
                   You're on the free trial until <b>{formatDate(ent.trialEndsAt)}</b> with every module. Subscribing ends
                   the trial: you're charged today and switch straight to the plan you choose.
                 </div>
               )}
               {hasSubscription && (
-                <div className="rounded-xl border border-mist-200 bg-mist-50 px-4 py-3 text-[13px] text-ink-800">
-                  Current plan: <b>{sub.items.filter((i) => i.key !== 'seat').map((i) => MODULE_INFO[i.key]?.name || i.key).join(', ')}</b>
-                  {' · '}{sub.seats?.purchased ?? 0} seat{(sub.seats?.purchased ?? 0) === 1 ? '' : 's'} · {sub.interval?.toLowerCase()}
-                  {sub.status !== 'active' && sub.status !== 'trialing' ? ` · ${sub.status.replace('_', ' ')}` : ''}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-mist-700">
+                  <span className="font-medium">Current plan</span>
+                  <Pill tone="teal">{sub.interval === 'YEARLY' ? 'Yearly' : 'Monthly'}</Pill>
+                  <Pill tone="gray">{sub.seats?.purchased ?? 0} seat{(sub.seats?.purchased ?? 0) === 1 ? '' : 's'}</Pill>
+                  {sub.status !== 'active' && sub.status !== 'trialing' && <Pill tone="amber">{sub.status.replace('_', ' ')}</Pill>}
                 </div>
               )}
 
-              <div>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-mist-500">Modules</h4>
-                <div className="grid gap-2 sm:grid-cols-2">
+              <section>
+                <h3 className={sectionLabel}>Modules</h3>
+                <div className="grid gap-2.5 sm:grid-cols-2">
                   {ORDER.map((k) => {
                     const p = pricing.modules.find((m) => m.key === k)
                     const on = modules.includes(k)
                     return (
                       <button key={k} type="button" onClick={() => toggle(k)} aria-pressed={on}
-                        className={`rounded-xl border p-3 text-left transition ${on ? 'border-brand-500 bg-brand-50 shadow-[inset_0_0_0_1px_#1E8E94]' : 'border-mist-200 bg-white hover:border-mist-300'}`}>
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="flex items-center gap-2 text-[14px] font-semibold text-ink-900">
-                            <span className="h-2.5 w-2.5 rounded-full" style={{ background: MODULE_INFO[k].color }} />
-                            {MODULE_INFO[k].name}
+                        className={`group relative flex flex-col rounded-[5px] border px-3.5 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
+                          on ? 'border-brand-600 bg-brand-50/60 ring-1 ring-brand-600' : 'border-mist-200 bg-white hover:border-mist-300 hover:bg-mist-25'}`}>
+                        <span className="flex items-start justify-between gap-3">
+                          <span className="flex items-center gap-2.5">
+                            <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] border ${on ? 'border-brand-600 bg-brand-600 text-white' : 'border-mist-300 bg-white'}`}>
+                              {on && <Icon name="check" className="h-3 w-3" strokeWidth={3} />}
+                            </span>
+                            <span className="text-[14px] font-semibold text-ink-950">{MODULE_INFO[k].name}</span>
                           </span>
-                          <span className="text-[13px] font-semibold text-ink-800">
-                            {formatMoney(yearly ? p.yearly.amount : p.monthly.amount, currency)}<span className="font-normal text-mist-500">/{yearly ? 'yr' : 'mo'}</span>
+                          <span className="shrink-0 font-mono text-[13px] font-semibold text-ink-950">
+                            {formatMoney(yearly ? p.yearly.amount : p.monthly.amount, currency)}<span className="font-sans font-normal text-mist-500">/{per}</span>
                           </span>
                         </span>
-                        <span className="mt-1 block text-[12px] leading-snug text-mist-600">{MODULE_INFO[k].desc}</span>
+                        <span className="mt-1.5 block pl-[26px] text-[12.5px] leading-snug text-mist-600">{MODULE_INFO[k].desc}</span>
                       </button>
                     )
                   })}
                 </div>
-              </div>
+              </section>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-mist-500">Team members</h4>
-                  <div className="flex items-center gap-2">
-                    <button type="button" aria-label="Fewer seats" onClick={() => { setPreview(null); setSeats((s) => Math.max(members, s - 1)) }} className="h-9 w-9 rounded-lg border border-mist-300 text-lg">−</button>
-                    <input type="number" min={members} max={10000} value={seats} aria-label="Paid team member seats"
-                      onChange={(e) => { setPreview(null); setSeats(Math.max(0, Math.min(10000, Number(e.target.value) || 0))) }}
-                      className="h-9 w-20 rounded-lg border border-mist-300 text-center text-[15px] font-semibold" />
-                    <button type="button" aria-label="More seats" onClick={() => { setPreview(null); setSeats((s) => s + 1) }} className="h-9 w-9 rounded-lg border border-mist-300 text-lg">+</button>
+              <div className="grid gap-6 sm:grid-cols-2">
+                <section>
+                  <h3 className={sectionLabel}>Team members</h3>
+                  <div className={`inline-flex h-9 items-stretch overflow-hidden rounded-[5px] border bg-white ${tooFewSeats ? 'border-danger-300' : 'border-mist-300'} focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/15`}>
+                    <button type="button" aria-label="Fewer seats" disabled={seats <= members}
+                      onClick={() => setSeatCount(Math.max(members, seats - 1))}
+                      className="w-9 text-lg text-mist-700 hover:bg-mist-25 disabled:cursor-not-allowed disabled:text-mist-300">−</button>
+                    <input type="text" inputMode="numeric" pattern="[0-9]*" value={seatText} aria-label="Paid team member seats"
+                      onChange={(e) => onSeatInput(e.target.value)}
+                      onKeyDown={(e) => { if (['.', ',', '-', '+', 'e', 'E'].includes(e.key)) e.preventDefault() }}
+                      onBlur={() => setSeatCount(Math.max(members, seats))}
+                      className="w-16 border-x border-mist-200 text-center font-mono text-[15px] font-semibold text-ink-950 outline-none" />
+                    <button type="button" aria-label="More seats" disabled={seats >= MAX_SEATS}
+                      onClick={() => setSeatCount(Math.min(MAX_SEATS, seats + 1))}
+                      className="w-9 text-lg text-mist-700 hover:bg-mist-25 disabled:cursor-not-allowed disabled:text-mist-300">+</button>
                   </div>
-                  <p className="m-0 mt-1.5 text-[12px] text-mist-600">
-                    {formatMoney(yearly ? pricing.seatYearly.amount : pricing.seatMonthly.amount, currency)} per member / {yearly ? 'year' : 'month'}. The owner is free.
+                  <p className="m-0 mt-2 text-[12.5px] leading-snug text-mist-600">
+                    {formatMoney(seatPrice, currency)} per member / {yearly ? 'year' : 'month'}. The owner is free.
                     {members > 0 ? ` You have ${members} team member${members === 1 ? '' : 's'} now.` : ''}
                   </p>
-                </div>
-                <div>
-                  <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-mist-500">Billing cycle</h4>
-                  <div className="inline-flex rounded-lg border border-mist-300 p-0.5">
-                    {['MONTHLY', 'YEARLY'].map((v) => (
-                      <button key={v} type="button" onClick={() => { setPreview(null); setInterval(v) }}
-                        className={`rounded-md px-3 py-1.5 text-[13px] font-semibold ${interval === v ? 'bg-brand-600 text-white' : 'text-ink-700'}`}>
-                        {v === 'MONTHLY' ? 'Monthly' : 'Yearly'}
-                      </button>
-                    ))}
-                  </div>
-                  {quote.saving > 0 && <p className="m-0 mt-1.5 text-[12px] font-semibold text-brand-800">Yearly saves {formatMoney(quote.saving, currency)} a year.</p>}
-                </div>
+                  {tooFewSeats && <p className="m-0 mt-1 text-[12.5px] font-medium text-danger-600">You need at least {members} seat{members === 1 ? '' : 's'} for your current team.</p>}
+                </section>
+                <section>
+                  <h3 className={sectionLabel}>Billing cycle</h3>
+                  <Segmented
+                    options={[{ value: 'MONTHLY', label: 'Monthly' }, { value: 'YEARLY', label: 'Yearly' }]}
+                    value={interval}
+                    onChange={(v) => { setPreview(null); setInterval(v) }}
+                  />
+                  {quote.saving > 0 && <p className="m-0 mt-2 text-[12.5px] font-medium text-success-600">Yearly saves {formatMoney(quote.saving, currency)} a year.</p>}
+                </section>
               </div>
+
+              {hasSubscription && canManage && (
+                <section>
+                  <h3 className={sectionLabel}>Payment card</h3>
+                  <PaymentCard compact />
+                </section>
+              )}
             </div>
 
             {/* ── summary ── */}
-            <div className="flex flex-col border-t border-mist-200 bg-navy p-6 text-white md:border-l md:border-t-0">
-              <h4 className="m-0 text-xs font-semibold uppercase tracking-wide text-iris-200">Your plan</h4>
-              <ul className="m-0 mt-3 list-none space-y-2 p-0">
+            <aside className="flex flex-col border-t border-mist-200 bg-mist-25 px-5 py-5 md:border-l md:border-t-0">
+              <h3 className={sectionLabel}>Your plan</h3>
+              <ul className="m-0 list-none divide-y divide-mist-200 p-0">
                 {quote.lines.map((l) => (
-                  <li key={l.key} className="flex justify-between gap-3 text-[13.5px]">
-                    <span>{l.name}<span className="block text-[11.5px] text-white/60">{l.note}</span></span>
-                    <span className="font-semibold">{formatMoney(l.amount, currency)}</span>
+                  <li key={l.key} className="flex items-start justify-between gap-3 py-2.5 text-[13.5px]">
+                    <span className="min-w-0">
+                      <span className="block font-medium text-ink-950">{l.name}</span>
+                      <span className="block text-[12px] text-mist-500">{l.note}</span>
+                    </span>
+                    <span className="shrink-0 font-mono font-semibold text-ink-950">{formatMoney(l.amount, currency)}</span>
                   </li>
                 ))}
-                {quote.lines.length === 0 && <li className="text-[13px] text-white/70">Choose at least one module.</li>}
+                {quote.lines.length === 0 && <li className="py-2.5 text-[13px] text-mist-600">Choose at least one module.</li>}
               </ul>
-              <div className="mt-4 border-t border-white/15 pt-3">
+              <div className="mt-2 border-t border-mist-300 pt-3">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-[13px] text-white/80">Total</span>
-                  <span className="text-2xl font-bold">{formatMoney(quote.total, currency)}<span className="text-sm font-normal text-white/70">/{yearly ? 'yr' : 'mo'}</span></span>
+                  <span className="text-[13px] font-medium text-mist-700">Total</span>
+                  <span className="font-mono text-[26px] font-semibold tracking-[-0.03em] text-ink-950">
+                    {formatMoney(quote.total, currency)}<span className="font-sans text-[13px] font-normal text-mist-500">/{per}</span>
+                  </span>
                 </div>
-                {!hasSubscription && <p className="m-0 mt-1 text-[12px] text-white/70">Charged today, then every {yearly ? 'year' : 'month'}.</p>}
+                {!hasSubscription && <p className="m-0 mt-1 text-[12.5px] text-mist-600">Charged today, then every {yearly ? 'year' : 'month'}.</p>}
               </div>
 
               {preview && (
-                <div className="mt-4 rounded-xl bg-white/10 p-3 text-[12.5px]">
-                  <p className="m-0 font-semibold">
+                <div className="mt-4 rounded-[5px] border border-mist-200 bg-white p-3 text-[12.5px]">
+                  <p className="m-0 font-semibold text-ink-950">
                     {preview.timing === 'IMMEDIATE'
                       ? `Due now: ${formatMoney(preview.amountDueNow.amount, preview.amountDueNow.currency)}`
                       : `Takes effect ${formatDate(preview.effectiveAt)} — nothing charged now`}
                   </p>
                   {preview.lines?.length > 0 && (
-                    <ul className="m-0 mt-2 list-none space-y-1 p-0 text-white/80">
+                    <ul className="m-0 mt-2 list-none space-y-1 p-0 text-mist-700">
                       {preview.lines.map((l, i) => (
-                        <li key={i} className="flex justify-between gap-2"><span className="min-w-0">{l.description}</span><span className="shrink-0">{formatMoney(l.amount.amount, l.amount.currency)}</span></li>
+                        <li key={i} className="flex justify-between gap-2"><span className="min-w-0">{l.description}</span><span className="shrink-0 font-mono">{formatMoney(l.amount.amount, l.amount.currency)}</span></li>
                       ))}
                     </ul>
                   )}
-                  <p className="m-0 mt-2 text-white/70">Next invoice: {formatMoney(preview.nextInvoiceAmount.amount, preview.nextInvoiceAmount.currency)}{preview.nextInvoiceAt ? ` on ${formatDate(preview.nextInvoiceAt)}` : ''}</p>
+                  <p className="m-0 mt-2 text-mist-600">Next invoice: {formatMoney(preview.nextInvoiceAmount.amount, preview.nextInvoiceAmount.currency)}{preview.nextInvoiceAt ? ` on ${formatDate(preview.nextInvoiceAt)}` : ''}</p>
                 </div>
               )}
               {done && (
-                <div className="mt-4 rounded-xl bg-white/10 p-3 text-[12.5px]">
-                  {done.text} {done.url && <a href={done.url} target="_blank" rel="noreferrer" className="font-semibold text-brand-200 underline">Complete payment</a>}
+                <div className="mt-4 rounded-[5px] border border-brand-100 bg-brand-50 p-3 text-[12.5px] text-brand-800">
+                  {done.text} {done.url && <a href={done.url} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline">Complete payment</a>}
                 </div>
               )}
-              {error && <p role="alert" className="m-0 mt-3 rounded-lg bg-danger-600/20 px-3 py-2 text-[12.5px] font-semibold text-white">{error}</p>}
+              {error && <p role="alert" className="m-0 mt-3 rounded-[5px] border border-danger-200 bg-danger-50 px-3 py-2 text-[12.5px] font-medium text-danger-600">{error}</p>}
 
               <div className="mt-auto space-y-2 pt-5">
                 {!canManage ? (
-                  <p className="m-0 text-[12.5px] text-white/75">Only the practice owner or an admin can change the plan.</p>
+                  <p className="m-0 text-[12.5px] text-mist-600">Only the practice owner or an admin can change the plan.</p>
                 ) : !hasSubscription ? (
-                  <button type="button" disabled={busy || modules.length === 0} onClick={startCheckout}
-                    className="w-full rounded-lg bg-brand-500 px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-brand-400 disabled:opacity-50">
+                  <Button size="lg" className="w-full" disabled={busy || modules.length === 0 || tooFewSeats} onClick={startCheckout}>
                     {busy ? 'Opening secure checkout…' : 'Continue to secure checkout'}
-                  </button>
+                  </Button>
                 ) : preview ? (
-                  <button type="button" disabled={busy} onClick={confirmChange}
-                    className="w-full rounded-lg bg-brand-500 px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-brand-400 disabled:opacity-50">
+                  <Button size="lg" className="w-full" disabled={busy} onClick={confirmChange}>
                     {busy ? 'Applying…' : preview.timing === 'IMMEDIATE' && preview.amountDueNow.amount > 0 ? `Confirm and pay ${formatMoney(preview.amountDueNow.amount, preview.amountDueNow.currency)}` : 'Confirm change'}
-                  </button>
+                  </Button>
                 ) : (
-                  <button type="button" disabled={busy || !changed || modules.length === 0} onClick={runPreview}
-                    className="w-full rounded-lg bg-brand-500 px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-brand-400 disabled:opacity-50">
+                  <Button size="lg" className="w-full" disabled={busy || !changed || modules.length === 0 || tooFewSeats} onClick={runPreview}>
                     {busy ? 'Calculating…' : changed ? 'Preview change' : 'This is your current plan'}
-                  </button>
+                  </Button>
                 )}
-                <button type="button" onClick={onClose} className="w-full rounded-lg px-4 py-2 text-[13px] font-semibold text-white/80 hover:bg-white/10">Close</button>
-                <p className="m-0 text-center text-[11px] text-white/55">Payments are processed securely by Stripe.</p>
+                <Button variant="secondary" className="w-full" onClick={onClose}>Close</Button>
+                <p className="m-0 flex items-center justify-center gap-1.5 pt-1 text-[12px] text-mist-500">
+                  <Icon name="lock" className="h-3 w-3" /> Payments are processed securely by Stripe.
+                </p>
               </div>
-            </div>
+            </aside>
           </div>
         )}
       </div>

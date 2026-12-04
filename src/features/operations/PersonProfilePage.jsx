@@ -1,27 +1,28 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import {
-  Alert, Avatar, Button, Card, ConfirmModal, DataTable, DetailGrid, FormModal, Loading, PageHeader, Pill, fmtDate, useToast,
+  Alert, Button, Card, ConfirmModal, DataTable, DetailGrid, FormModal, Loading, PageHeader, Pill, bulkResult, deleteAction, fmtDate, useToast,
 } from '../crm/ui'
 import Icon from '../../shared/ui/Icon'
 import { ops } from './opsApi'
 import {
   CREDENTIAL_TYPES, DOC_CATALOG, DueCell, EXPIRING_DOCS, HistoryList, LinkButton, UploadModal, categoryOf, dueState, fmtSize,
   personName, requiredDocs, useFileViewer,
+  FindBox, ProfileHeader, fileMatches, trackerRowMatch,
 } from './opsShared'
 import { staffFromRow, staffSections, toStaffPayload } from './staffFormConfig'
 import { ENROLL_TONE, EnrollmentModal } from './InsuranceCredentialingPage'
 import { PRIV_TONE, PrivilegeModal } from './HospitalPrivilegesPage'
 import { TrackerRowModal, TrackerTable } from './TrackersPage'
+import ProfileLayoutEditor from './ProfileLayoutEditor'
+import { flattenItems, folderIconStyle, itemKeys, mergeLayout, resolveTree } from './profileLayout'
 
 const STATUS_LABEL = { ACTIVE: 'Active', ONBOARDING: 'Onboarding', SUSPENDED: 'Suspended', INACTIVE: 'Inactive' }
 const ITEM_TONE = { EXPIRED: 'red', ACTION: 'red', MISSING: 'amber', DUE: 'amber' }
+/* Same colours as dueState: anything due within 30 days is red, so a date looks the same everywhere. */
+const itemTone = (i) => (i.state === 'DUE' && i.days != null && i.days <= 30 ? 'red' : ITEM_TONE[i.state])
 const ITEM_LABEL = { EXPIRED: 'Expired', ACTION: 'Action needed', MISSING: 'Missing', DUE: 'Due soon' }
 const COMP_TONE = { 'Fully compliant': 'green', 'Renewal coming up': 'amber', 'Action needed': 'red' }
-
-/* Folder order and the tracker groups that belong to each folder (prototype: Licenses, NPI & IDs,
-   Education, Payers, Hospital affiliations, Risk & quality, Employment, Records). */
-const TRACKER_FOLDER = { Education: 'Education', 'Risk & quality': 'Risk & quality', Compliance: 'Risk & quality', Employment: 'Employment', 'HR & contracts': 'Employment', Onboarding: 'Onboarding & reviews', Reviews: 'Onboarding & reviews' }
 
 /* Files kept with a section: what the upload is filed as in the document vault. */
 const SECTION_DOCS = {
@@ -35,20 +36,43 @@ const SECTION_DOCS = {
   payers: ['Payer enrollment', 'Payer approval / welcome letter'],
 }
 
+const initialsOf = (n) => String(n || '').split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?'
+
+/** Short credential from the provider type, e.g. "Nurse practitioner (APRN / CRNP)" → "APRN". */
+function credentialSuffix(designation) {
+  const d = String(designation || '').trim()
+  const inBrackets = d.match(/\(([^)]+)\)/)
+  if (inBrackets) return inBrackets[1].split('/')[0].trim()
+  return /^[A-Z][A-Z.-]{1,9}$/.test(d) ? d : ''
+}
+
+const PANEL_KEY = 'utessa.profilePanel.collapsed'
+/* Square icon button, same as the collapse button on the main page list */
+const railBtn = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-mist-500 transition-colors hover:bg-mist-50 hover:text-ink-950'
+
 const mask = (v) => (v ? `${String(v).slice(0, 2)}•••••${String(v).slice(-2)}` : '')
 
 /** Full profile for one provider (mode="provider") or staff member (mode="staff"), laid out as a folder tree of sections. */
 export default function PersonProfilePage({ mode = 'provider' }) {
   const { id } = useParams()
-  const navigate = useNavigate()
   const isProvider = mode === 'provider'
   const base = isProvider ? '/app/providers' : '/app/staff'
   const [person, setPerson] = useState(null)
   const [section, setSection] = useState('overview')
-  const [closed, setClosed] = useState({})
+  const [folderOpen, setFolderOpen] = useState({})
+  const [layoutOpen, setLayoutOpen] = useState(false)
+  const [showAllOpen, setShowAllOpen] = useState(false)
+  const [find, setFind] = useState('')
+  // Folder panel collapsed to a narrow rail; remembered on this device, like the main page list
+  const [panelCollapsed, setPanelCollapsed] = useState(() => { try { return localStorage.getItem(PANEL_KEY) === '1' } catch { return false } })
+  const setPanel = (collapsed, focusSearch = false) => {
+    setPanelCollapsed(collapsed)
+    try { localStorage.setItem(PANEL_KEY, collapsed ? '1' : '0') } catch { /* private window: just don't remember */ }
+    if (focusSearch) setTimeout(() => document.querySelector('nav[aria-label="Profile sections"] input[type="search"]')?.focus(), 0)
+  }
   const [reveal, setReveal] = useState(false)
   const [error, setError] = useState('')
-  const [data, setData] = useState({ compliance: null, enrollments: [], payers: [], privileges: [], facilities: [], trackers: [], rows: [], files: [], options: null })
+  const [data, setData] = useState({ compliance: null, enrollments: [], payers: [], privileges: [], facilities: [], trackers: [], rows: [], files: [], options: null, layout: null })
   const [loading, setLoading] = useState(true)
   const [editOpen, setEditOpen] = useState(false)
   const [cred, setCred] = useState(null)
@@ -68,15 +92,16 @@ export default function PersonProfilePage({ mode = 'provider' }) {
       if (!m) throw new Error(`${isProvider ? 'Provider' : 'Staff member'} not found.`)
       setPerson(m)
       const scope = isProvider ? 'PROVIDER' : 'STAFF'
-      const [trackers, rows, files, extra] = await Promise.all([
+      const [trackers, rows, files, layout, extra] = await Promise.all([
         ops.trackers(scope).catch(() => []),
         ops.trackerRows({ staffId: id }).catch(() => []),
         ops.files('VAULT', { staffId: id }).catch(() => []),
+        ops.profileLayout(scope).catch(() => null),
         isProvider
           ? Promise.all([ops.compliance(), ops.enrollments.list({ staffId: id }), ops.payers.list(), ops.privileges.list(), ops.facilities.list(), ops.credOptions()])
           : Promise.resolve(null),
       ])
-      const next = { trackers, rows, files, compliance: null, enrollments: [], payers: [], privileges: [], facilities: [], options: null }
+      const next = { trackers, rows, files, layout, compliance: null, enrollments: [], payers: [], privileges: [], facilities: [], options: null }
       if (extra) {
         const [comp, en, py, pr, fa, opt] = extra
         Object.assign(next, { compliance: comp.find((c) => c.staffId === id) || null, enrollments: en, payers: py, privileges: pr.filter((p) => p.staffId === id), facilities: fa, options: opt })
@@ -130,6 +155,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
     if (i.kind === 'Board') return 'board'
     if (i.kind === 'Credential') return 'creds'
     if (i.kind === 'Privileges') return 'hp'
+    if (i.kind === 'Document') return 'docs'
     if (i.kind === 'Payer') {
       // Longest name first, so "Medicaid MCO: …" is not filed under "Medicaid"
       const p = [...data.payers].sort((a, b) => b.shortName.length - a.shortName.length)
@@ -152,31 +178,12 @@ export default function PersonProfilePage({ mode = 'provider' }) {
     if (missingDocs.length) counts.docs = missingDocs.length
   }
 
-  /* ── Folder tree ─────────────────────────────────────────────────── */
-  const folders = []
-  const addFolder = (name, items) => { if (items.length) folders.push({ name, items }) }
-  addFolder(isProvider ? 'Licenses' : 'Licenses & certifications', [
-    ...(isProvider || person.licenseNumber ? [{ key: 'lic', label: 'State license' }] : []),
-    ...(isProvider || person.deaNumber ? [{ key: 'dea', label: 'DEA' }] : []),
-    ...(isProvider ? [{ key: 'board', label: 'Board certification' }] : []),
-    { key: 'creds', label: isProvider ? 'Other licenses & certifications' : 'Certifications' },
-  ])
-  if (isProvider) addFolder('NPI & IDs', [{ key: 'npi', label: 'Individual NPI' }, { key: 'caqh', label: 'CAQH ProView' }])
-  const trackerFolders = {}
-  visibleTrackers.forEach((t) => {
-    const f = TRACKER_FOLDER[t.groupName] || t.groupName || 'Custom'
-    ;(trackerFolders[f] = trackerFolders[f] || []).push({ key: `t:${t.id}`, label: t.name })
-  })
-  if (trackerFolders.Education) addFolder('Education', trackerFolders.Education)
-  if (isProvider) {
-    const enrolledPayers = data.payers.filter((p) => data.enrollments.some((e) => e.payerId === p.id))
-    addFolder('Payers', [...enrolledPayers.map((p) => ({ key: `p:${p.id}`, label: p.shortName })), { key: 'payers', label: 'All payers' }])
-    addFolder('Hospital affiliations', [{ key: 'hp', label: 'Hospital privileges' }])
-  }
-  Object.entries(trackerFolders).filter(([f]) => f !== 'Education').forEach(([f, items]) => addFolder(f, items))
-  addFolder('Records', [{ key: 'docs', label: 'Documents' }, { key: 'notes', label: 'Notes & activity' }])
-  const allItems = folders.flatMap((f) => f.items.map((i) => ({ ...i, folder: f.name })))
+  /* ── Folder tree: the practice's own layout (or the default one) ─────── */
+  const layout = mergeLayout(data.layout?.layout, { isProvider, trackers: visibleTrackers })
+  const tree = resolveTree(layout, { isProvider, person, trackers: visibleTrackers, payers: data.payers, enrollments: data.enrollments })
+  const allItems = flattenItems(tree)
   const current = allItems.find((i) => i.key === section)
+  const isFolderOpen = (f) => itemKeys(f).includes(section) || (f.id in folderOpen ? folderOpen[f.id] : f.open)
 
   /* ── Dates and activity ──────────────────────────────────────────── */
   const upcoming = []
@@ -201,15 +208,78 @@ export default function PersonProfilePage({ mode = 'provider' }) {
     ...data.files.map((f) => ({ date: f.createdAt, what: 'Document', status: `${f.docType || f.name} added`, by: f.uploadedBy, key: 'docs' })),
   ].sort((a, b) => String(b.date).localeCompare(String(a.date)))
 
-  const nextItem = comp?.openItems?.[0] || (missingDocs.length ? { label: `${missingDocs[0]} not on file`, state: 'MISSING' } : null)
+  /* Header detail line: office · specialty or title · status (if not active) · joining date */
+  const joined = person.startDate ? new Date(`${String(person.startDate).slice(0, 10)}T00:00:00`) : null
+  const headerMeta = [
+    person.location,
+    isProvider ? (person.specialty || person.jobTitle) : (person.designation || person.jobTitle),
+    person.status && person.status !== 'ACTIVE' ? STATUS_LABEL[person.status] : null,
+    joined && !Number.isNaN(joined.getTime()) ? `Joined ${joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}` : null,
+  ].filter(Boolean)
+  const overdueCount = (comp?.openItems || []).filter((i) => i.state === 'EXPIRED' || (i.days != null && i.days < 0)).length
+
   const go = (key) => { setSection(key); window.scrollTo({ top: 0, behavior: 'smooth' }) }
 
+  /* ── Search: folders, sections and the documents on file ──────────── */
+  const needle = find.trim().toLowerCase()
+  const hit = (s) => String(s || '').toLowerCase().includes(needle)
+  const itemByKey = Object.fromEntries(allItems.map((i) => [i.key, i]))
+  /** The section a document lives in: the one it was uploaded to, else the one for its type, else Documents. */
+  const sectionOfFile = (f) => {
+    const rowTab = f.linkRef?.startsWith('row:') ? data.rows.find((r) => r.id === f.linkRef.split(':')[1])?.tabId : null
+    const linked = f.linkRef?.startsWith('sec:') ? f.linkRef.slice(4) : rowTab ? `t:${rowTab}` : null
+    const byType = Object.keys(SECTION_DOCS).find((k) => SECTION_DOCS[k][1] === f.docType)
+    return [linked, byType, 'docs'].find((k) => k && itemByKey[k]) || null
+  }
+  const results = []
+  if (needle) {
+    const walkFolders = (nodes, path, ids) => nodes.forEach((n) => {
+      if (n.kind !== 'folder') return
+      if (hit(n.name)) {
+        results.push({
+          type: 'folder', id: `f:${n.id}`, label: n.name, where: path.join(' › '),
+          icon: <Icon name="folder" className="mt-0.5 h-4 w-4 shrink-0" style={folderIconStyle(n.color, n.icon)} />,
+          pick: () => { setFolderOpen((c) => ({ ...c, ...Object.fromEntries([...ids, n.id].map((x) => [x, true])) })) },
+        })
+      }
+      walkFolders(n.children, [...path, n.name], [...ids, n.id])
+    })
+    walkFolders(tree, [], [])
+    allItems.filter((i) => hit(i.label) || hit(i.description)).forEach((i) => results.push({
+      type: 'section', id: `s:${i.key}`, label: i.label, where: i.folder, pick: () => go(i.key),
+    }))
+    // Tracker rows: every column the practice defined (dates as written and as shown; hidden money is skipped)
+    data.rows.forEach((r) => {
+      const t = visibleTrackers.find((x) => x.id === r.tabId)
+      const item = t && itemByKey[`t:${t.id}`]
+      if (!item) return
+      const match = trackerRowMatch(t.fields, r.vals, needle)
+      if (!match) return
+      const title = t.fields.filter((f) => ['text', 'select', undefined].includes(f.type)).map((f) => r.vals?.[f.id]).find(Boolean) || t.name
+      const value = match.type === 'date' || match.type === 'expiry' ? fmtDate(r.vals[match.id]) : String(r.vals[match.id])
+      results.push({
+        type: 'record', id: `r:${r.id}`, label: String(title), sub: String(title) === value ? '' : `${match.label}: ${value}`,
+        where: [item.folder, item.label].filter(Boolean).join(' › '), pick: () => go(item.key),
+      })
+    })
+    data.files.filter((f) => fileMatches(f, needle)).forEach((f) => {
+      const k = sectionOfFile(f)
+      results.push({
+        type: 'file', id: `d:${f.id}`, label: f.docType || f.name, sub: f.docType && f.name !== f.docType ? f.name : '',
+        where: k ? [itemByKey[k].folder, itemByKey[k].label].filter(Boolean).join(' › ') : 'Documents',
+        pick: () => { if (k) go(k); viewer.open(f) },
+      })
+    })
+  }
+
   /* ── Section building blocks ─────────────────────────────────────── */
-  function SectionFiles({ k }) {
+  function SectionFiles({ k, custom }) {
     const [cat, type] = SECTION_DOCS[k] || ['Other', 'Other document']
     const files = data.files.filter((f) => f.linkRef === `sec:${k}` || (SECTION_DOCS[k] && f.docType === type))
+    // A Documents section the practice added: the file is named freely (defaults to the section name) and can expire.
+    const preset = custom ? { category: 'Other', docType: custom, linkRef: `sec:${k}`, custom: true } : { category: cat, docType: type, linkRef: `sec:${k}` }
     return (
-      <Card title="Files in this section" subtitle={`${files.length} file${files.length === 1 ? '' : 's'}`} actions={<Button size="sm" variant="secondary" onClick={() => setUpload({ category: cat, docType: type, linkRef: `sec:${k}` })}><Icon name="upload" className="h-3.5 w-3.5" /> Upload file</Button>} bodyClassName="p-0">
+      <Card title={custom ? 'Files' : 'Files in this section'} subtitle={`${files.length} file${files.length === 1 ? '' : 's'}`} actions={<Button size="sm" variant={custom ? 'primary' : 'secondary'} onClick={() => setUpload(preset)}><Icon name="upload" className="h-3.5 w-3.5" /> Upload file</Button>} bodyClassName="p-0">
         <DataTable
           columns={[
             { key: 'name', label: 'File', render: (f) => <button type="button" className="text-left font-semibold text-ink-950 hover:text-brand-700" onClick={() => viewer.open(f)}>{f.name}</button> },
@@ -217,14 +287,23 @@ export default function PersonProfilePage({ mode = 'provider' }) {
             { key: 'expiresOn', label: 'Expires', render: (f) => <DueCell date={f.expiresOn} /> },
             { key: 'size', label: 'Size', render: (f) => fmtSize(f.sizeBytes) },
             { key: 'createdAt', label: 'Added', render: (f) => fmtDate(f.createdAt) },
-            { key: 'actions', label: '', sortable: false, render: (f) => <span className="flex justify-end gap-1"><a className="rounded-md px-2 py-1 text-[12.5px] font-semibold text-brand-700 hover:bg-brand-50" href={ops.fileUrl(f.id, true)}>Download</a><LinkButton tone="danger" onClick={() => setConfirm({ file: f })}>Delete</LinkButton></span> },
           ]}
+          actions={fileActions}
           rows={files}
           empty="No files in this section yet."
         />
       </Card>
     )
   }
+
+  // Files tables on this page: tick files on the left to download or delete them
+  const fileActions = (sel) => [
+    sel.length === 1 && { label: 'Download', href: ops.fileUrl(sel[0].id, true), download: true },
+    deleteAction(sel, {
+      one: sel[0].name || 'file', many: 'files', message: 'This cannot be undone.', remove: (f) => ops.deleteFile(f.id),
+      after: (r) => { showToast(bulkResult('deleted', r), r.failed ? 'error' : undefined); load() },
+    }),
+  ]
 
   function RecordTable({ rows, numberLabel = 'Number', note }) {
     return (
@@ -236,9 +315,20 @@ export default function PersonProfilePage({ mode = 'provider' }) {
             { key: 'status', label: 'Status', sortable: false, render: (r) => (r.noExp ? (r.number ? <Pill tone="green">On file</Pill> : <Pill tone="amber">Missing</Pill>) : r.number || r.expiresOn ? (dueState(r.expiresOn) ? <Pill tone={dueState(r.expiresOn).tone}>{dueState(r.expiresOn).label}</Pill> : <Pill tone="gray">No expiration set</Pill>) : <Pill tone="amber">Missing</Pill>) },
             { key: 'issuedOn', label: 'Issued', render: (r) => fmtDate(r.issuedOn) },
             { key: 'expiresOn', label: 'Expires', render: (r) => (r.noExp ? 'No expiration' : fmtDate(r.expiresOn)) },
-            { key: 'actions', label: '', sortable: false, render: (r) => <span className="flex justify-end gap-1">{r.index != null ? <><LinkButton onClick={() => setCred(r)}>Renew / update</LinkButton><LinkButton tone="danger" onClick={() => setConfirm({ cred: r })}>Delete</LinkButton></> : <LinkButton onClick={() => setEditOpen(true)}>Renew / update</LinkButton>}</span> },
           ]}
-          rows={rows}
+          actions={(sel) => [
+            sel.length === 1 && { label: 'Renew / update', tone: 'primary', onClick: () => (sel[0].index != null ? setCred(sel[0]) : setEditOpen(true)) },
+            sel.every((r) => r.index != null) && {
+              label: 'Delete',
+              tone: 'danger',
+              confirm: { title: sel.length === 1 ? `Remove ${sel[0].label}?` : `Remove ${sel.length} records?`, message: 'They are removed from this profile.' },
+              onClick: async () => {
+                const drop = sel.map((r) => r.index)
+                try { await saveCredentials((person.credentials || []).filter((_, i) => !drop.includes(i))); showToast('Removed'); load() } catch (e) { showToast(e.message, 'error') }
+              },
+            },
+          ]}
+          rows={rows.map((r, i) => ({ ...r, id: r.id ?? `rec-${r.index ?? 'x'}-${i}` }))}
           empty="Nothing on file yet."
         />
         {note && <p className="m-0 border-t border-mist-200 px-4 py-2.5 text-[12.5px] text-mist-600">{note}</p>}
@@ -248,74 +338,39 @@ export default function PersonProfilePage({ mode = 'provider' }) {
 
   function renderSection() {
     if (section === 'overview') {
-      const total = comp ? comp.checks : req.length
-      const rowsComplete = [
-        ...(comp ? [
-          ['Core credentials current', comp.checksOk, comp.checks],
-          ['Payers approved', comp.payersApproved, comp.payersTotal],
-          ['Privileges granted', comp.privilegesGranted, comp.privilegesTotal],
-          ...(comp.cmeNeeded > 0 ? [['CME credits', comp.cmeCredits, comp.cmeNeeded]] : []),
-        ] : []),
-        ['Required documents', req.length - missingDocs.length, req.length],
-      ]
+      /* Calm overview: only what needs action now and what is coming up next.
+         Everything else lives in the folders (activity is under Records › Notes & activity). */
       const attention = comp ? comp.openItems : missingDocs.map((d) => ({ label: d, kind: 'Document', state: 'MISSING', __key: 'docs' }))
+      const shownAttention = showAllOpen ? attention : attention.slice(0, 3)
+      const inDays = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`)
+      const rowCls = 'flex w-full items-center gap-3 border-t border-mist-100 px-5 py-3 text-left text-[13.5px]'
       return (
         <div className="space-y-4">
-          <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
-            <Card title="Needs attention" subtitle={attention.length ? `${attention.length} open item${attention.length === 1 ? '' : 's'}` : 'Nothing open'} bodyClassName="p-0">
-              {attention.length ? (
-                <ul className="m-0 list-none divide-y divide-mist-100 p-0">
-                  {attention.map((i, k) => (
-                    <li key={k} className="flex items-center gap-3 px-5 py-3">
-                      <span className="w-[104px] shrink-0"><Pill tone={ITEM_TONE[i.state]}>{i.days != null && i.state !== 'MISSING' ? (i.days < 0 ? `${Math.abs(i.days)}d overdue` : `${i.days} days`) : ITEM_LABEL[i.state]}</Pill></span>
-                      <span className="min-w-0 flex-1">
-                        <b className="block text-[13.5px] font-semibold text-ink-950">{i.label}</b>
-                        <span className="text-[12.5px] text-mist-600">{i.kind}{i.dueOn ? ` · ${i.state === 'ACTION' ? 'Follow up' : i.state === 'EXPIRED' ? 'Expired' : 'Due'} ${fmtDate(i.dueOn)}` : ''}</span>
-                      </span>
-                      <LinkButton onClick={() => go(i.__key || sectionOfItem(i))}>Open</LinkButton>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="m-0 px-5 py-4 text-sm text-mist-600">Everything tracked is current.</p>}
-            </Card>
-            <Card title="File completeness" subtitle={total ? null : undefined}>
-              <ul className="m-0 list-none space-y-3.5 p-0">
-                {rowsComplete.map(([label, a, b]) => {
-                  const pct = b ? Math.min(100, Math.round((a / b) * 100)) : 0
-                  return (
-                    <li key={label}>
-                      <div className="mb-1 flex justify-between text-[13px]"><span className="text-mist-700">{label}</span><b className="font-mono text-[12.5px] font-semibold">{a} of {b}</b></div>
-                      <span className="block h-1.5 overflow-hidden rounded-sm bg-mist-100"><i className={`block h-full rounded-sm ${pct >= 90 ? 'bg-brand-600' : pct >= 60 ? 'bg-sun-400' : 'bg-danger-500'}`} style={{ width: `${pct}%` }} /></span>
-                    </li>
-                  )
-                })}
-              </ul>
-            </Card>
-          </div>
-          <Card title="Upcoming dates" subtitle={future.length ? `Next ${Math.min(future.length, 8)} of ${future.length}` : null}>
-            {future.length ? (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {future.slice(0, 8).map((u, k) => (
-                  <button key={k} type="button" onClick={() => go(u.key)} className="rounded-[10px] border border-mist-200 bg-white p-3 text-left transition-colors hover:border-brand-300">
-                    <span className="block text-[12px] font-medium text-mist-600">{fmtDate(u.date)}</span>
-                    <b className="mt-0.5 block text-[13.5px] font-semibold text-ink-950">{u.label}</b>
-                    <span className="mt-1.5 inline-block"><Pill tone={u.st.tone}>{u.st.n} days</Pill></span>
+          <Card title="Needs attention" bodyClassName="p-0">
+            {attention.length ? (
+              <>
+                {shownAttention.map((i, k) => (
+                  <div key={k} className={`${rowCls} ${k === 0 ? 'border-t-0' : ''}`}>
+                    <span className="w-[96px] shrink-0"><Pill tone={itemTone(i)}>{i.days != null && i.state !== 'MISSING' ? (i.days < 0 ? `${Math.abs(i.days)}d overdue` : `${i.days} days`) : ITEM_LABEL[i.state]}</Pill></span>
+                    <span className="min-w-0 flex-1 truncate text-ink-950">{i.label}</span>
+                    <LinkButton onClick={() => go(i.__key || sectionOfItem(i))}>Open</LinkButton>
+                  </div>
+                ))}
+                {attention.length > 3 && (
+                  <button type="button" onClick={() => setShowAllOpen((s) => !s)} className={`${rowCls} font-semibold text-brand-700 hover:bg-mist-25`}>
+                    {showAllOpen ? 'Show fewer' : `Show all ${attention.length}`}
                   </button>
-                ))}
-              </div>
-            ) : <p className="m-0 text-sm text-mist-600">No upcoming dates on file.</p>}
+                )}
+              </>
+            ) : <p className="m-0 px-5 py-4 text-sm text-mist-600">Nothing needs attention. Everything tracked is current.</p>}
           </Card>
-          <Card title="Recent activity">
-            {activity.length ? (
-              <ul className="m-0 list-none space-y-2.5 p-0">
-                {activity.slice(0, 8).map((a, k) => (
-                  <li key={k} className="flex gap-3 text-[13px]">
-                    <span className="w-24 shrink-0 text-mist-500">{fmtDate(a.date)}</span>
-                    <span><b className="font-semibold">{a.what}:</b> {a.status}{a.by ? <span className="text-mist-500"> · {a.by}</span> : null}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="m-0 text-sm text-mist-600">No activity yet.</p>}
+          <Card title="Coming up" bodyClassName="p-0">
+            {future.length ? future.slice(0, 2).map((u, k) => (
+              <button key={k} type="button" onClick={() => go(u.key)} className={`${rowCls} justify-between hover:bg-mist-25 ${k === 0 ? 'border-t-0' : ''}`}>
+                <span className="min-w-0 truncate text-ink-950">{u.label}</span>
+                <span className="shrink-0 text-mist-600">{fmtDate(u.date)} · {inDays(u.st.n)}</span>
+              </button>
+            )) : <p className="m-0 px-5 py-4 text-sm text-mist-600">No upcoming dates on file.</p>}
           </Card>
         </div>
       )
@@ -331,7 +386,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
     if (section === 'dea') {
       return (
         <div className="space-y-4">
-          <RecordTable rows={[{ label: 'DEA registration', number: reveal ? person.deaNumber : mask(person.deaNumber), expiresOn: person.deaExpiresOn }, ...otherCreds.filter((c) => c.group === 'Controlled substances')]} numberLabel="DEA number" note={reveal ? null : 'The DEA number is masked. Use “Reveal DEA” above to show it.'} />
+          <RecordTable rows={[{ label: 'DEA registration', number: reveal ? person.deaNumber : mask(person.deaNumber), expiresOn: person.deaExpiresOn }, ...otherCreds.filter((c) => c.group === 'Controlled substances')]} numberLabel="DEA number" note={person.deaNumber ? <>{reveal ? 'The DEA number is shown.' : 'The DEA number is masked.'} <LinkButton onClick={() => setReveal((r) => !r)}>{reveal ? 'Hide' : 'Reveal'}</LinkButton></> : null} />
           <SectionFiles k="dea" />
         </div>
       )
@@ -381,8 +436,8 @@ export default function PersonProfilePage({ mode = 'provider' }) {
                 { key: 'submittedOn', label: 'Submitted', render: (e) => fmtDate(e.submittedOn) },
                 { key: 'effectiveOn', label: 'Effective', render: (e) => fmtDate(e.effectiveOn) },
                 { key: 'recredDue', label: 'Re-credentialing', render: (e) => <DueCell date={e.recredDue} /> },
-                { key: 'actions', label: '', sortable: false, render: (e) => <span className="flex justify-end"><LinkButton onClick={() => setEnroll(e)}>Update</LinkButton></span> },
               ]}
+              actions={(sel) => [sel.length === 1 && { label: 'Update', tone: 'primary', onClick: () => setEnroll(sel[0]) }]}
               rows={data.enrollments}
               empty="No payer enrollments yet. Start one, or pick “All payers” to open a record with every payer."
             />
@@ -420,10 +475,10 @@ export default function PersonProfilePage({ mode = 'provider' }) {
                 { key: 'category', label: 'Category' },
                 { key: 'status', label: 'Status', render: (p) => <Pill tone={PRIV_TONE[p.status]} dot>{p.status}</Pill> },
                 { key: 'approvedOn', label: 'Approved', render: (p) => fmtDate(p.approvedOn) },
-                { key: 'reappointDue', label: 'Reappointment', render: (p) => <DueCell date={p.reappointDue} window={120} /> },
+                { key: 'reappointDue', label: 'Reappointment', render: (p) => <DueCell date={p.reappointDue} /> },
                 { key: 'fppeStatus', label: 'FPPE' },
-                { key: 'actions', label: '', sortable: false, render: (p) => <span className="flex justify-end"><LinkButton onClick={() => setPriv(p)}>Update</LinkButton></span> },
               ]}
+              actions={(sel) => [sel.length === 1 && { label: 'Update', tone: 'primary', onClick: () => setPriv(sel[0]) }]}
               rows={data.privileges}
               empty="No hospital privileges yet."
             />
@@ -448,11 +503,14 @@ export default function PersonProfilePage({ mode = 'provider' }) {
           )}
           <div className="flex justify-end"><Button size="sm" onClick={() => setRowEdit({ tab: t, row: {} })}><Icon name="plus" className="h-3.5 w-3.5" /> Add</Button></div>
           <Card bodyClassName="p-0">
-            <TrackerTable tab={t} rows={mine} people={[person]} files={data.files} showPerson={false} onEdit={(r) => setRowEdit({ tab: t, row: r })} onDelete={(r) => setConfirm({ row: r })} />
+            <TrackerTable tab={t} rows={mine} people={[person]} files={data.files} showPerson={false} onEdit={(r) => setRowEdit({ tab: t, row: r })} onDeleted={(r) => { showToast(bulkResult('deleted', r), r.failed ? 'error' : undefined); load() }} />
           </Card>
           <SectionFiles k={section} />
         </div>
       )
+    }
+    if (section.startsWith('d:')) {
+      return <SectionFiles k={section} custom={current?.label || 'Document'} />
     }
     if (section === 'docs') {
       return (
@@ -464,8 +522,8 @@ export default function PersonProfilePage({ mode = 'provider' }) {
                 { key: 'category', label: 'Category' },
                 { key: 'expiresOn', label: 'Expires', render: (f) => <DueCell date={f.expiresOn} /> },
                 { key: 'createdAt', label: 'Added', render: (f) => fmtDate(f.createdAt) },
-                { key: 'actions', label: '', sortable: false, render: (f) => <span className="flex justify-end gap-1"><a className="rounded-md px-2 py-1 text-[12.5px] font-semibold text-brand-700 hover:bg-brand-50" href={ops.fileUrl(f.id, true)}>Download</a><LinkButton tone="danger" onClick={() => setConfirm({ file: f })}>Delete</LinkButton></span> },
               ]}
+              actions={fileActions}
               rows={data.files}
               empty="No documents yet."
             />
@@ -498,78 +556,131 @@ export default function PersonProfilePage({ mode = 'provider' }) {
     return null
   }
 
+  /* Folder tree: folders nest; a folder's badge counts the open items anywhere inside it. */
+  function renderTree(nodes, depth) {
+    return nodes.map((n) => {
+      if (n.kind === 'item') {
+        return (
+          <button key={n.key} type="button" onClick={() => go(n.key)} style={{ paddingLeft: 24 + depth * 16 }} className={`flex w-full items-center gap-2 rounded-lg py-1.5 pr-2 text-left text-[13px] ${section === n.key ? 'bg-brand-50 font-semibold text-brand-800' : 'text-mist-700 hover:bg-mist-25 hover:text-ink-950'}`}>
+            <Icon name="note" className="h-3.5 w-3.5 shrink-0 text-mist-400" />
+            <span className="min-w-0 flex-1 truncate">{n.label}</span>
+            {counts[n.key] > 0 && <span className="rounded-md bg-danger-100 px-1.5 text-[11px] font-semibold text-danger-700">{counts[n.key]}</span>}
+          </button>
+        )
+      }
+      const open = isFolderOpen(n)
+      const badge = itemKeys(n).reduce((s, k) => s + (counts[k] || 0), 0)
+      return (
+        <div key={n.id}>
+          <button type="button" aria-expanded={open} onClick={() => setFolderOpen((c) => ({ ...c, [n.id]: !open }))} style={{ paddingLeft: 8 + depth * 16 }} className="flex w-full items-center gap-1.5 rounded-lg py-1.5 pr-2 text-left text-[13px] font-semibold text-ink-950 hover:bg-mist-25">
+            <Icon name={open ? 'chevronDown' : 'chevronRight'} className="h-3 w-3 text-mist-400" />
+            <Icon name={n.icon && n.icon !== 'folder' ? n.icon : open ? 'folderOpen' : 'folder'} className="h-4 w-4 shrink-0" style={folderIconStyle(n.color, n.icon)} />
+            <span className="min-w-0 flex-1 truncate">{n.name}</span>
+            {badge > 0 && !open && <span className="rounded-md bg-danger-100 px-1.5 text-[11px] font-semibold text-danger-700">{badge}</span>}
+          </button>
+          {open && renderTree(n.children, depth + 1)}
+        </div>
+      )
+    })
+  }
+
   return (
     <div>
       <p className="mb-2 text-[13px]"><Link to={base} className="font-semibold text-brand-700 hover:underline">{isProvider ? 'Providers' : 'Staff'}</Link> <span className="text-mist-400">›</span> <span className="text-mist-600">{name}</span></p>
 
-      {/* Header card */}
-      <section className="mb-4 rounded-[12px] border border-mist-200 bg-white p-5">
-        <div className="flex flex-wrap items-start gap-4">
-          <Avatar name={name} size="lg" />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="m-0 text-[22px] font-semibold tracking-[-0.02em] text-ink-950">{name}</h1>
-              {comp ? <Pill tone={COMP_TONE[comp.status]} dot>{comp.status}</Pill> : <Pill tone={missingDocs.length ? 'amber' : 'green'} dot>{missingDocs.length ? 'Documents missing' : 'File complete'}</Pill>}
-            </div>
-            <p className="m-0 mt-1 text-[13.5px] text-mist-700">{[person.designation || person.jobTitle, person.department].filter(Boolean).join(' · ')}</p>
-            <p className="m-0 text-[13px] text-mist-600">{[person.location, STATUS_LABEL[person.status]].filter(Boolean).join(' · ')}</p>
-            {person.npi && <p className="m-0 mt-0.5 font-mono text-[12px] text-mist-500">NPI {person.npi}</p>}
-          </div>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-8 border-t border-mist-100 pt-4">
-          {comp && (
-            <div>
-              <p className="m-0 text-[12px] font-medium text-mist-600">Readiness</p>
-              <p className="m-0 font-mono text-[24px] font-semibold leading-tight text-ink-950">{comp.readiness}%</p>
-            </div>
-          )}
-          <div className="min-w-0">
-            <p className="m-0 text-[12px] font-medium text-mist-600">Next due</p>
-            {nextItem ? (
-              <>
-                <button type="button" onClick={() => go(nextItem.__key || (comp ? sectionOfItem(nextItem) : 'docs'))} className={`m-0 text-left text-[13.5px] font-semibold hover:underline ${ITEM_TONE[nextItem.state] === 'red' ? 'text-danger-700' : 'text-sun-700'}`}>{nextItem.label}</button>
-                {nextItem.dueOn && <p className="m-0 text-[12.5px] text-mist-600">{nextItem.state === 'ACTION' ? 'Follow up' : 'Due'} {fmtDate(nextItem.dueOn)}</p>}
-              </>
-            ) : <p className="m-0 text-[13.5px] font-semibold text-success-600">Nothing due</p>}
-          </div>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-mist-100 pt-4">
-          <Button onClick={() => setEditOpen(true)}><Icon name="edit" className="h-4 w-4" /> Edit details</Button>
-          <Button variant="secondary" onClick={() => go('docs')}>Documents ({data.files.length})</Button>
-          {(person.deaNumber || isProvider) && <Button variant="secondary" onClick={() => setReveal((r) => !r)}>{reveal ? 'Hide DEA' : 'Reveal DEA'}</Button>}
-          <Button variant="secondary" onClick={() => navigate(isProvider ? '/app/providers/compliance' : base)}>Back to all {isProvider ? 'providers' : 'staff'}</Button>
-        </div>
-      </section>
+      {/* Header: shared with the vendor profile (light teal fading to white, faint grid) */}
+      <ProfileHeader
+        initials={initialsOf(name)}
+        badge={comp?.status === 'Fully compliant' && (
+          <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-brand-600 text-white" title="Fully compliant">
+            <Icon name="shield" className="h-3.5 w-3.5" />
+          </span>
+        )}
+        title={`${name}${isProvider && credentialSuffix(person.designation) ? `, ${credentialSuffix(person.designation)}` : ''}`}
+        pills={comp ? <Pill tone={COMP_TONE[comp.status]} dot>{comp.status}</Pill> : <Pill tone={missingDocs.length ? 'amber' : 'green'} dot>{missingDocs.length ? 'Documents missing' : 'File complete'}</Pill>}
+        meta={headerMeta.length > 0 ? headerMeta.join(' · ') : null}
+        metaIcon={person.location ? 'mapPin' : null}
+        aside={(
+          <>
+            {comp && (
+              <div className="w-[210px] shrink-0 rounded-[5px] border border-mist-200 bg-white px-3 py-2.5">
+                <div className="flex justify-between text-[13px] font-medium text-ink-950"><span>Credentialing readiness</span><span>{comp.readiness}%</span></div>
+                <span className="mb-1.5 mt-1.5 block h-[5px] overflow-hidden rounded-sm bg-mist-100"><i className="block h-full rounded-sm bg-brand-600" style={{ width: `${comp.readiness}%` }} /></span>
+                <p className={`m-0 text-[12px] ${comp.openItems.length ? 'text-sun-700' : 'text-brand-700'}`}>
+                  {comp.openItems.length
+                    ? `${comp.openItems.length} open item${comp.openItems.length === 1 ? '' : 's'}${overdueCount ? ` · ${overdueCount} overdue` : ''}`
+                    : 'Everything current'}
+                </p>
+              </div>
+            )}
+            <Button className="shrink-0" onClick={() => setEditOpen(true)}><Icon name="edit" className="h-4 w-4" /> Edit details</Button>
+          </>
+        )}
+      />
       <Alert>{error}</Alert>
       <Alert tone="error">{viewer.error}</Alert>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
-        {/* Folder tree */}
-        <nav aria-label="Profile sections" className="rounded-[12px] border border-mist-200 bg-white p-2 lg:sticky lg:top-4">
-          <button type="button" onClick={() => go('overview')} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13.5px] ${section === 'overview' ? 'bg-brand-50 font-semibold text-brand-800' : 'font-medium text-ink-950 hover:bg-mist-25'}`}>
-            <Icon name="home" className="h-4 w-4" /> Overview
-          </button>
-          <p className="m-0 px-3 pb-1 pt-3 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-mist-500">Folders</p>
-          {folders.map((f) => {
-            const open = !closed[f.name] || f.items.some((i) => i.key === section)
-            const n = f.items.reduce((s, i) => s + (counts[i.key] || 0), 0)
-            return (
-              <div key={f.name}>
-                <button type="button" aria-expanded={open} onClick={() => setClosed((c) => ({ ...c, [f.name]: open }))} className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[13px] font-semibold text-ink-950 hover:bg-mist-25">
-                  <Icon name={open ? 'chevronDown' : 'chevronRight'} className="h-3 w-3 text-mist-400" />
-                  <span className="flex-1">{f.name}</span>
-                  {n > 0 && !open && <span className="rounded-md bg-danger-100 px-1.5 text-[11px] font-semibold text-danger-700">{n}</span>}
-                </button>
-                {open && f.items.map((i) => (
-                  <button key={i.key} type="button" onClick={() => go(i.key)} className={`flex w-full items-center gap-2 rounded-lg py-1.5 pl-7 pr-2 text-left text-[13px] ${section === i.key ? 'bg-brand-50 font-semibold text-brand-800' : 'text-mist-700 hover:bg-mist-25 hover:text-ink-950'}`}>
-                    <Icon name="note" className="h-3.5 w-3.5 shrink-0 text-mist-400" />
-                    <span className="min-w-0 flex-1 truncate">{i.label}</span>
-                    {counts[i.key] > 0 && <span className="rounded-md bg-danger-100 px-1.5 text-[11px] font-semibold text-danger-700">{counts[i.key]}</span>}
+      <div className={`grid items-start gap-4 ${panelCollapsed ? 'lg:grid-cols-[52px_minmax(0,1fr)]' : 'lg:grid-cols-[270px_minmax(0,1fr)]'}`}>
+        {/* Folder tree (collapsed: a narrow rail with Overview, search and the top-level folders) */}
+        <nav aria-label="Profile sections" className="rounded-[5px] border border-mist-200 bg-white p-2 lg:sticky lg:top-0 lg:max-h-[calc(100vh-112px)] lg:overflow-y-auto">
+          {panelCollapsed ? (
+            <div className="hidden flex-col items-center gap-1 lg:flex">
+              <button type="button" onClick={() => setPanel(false)} aria-label="Expand folders" title="Expand folders" className={railBtn}>
+                <Icon name="chevronsRight" className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={() => go('overview')} aria-label="Overview" title="Overview" className={`${railBtn} ${section === 'overview' ? 'bg-brand-50 text-brand-700' : ''}`}>
+                <Icon name="home" className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={() => setPanel(false, true)} aria-label="Search folders and documents" title="Search folders and documents" className={railBtn}>
+                <Icon name="search" className="h-4 w-4" />
+              </button>
+              <span className="my-1 h-px w-6 bg-mist-200" />
+              {tree.filter((n) => n.kind === 'folder').map((n) => {
+                const badge = itemKeys(n).reduce((s, k) => s + (counts[k] || 0), 0)
+                const here = itemKeys(n).includes(section)
+                return (
+                  <button
+                    key={n.id}
+                    type="button"
+                    title={`${n.name}${badge ? ` · ${badge} open item${badge === 1 ? '' : 's'}` : ''}`}
+                    aria-label={n.name}
+                    onClick={() => { setFolderOpen((c) => ({ ...c, [n.id]: true })); setPanel(false) }}
+                    className={`relative ${railBtn} ${here ? 'bg-brand-50' : ''}`}
+                  >
+                    <Icon name={n.icon && n.icon !== 'folder' ? n.icon : 'folder'} className="h-4 w-4" style={folderIconStyle(n.color, n.icon)} />
+                    {badge > 0 && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-danger-600" />}
                   </button>
-                ))}
+                )
+              })}
+            </div>
+          ) : null}
+          <div className={panelCollapsed ? 'lg:hidden' : ''}>
+          <FindBox
+            value={find}
+            onChange={setFind}
+            results={results}
+            groups={[['folder', 'Folders'], ['section', 'Sections', 'note'], ['record', 'Records', 'list'], ['file', 'Documents', 'paperclip']]}
+            placeholder="Search folders and files…"
+          >
+            <>
+              <button type="button" onClick={() => go('overview')} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13.5px] ${section === 'overview' ? 'bg-brand-50 font-semibold text-brand-800' : 'font-medium text-ink-950 hover:bg-mist-25'}`}>
+                <Icon name="home" className="h-4 w-4" /> Overview
+              </button>
+              <div className="flex items-center justify-between gap-2 pb-1 pl-3 pr-1 pt-3">
+                <p className="m-0 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-mist-500">Folders</p>
+                <span className="flex items-center gap-0.5">
+                  <button type="button" onClick={() => setLayoutOpen(true)} title="Customize folders" className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold text-brand-700 hover:bg-brand-50">
+                    <Icon name="sliders" className="h-3.5 w-3.5" /> Customize
+                  </button>
+                  <button type="button" onClick={() => setPanel(true)} aria-label="Collapse folders" title="Collapse folders" className="hidden h-6 w-6 items-center justify-center rounded-md text-mist-500 transition-colors hover:bg-mist-50 hover:text-ink-950 lg:flex">
+                    <Icon name="chevronsLeft" className="h-4 w-4" />
+                  </button>
+                </span>
               </div>
-            )
-          })}
+              {renderTree(tree, 0)}
+            </>
+          </FindBox>
+          </div>
         </nav>
 
         {/* Section content */}
@@ -578,7 +689,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
             <div className="mb-3">
               <p className="m-0 text-[12.5px] text-mist-600"><button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => go('overview')}>Overview</button> <span className="text-mist-400">›</span> {current.folder}</p>
               <h2 className="m-0 mt-0.5 text-[18px] font-semibold text-ink-950">{current.label}</h2>
-              {section.startsWith('t:') && <p className="m-0 mt-0.5 text-[13px] text-mist-600">{data.trackers.find((x) => `t:${x.id}` === section)?.description}</p>}
+              {(current.description || section.startsWith('t:')) && <p className="m-0 mt-0.5 text-[13px] text-mist-600">{current.description || data.trackers.find((x) => `t:${x.id}` === section)?.description}</p>}
             </div>
           )}
           {renderSection()}
@@ -661,7 +772,11 @@ export default function PersonProfilePage({ mode = 'provider' }) {
         open={Boolean(upload)}
         title={`Upload a document for ${name}`}
         initial={upload || {}}
-        fields={[
+        fields={upload?.custom ? [
+          { name: 'docType', label: 'Document name *', required: true },
+          { name: 'expiresOn', label: 'Expires (optional)', type: 'date' },
+          { name: 'notes', label: 'Notes', type: 'textarea' },
+        ] : [
           { name: 'category', label: 'Category *', required: true, type: 'select', noEmpty: true, options: DOC_CATALOG.map(([c]) => c) },
           { name: 'docType', label: 'Document type *', required: true, type: 'select', options: (v) => DOC_CATALOG.find(([c]) => c === v.category)?.[1] || [] },
           { name: 'expiresOn', label: 'Expires', type: 'date', show: (v) => EXPIRING_DOCS.has(v.docType) },
@@ -673,6 +788,16 @@ export default function PersonProfilePage({ mode = 'provider' }) {
           showToast('Uploaded')
           load()
         }}
+      />
+      <ProfileLayoutEditor
+        open={layoutOpen}
+        scope={isProvider ? 'PROVIDER' : 'STAFF'}
+        isProvider={isProvider}
+        layout={layout}
+        trackers={visibleTrackers}
+        onClose={() => setLayoutOpen(false)}
+        onSaved={(res) => { setData((d) => ({ ...d, layout: res })); setFolderOpen({}); showToast('Folder layout saved for the whole practice') }}
+        onTrackersChanged={() => ops.trackers(isProvider ? 'PROVIDER' : 'STAFF').then((trackers) => setData((d) => ({ ...d, trackers }))).catch(() => {})}
       />
       <ConfirmModal
         open={Boolean(confirm)}

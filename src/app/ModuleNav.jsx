@@ -117,7 +117,7 @@ export function TrialCard({ daysLeft, total = 14, onUpgrade }) {
   const pct = Math.min(100, Math.max(6, Math.round((daysLeft / Math.max(1, total)) * 100)))
   const urgent = daysLeft <= 3
   return (
-    <div className={`hidden items-center gap-2.5 rounded-[10px] border py-1 pl-3 pr-1 md:flex ${urgent ? 'border-danger-200 bg-danger-50' : 'border-sun-200 bg-sun-50'}`}>
+    <div className={`hidden items-center gap-2.5 rounded-[5px] border py-1 pl-3 pr-1 md:flex ${urgent ? 'border-danger-200 bg-danger-50' : 'border-sun-200 bg-sun-50'}`}>
       <span className={`whitespace-nowrap text-[12.5px] ${urgent ? 'text-danger-700' : 'text-sun-700'}`}>
         <b className="font-semibold">{daysLeft} day{daysLeft === 1 ? '' : 's'}</b> left
       </span>
@@ -160,10 +160,10 @@ const MODULE_DESC = {
 /** Module mark: the module logo on a white tile. */
 function ModuleMark({ module, size = 'md' }) {
   const Glyph = module.icon
-  const box = size === 'sm' ? 'h-8 w-8 rounded-[8px]' : 'h-10 w-10 rounded-[10px]'
+  const box = size === 'sm' ? 'h-8 w-8 rounded-[5px]' : 'h-10 w-10 rounded-[5px]'
   return (
     <span className={`flex shrink-0 items-center justify-center border border-mist-200 bg-white shadow-[0_1px_2px_rgba(17,20,58,0.06)] ${box}`} style={{ color: module.color }}>
-      {Glyph ? <Glyph className={size === 'sm' ? 'h-5 w-5' : 'h-[26px] w-[26px]'} /> : <span className="h-3 w-3 rounded-[4px]" style={{ backgroundColor: module.color }} />}
+      {Glyph ? <Glyph className={size === 'sm' ? 'h-5 w-5' : 'h-[26px] w-[26px]'} /> : <span className="h-3 w-3 rounded-[5px]" style={{ backgroundColor: module.color }} />}
     </span>
   )
 }
@@ -277,7 +277,9 @@ export function useModuleModel(module, items) {
   }, [groups, isActivePage, location.pathname])
 
   const totalPages = groups.reduce((n, g) => n + g.items.length, 0)
-  const showSidebar = Boolean(module) && totalPages > 1 && Boolean(activeItem) && !activeItem.detail
+  // Detail pages hide the page list, except the provider, staff and vendor profiles, which keep it.
+  const keepSidebarOnDetail = ['/app/providers/', '/app/staff/', '/app/vendors/'].some((p) => location.pathname.startsWith(p))
+  const showSidebar = Boolean(module) && totalPages > 1 && Boolean(activeItem) && (!activeItem.detail || keepSidebarOnDetail)
   const alerts = groups.reduce((n, g) => n + g.items.reduce((m, i) => m + (counts[i.id]?.danger ? counts[i.id].n || 0 : 0), 0), 0)
   return { groups, activeItem, counts, totalPages, showSidebar, alerts, isActivePage }
 }
@@ -295,7 +297,7 @@ export function ModuleSidebarCard({ module, model, collapsed, onToggleCollapsed 
   return (
     <aside
       aria-label={`${module.label} pages`}
-      className={`hidden min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-mist-200 bg-white shadow-[var(--shadow-card)] transition-[width] duration-150 md:flex ${collapsed ? 'w-[64px]' : 'w-[230px]'}`}
+      className={`hidden min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-mist-200 bg-white shadow-[var(--shadow-card)] transition-[width] duration-150 md:flex ${collapsed ? 'w-[64px]' : 'w-[260px]'}`}
     >
       <div className="shrink-0 p-2.5 pb-0">
         {collapsed ? (

@@ -423,8 +423,10 @@ export function useCrmEditors({ onSaved, toast } = {}) {
       />
       <FormModal
         open={kind === 'referral'}
-        title={isEdit ? 'Edit referral' : 'Log referral'}
-        subtitle={isEdit ? null : 'A “process referral” task is created for the coordinator automatically.'}
+        title={isEdit ? 'Edit referral' : state?.initial?.sourceFaxId ? 'Create referral from fax' : 'Log referral'}
+        subtitle={isEdit ? null : state?.initial?.sourceFaxId
+          ? `From the fax sent by ${state.initial.__faxFrom || 'an outside office'}. The fax is attached to this referral and filed to the patient. A “process referral” task is created automatically.`
+          : 'A “process referral” task is created for the coordinator automatically.'}
         sections={referralSections(isEdit)}
         initial={state?.initial}
         onClose={close}

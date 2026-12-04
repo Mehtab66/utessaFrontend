@@ -584,7 +584,7 @@ function PhoneOverlay({ phone, notice, onCloseNotice }) {
   return (
     <div className="pointer-events-none fixed bottom-5 right-5 z-[75] flex w-[340px] max-w-[calc(100vw-32px)] flex-col gap-3">
       {notice?.kind === 'missed' && (
-        <div className="pointer-events-auto flex items-start gap-3 rounded-[14px] border border-danger-200 bg-white p-3.5 shadow-[0_18px_50px_rgba(16,19,46,0.16)]">
+        <div className="pointer-events-auto flex items-start gap-3 rounded-[5px] border border-danger-200 bg-white p-3.5 shadow-[0_18px_50px_rgba(16,19,46,0.16)]">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-danger-100 text-danger-700">
             <Icon name="phoneMissed" className="h-4 w-4" />
           </span>
@@ -599,7 +599,7 @@ function PhoneOverlay({ phone, notice, onCloseNotice }) {
       )}
 
       {inc && !onCallDesk && (
-        <section role="dialog" aria-label="Incoming call" className="pointer-events-auto rounded-[16px] border border-brand-100 bg-white p-4 shadow-[0_18px_50px_rgba(16,19,46,0.2)]">
+        <section role="dialog" aria-label="Incoming call" className="pointer-events-auto rounded-[5px] border border-brand-100 bg-white p-4 shadow-[0_18px_50px_rgba(16,19,46,0.2)]">
           <div className="flex items-center gap-3">
             <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-brand-600 text-white">
               <span className="absolute inset-0 animate-ping rounded-full bg-brand-600/40" aria-hidden="true" />
@@ -621,7 +621,7 @@ function PhoneOverlay({ phone, notice, onCloseNotice }) {
               </button>
             )}
           </div>
-          <div className="mt-3 rounded-[10px] bg-mist-50 px-3 py-2.5 text-[13px]">
+          <div className="mt-3 rounded-[5px] bg-mist-50 px-3 py-2.5 text-[13px]">
             {inc.looking ? (
               <span className="text-mist-600">Checking patients and leads…</span>
             ) : match ? (
@@ -656,7 +656,7 @@ function PhoneOverlay({ phone, notice, onCloseNotice }) {
       )}
 
       {act && !onCallDesk && (
-        <section aria-label="Current call" className="pointer-events-auto rounded-[14px] bg-brand-900 p-3 text-white shadow-[0_18px_50px_rgba(16,19,46,0.25)]">
+        <section aria-label="Current call" className="pointer-events-auto rounded-[5px] bg-brand-900 p-3 text-white shadow-[0_18px_50px_rgba(16,19,46,0.25)]">
           <div className="flex items-center gap-2">
             <span className={`h-2.5 w-2.5 rounded-full ${act.state === 'calling' || act.state === 'ringing' ? 'bg-sun-500' : 'bg-success-500'}`} />
             <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">

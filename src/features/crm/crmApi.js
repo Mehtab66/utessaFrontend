@@ -78,6 +78,7 @@ export const crm = {
   opportunities: (params) => api(`${BASE}/opportunities${qs(params)}`),
   opportunity: (id) => api(`${BASE}/opportunities/${id}`),
   opportunityTimeline: (id) => api(`${BASE}/opportunities/${id}/timeline`),
+  opportunityActivity: (params) => api(`${BASE}/opportunities/activity${qs(params)}`),
   createOpportunity: (body) => api(`${BASE}/opportunities`, { method: 'POST', body }),
   updateOpportunity: (id, body) => api(`${BASE}/opportunities/${id}`, { method: 'PUT', body }),
   opportunityStage: (id, body) => api(`${BASE}/opportunities/${id}/stage`, { method: 'PATCH', body }),

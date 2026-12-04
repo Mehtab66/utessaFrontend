@@ -8,6 +8,17 @@ import {
   fmtRelative, fromLocalInput, useAsync, useCrmRefs, useToast,
 } from './ui'
 
+/** Small icon and one-line description for each column in the + list. */
+const TASK_COLUMN_INFO = {
+  title: ['text', 'What needs to be done'],
+  patientName: ['person', 'Patient or lead it is about'],
+  taskType: ['status', 'Call, text, email and so on'],
+  priority: ['status', 'High, normal or low'],
+  dueAt: ['date', 'Due date, red when overdue'],
+  assignedName: ['person', 'Team member doing it'],
+  createdByName: ['person', 'Who or what created it'],
+}
+
 const BUCKETS = [
   { value: 'overdue', label: 'Overdue' },
   { value: 'today', label: 'Due today' },
@@ -58,10 +69,15 @@ export default function TasksPage() {
         loading={list.loading}
         onRowClick={(t) => editors.open.task(t)}
         empty={bucket === 'overdue' ? 'Nothing overdue — nice work.' : 'No tasks here.'}
+        tableKey="crm-tasks"
+        columnInfo={TASK_COLUMN_INFO}
+        defaultColumns={TASK_DEFAULT_COLUMNS}
+        columnTabs={TASK_COLUMN_TABS}
         columns={[
           {
             key: 'done',
             label: '',
+            locked: true,
             sortable: false,
             render: (t) => (t.status === 'OPEN' || t.status === 'IN_PROGRESS' ? (
               <button
@@ -77,7 +93,7 @@ export default function TasksPage() {
               </button>
             ) : <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-800 text-white"><Icon name="check" className="h-3 w-3" strokeWidth={2.6} /></span>),
           },
-          { key: 'title', label: 'Task', render: (t) => <span className={t.status === 'DONE' ? 'text-mist-500 line-through' : 'font-semibold'}>{t.title}</span> },
+          { key: 'title', label: 'Task', locked: true, render: (t) => <span className={t.status === 'DONE' ? 'text-mist-500 line-through' : 'font-semibold'}>{t.title}</span> },
           {
             key: 'patientName',
             label: 'Patient / lead',
@@ -103,6 +119,7 @@ export default function TasksPage() {
           },
           { key: 'assignedName', label: 'Assignee', render: (t) => t.assignedName || <span className="text-mist-500">Unassigned</span> },
           { key: 'createdByName', label: 'Source', render: (t) => (t.createdByName ? <Pill tone="gray">{t.createdByName}</Pill> : '—') },
+          ...TASK_MORE_COLUMNS,
         ]}
       />
       <CompleteModal
@@ -119,6 +136,20 @@ export default function TasksPage() {
     </div>
   )
 }
+
+const TASK_DEFAULT_COLUMNS = ['done', 'title', 'patientName', 'taskType', 'priority', 'dueAt', 'assignedName', 'createdByName']
+const TASK_COLUMN_TABS = [
+  { key: 'details', label: 'Task details', caption: 'What it is, who has it and when it is due' },
+  { key: 'more', label: 'Progress', caption: 'Status, completion and dates' },
+]
+/** Extra columns owners and admins can add with the + at the end of the column titles. */
+const TASK_MORE_COLUMNS = [
+  { key: 'patientPhone', label: 'Patient phone', desc: 'Phone of the patient or lead', type: 'phone', nowrap: true },
+  { key: 'status', label: 'Status', desc: 'Open, in progress, done or cancelled', type: 'status', tab: 'more', render: (t) => ({ OPEN: 'Open', IN_PROGRESS: 'In progress', DONE: 'Done', CANCELLED: 'Cancelled' }[t.status] || t.status), tone: (t) => (t.status === 'DONE' ? 'green' : t.overdue ? 'red' : null) },
+  { key: 'completedAt', label: 'Completed', desc: 'When it was done', type: 'date', tab: 'more', nowrap: true, render: (t) => (t.completedAt ? fmtDateTime(t.completedAt) : null) },
+  { key: 'completedByName', label: 'Completed by', desc: 'Who finished it', type: 'person', tab: 'more' },
+  { key: 'createdAt', label: 'Created', desc: 'When it was created', type: 'date', tab: 'more', nowrap: true, render: (t) => fmtRelative(t.createdAt) },
+]
 
 function CompleteModal({ task, onClose, onDone }) {
   const [outcome, setOutcome] = useState('')

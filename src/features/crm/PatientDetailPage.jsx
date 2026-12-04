@@ -76,7 +76,7 @@ export default function PatientDetailPage() {
       </div>
 
       {/* Header */}
-      <section className="rounded-[16px] border border-mist-200 bg-white p-4">
+      <section className="rounded-[5px] border border-mist-200 bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3.5">
             <Avatar name={p.fullName} size="lg" tone={isLead ? 'blue' : 'teal'} />
@@ -373,7 +373,8 @@ export function EhrBadge({ status }) {
   return <Pill tone={tone} dot>{label}</Pill>
 }
 
-function Composer({ patient, onSaved }) {
+/** Log a call, text, email, note or meeting. Pass opportunityId to link it to that opportunity too. */
+export function Composer({ patient, opportunityId, onSaved }) {
   const [type, setType] = useState('NOTE')
   const [body, setBody] = useState('')
   const [outcome, setOutcome] = useState('Reached')
@@ -395,6 +396,7 @@ function Composer({ patient, onSaved }) {
         subject: subject.trim() || null,
         body: body.trim() || null,
         callOutcome: isCall ? outcome : null,
+        opportunityId: opportunityId || null,
       })
       setBody('')
       setSubject('')
@@ -407,7 +409,7 @@ function Composer({ patient, onSaved }) {
   }
 
   return (
-    <div className="rounded-[12px] border border-mist-200 bg-mist-25 p-3">
+    <div className="rounded-[5px] border border-mist-200 bg-mist-25 p-3">
       <div className="flex flex-wrap gap-1.5">
         {COMPOSER_TYPES.map((t) => (
           <button

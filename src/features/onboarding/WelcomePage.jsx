@@ -269,7 +269,7 @@ export default function WelcomePage() {
           height: 52px;
           padding: 12px 14px;
           border: 1.5px solid #DCE8FA;
-          border-radius: 12px;
+          border-radius: 5px;
           background: #ffffff;
           color: #1B1F4B;
           font: inherit;
@@ -301,7 +301,7 @@ export default function WelcomePage() {
           width: 100%;
           min-height: 112px;
           border: 1.5px solid #DEE1EE;
-          border-radius: 14px;
+          border-radius: 5px;
           background: #ffffff;
           padding: 14px 14px 12px 16px;
           text-align: left;
@@ -324,7 +324,7 @@ export default function WelcomePage() {
           display: block;
           width: 24px;
           height: 24px;
-          border-radius: 8px;
+          border-radius: 5px;
           border: 1.5px solid #C6CADF;
           background: #F5F6FE;
         }
@@ -364,7 +364,7 @@ export default function WelcomePage() {
         .welcome-error {
           margin: 4px 0 0;
           border: 1px solid #F9C4BE;
-          border-radius: 12px;
+          border-radius: 5px;
           background: #FFF2F1;
           padding: 12px 14px;
           color: #C4321F;
@@ -412,7 +412,7 @@ export default function WelcomePage() {
           height: 48px;
           padding: 0 24px;
           border: 0;
-          border-radius: 12px;
+          border-radius: 5px;
           background: #1B1F4B;
           color: #ffffff;
           font-family: var(--font-sans);
@@ -439,7 +439,7 @@ export default function WelcomePage() {
           width: 100%;
           height: 52px;
           border: 0;
-          border-radius: 8px;
+          border-radius: 5px;
           background: #1B1F4B;
           color: white;
           font-family: var(--font-sans);
@@ -461,7 +461,7 @@ export default function WelcomePage() {
           flex-direction: column;
           justify-content: flex-end;
           overflow: hidden;
-          border-radius: 24px;
+          border-radius: 5px;
           min-height: 560px;
           background: #11143A;
           box-shadow:

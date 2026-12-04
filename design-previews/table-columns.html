@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Table columns – demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{
+    --brand-50:#EDFBFC;--brand-100:#D2F4F6;--brand-300:#6FD8DE;--brand-500:#22A8AF;--brand-600:#1E8E94;--brand-700:#187279;--brand-800:#155C62;
+    --ink-950:#11143A;--navy:#1B1F4B;
+    --mist-25:#FAFBFE;--mist-50:#F4F5FA;--mist-100:#ECEEF6;--mist-200:#DEE1EE;--mist-300:#C6CADF;--mist-400:#9DA2C0;--mist-500:#727799;--mist-600:#5A5F85;--mist-700:#464A6E;
+    --sun-50:#FFF6E5;--sun-500:#D69508;--sun-700:#9A6200;--red-50:#FDF0EF;--red-200:#F3C3BF;--red-600:#C2382F;--green-50:#EAF8F1;--green-600:#1FA971;--green-700:#17804F;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Figtree,"Segoe UI",system-ui,sans-serif;background:var(--mist-50);color:var(--navy);font-size:14px}
+  button{font-family:inherit;cursor:pointer}
+  main{max-width:1320px;margin:0 auto;padding:26px 28px 80px}
+  .note{border:1px dashed var(--mist-300);background:#fff;border-radius:5px;padding:10px 14px;font-size:12.5px;color:var(--mist-700);margin-bottom:18px}
+  .note b{color:var(--ink-950)}
+  h1{margin:0;font-weight:600;font-size:24px;letter-spacing:-.02em;color:var(--ink-950);display:flex;align-items:center;gap:10px}
+  .count{border-radius:5px;background:var(--mist-100);padding:2px 10px;font-size:12.5px;font-weight:500;color:var(--mist-700)}
+  .sub{margin:4px 0 0;color:var(--mist-600);font-size:13.5px}
+  .hdr{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:20px;gap:12px}
+  .btn{border:1px solid var(--brand-600);border-radius:5px;padding:0 14px;min-height:36px;font-size:13.5px;font-weight:600;background:var(--brand-600);color:#fff;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{background:var(--brand-700)}
+  .btn.sec{background:#fff;color:var(--ink-950);border-color:var(--mist-300)}
+  .btn.sec:hover{background:var(--mist-25)}
+  .btn.sm{min-height:32px;padding:0 10px;font-size:12.5px}
+  .btn.ghost{background:transparent;color:var(--brand-700);border-color:transparent}
+  .btn.ghost:hover{background:var(--brand-50)}
+  svg.i{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+  .toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .search{position:relative;width:320px}
+  .search input{width:100%;height:32px;border:1px solid var(--mist-200);border-radius:5px;padding:0 10px 0 30px;font:inherit;font-size:13px;background:#fff}
+  .search svg{position:absolute;left:9px;top:8px;color:var(--mist-500)}
+  .pill{display:inline-flex;align-items:center;border-radius:5px;padding:3px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+  .p-gray{background:var(--mist-100);color:var(--mist-700)}.p-teal{background:var(--brand-50);color:var(--brand-700)}.p-amber{background:var(--sun-50);color:var(--sun-700)}.p-red{background:var(--red-50);color:var(--red-600)}.p-green{background:var(--green-50);color:var(--green-700)}
+
+  .tablewrap{background:#fff;border:1px solid var(--mist-200);border-radius:5px;overflow:auto}
+  table{width:100%;border-collapse:collapse;text-align:left}
+  th{background:var(--mist-25);font-size:12px;font-weight:600;color:var(--mist-600);padding:10px 12px;border-bottom:1px solid var(--mist-200);border-right:1px solid var(--mist-100);white-space:nowrap;position:relative}
+  th .hm{visibility:hidden;margin-left:6px;border:0;background:none;color:var(--mist-500);border-radius:5px;padding:0 3px;font-size:14px;line-height:1}
+  th:hover .hm{visibility:visible}
+  th .hm:hover{background:var(--mist-100);color:var(--ink-950)}
+  td{padding:11px 12px;border-bottom:1px solid var(--mist-100);border-right:1px solid var(--mist-100);font-size:13.5px;color:var(--ink-950);vertical-align:middle;white-space:nowrap}
+  td.cb,th.cb{width:40px;border-right:0}
+  tr:hover td{background:var(--mist-25)}
+  input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand-600);vertical-align:middle;cursor:pointer}
+  a.name{font-weight:700;color:var(--ink-950);text-decoration:none}
+  a.name:hover{color:var(--brand-700)}
+  .muted{color:var(--mist-600)} .small{font-size:12px}
+  .dash{color:var(--mist-400)}
+  .bar{display:inline-flex;align-items:center;gap:8px}
+  .bar span.track{width:70px;height:6px;border-radius:999px;background:var(--mist-100);overflow:hidden;display:inline-block}
+  .bar span.fill{display:block;height:100%;border-radius:999px}
+  td.tone-red{background:var(--red-50)!important;color:var(--red-600);font-weight:600;box-shadow:inset 3px 0 0 var(--red-600)}
+  td.tone-amber{background:var(--sun-50)!important;color:var(--sun-700);font-weight:600;box-shadow:inset 3px 0 0 var(--sun-500)}
+  td.tone-green{background:var(--green-50)!important;color:var(--green-700);font-weight:600;box-shadow:inset 3px 0 0 var(--green-600)}
+  td.tone-gray{background:var(--mist-50)!important;color:var(--mist-700);font-weight:600;box-shadow:inset 3px 0 0 var(--mist-400)}
+
+  /* header menu */
+  .menu{position:fixed;z-index:60;min-width:190px;background:#fff;border:1px solid var(--mist-200);border-radius:5px;box-shadow:0 12px 32px -12px rgba(17,20,58,.28);padding:4px;display:none}
+  .menu button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:7px 10px;border-radius:5px;font-size:13px;color:var(--ink-950)}
+  .menu button:hover{background:var(--mist-50)}
+  .menu button:disabled{opacity:.4;cursor:not-allowed}
+
+  /* side panel – same as Customize folders / Customize roles */
+  .veil{position:fixed;inset:0;background:rgba(17,20,58,.1);opacity:0;pointer-events:none;transition:opacity .2s;z-index:44}
+  .veil.on{opacity:1;pointer-events:auto}
+  .panel{position:fixed;top:0;right:0;bottom:0;width:560px;max-width:100vw;background:#fff;border-left:1px solid var(--mist-200);box-shadow:-16px 0 40px -20px rgba(17,20,58,.35);transform:translateX(100%);transition:transform .22s;z-index:45;display:flex;flex-direction:column}
+  .panel.on{transform:none}
+  .ph{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:16px 20px;border-bottom:1px solid var(--mist-200)}
+  .ph h2{margin:0;font-size:17px;font-weight:600;color:var(--ink-950)}
+  .ph p{margin:3px 0 0;font-size:12.5px;color:var(--mist-600)}
+  .x{border:0;background:none;color:var(--mist-500);font-size:20px;line-height:1;border-radius:5px;padding:2px 6px}
+  .x:hover{background:var(--mist-50);color:var(--ink-950)}
+  .pb{flex:1;overflow:auto;padding:16px 20px}
+  .pf{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--mist-200)}
+  .pf .left{margin-right:auto}
+  .lbl{margin:0 0 6px;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--mist-500);display:flex;justify-content:space-between;align-items:center}
+  .crow{display:flex;align-items:center;gap:6px;border:1px solid var(--mist-200);border-radius:5px;padding:4px 8px;margin-top:4px;background:#fff}
+  .crow .nm{flex:1;font-size:13px;font-weight:600;color:var(--ink-950);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .crow .nm small{font-weight:400;color:var(--mist-500);margin-left:6px}
+  .ib{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;border-radius:5px;color:var(--mist-500)}
+  .ib:hover{background:var(--mist-50);color:var(--ink-950)}
+  .ib:disabled{opacity:.3;cursor:not-allowed;background:none}
+  .ib.del:hover{color:var(--red-600)}
+  .lock{width:28px;display:inline-flex;justify-content:center;color:var(--mist-400)}
+  .seg{display:inline-flex;background:var(--mist-100);border-radius:5px;padding:2px}
+  .seg button{border:0;background:transparent;border-radius:5px;padding:6px 12px;font-size:12.5px;font-weight:600;color:var(--mist-600)}
+  .seg button.on{background:#fff;color:var(--ink-950);box-shadow:0 1px 2px rgba(17,20,58,.1)}
+  .scope{border:1px solid var(--mist-200);border-radius:5px;background:var(--mist-25);padding:10px 12px;margin-bottom:16px}
+  .scope p{margin:6px 0 0;font-size:12px;color:var(--mist-600)}
+  .addbox{border:1px solid var(--mist-200);border-radius:5px;margin-top:8px}
+  .addbox .s{padding:8px;border-bottom:1px solid var(--mist-200)}
+  .addbox .s input{width:100%;height:32px;border:1px solid var(--mist-200);border-radius:5px;padding:0 10px;font:inherit;font-size:13px}
+  .grp{padding:6px 10px 2px;font-size:11.5px;font-weight:600;color:var(--mist-500)}
+  .opt{display:flex;align-items:center;gap:10px;padding:6px 10px;font-size:13px;color:var(--ink-950)}
+  .opt:hover{background:var(--mist-25)}
+  .opt .d{flex:1;min-width:0}
+  .opt .d small{display:block;font-size:11.5px;color:var(--mist-500)}
+  .opt .add{border:1px solid var(--mist-300);background:#fff;border-radius:5px;font-size:12px;font-weight:600;padding:3px 9px;color:var(--ink-950)}
+  .opt .add:hover{background:var(--mist-25)}
+  .opt.on .add{border-color:transparent;background:none;color:var(--mist-500);cursor:default}
+  th.plus{width:52px;padding:0;text-align:center;border-right:0;position:sticky;right:0;z-index:2;background:var(--mist-25);box-shadow:-1px 0 0 var(--mist-200)}
+  th.plus button{width:100%;height:39px;border:0;background:none;color:var(--mist-500);font-size:20px;font-weight:300;line-height:1}
+  th.plus button:hover,th.plus button.on{background:var(--mist-100);color:var(--ink-950)}
+  td.plus{border-right:0;position:sticky;right:0;background:#fff;box-shadow:-1px 0 0 var(--mist-100)}
+  .addpop{position:fixed;z-index:60;width:380px;background:#fff;border:1px solid var(--mist-200);border-radius:5px;box-shadow:0 12px 32px -12px rgba(17,20,58,.28);display:none}
+  .addpop .ptabs{display:flex;border-bottom:1px solid var(--mist-200);padding:0 8px}
+  .addpop .ptabs button{flex:1;position:relative;border:0;background:none;padding:11px 8px 10px;font-size:13px;font-weight:500;color:var(--mist-600)}
+  .addpop .ptabs button.on{color:var(--ink-950);font-weight:600}
+  .addpop .ptabs button.on::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;background:var(--brand-600)}
+  .addpop .cap{margin:0;padding:8px 12px 2px;font-size:12px;color:var(--mist-600)}
+  .addpop label.ci{display:flex;align-items:center;gap:10px;padding:7px 12px;cursor:pointer}
+  .addpop label.ci:hover{background:var(--mist-25)}
+  .addpop label.ci.locked{cursor:default;opacity:.6}
+  .addpop .ty{width:30px;height:30px;border-radius:5px;border:1px solid var(--mist-200);background:var(--mist-25);display:inline-flex;align-items:center;justify-content:center;color:var(--mist-600);flex-shrink:0}
+  .addpop .ty svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .addpop .ct{flex:1;min-width:0}
+  .addpop .ct b{display:block;font-size:13px;font-weight:600;color:var(--ink-950)}
+  .addpop .ct small{display:block;font-size:11.5px;color:var(--mist-500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .addpop .s{padding:8px;border-bottom:1px solid var(--mist-200)}
+  .addpop .s input{width:100%;height:32px;border:1px solid var(--mist-200);border-radius:5px;padding:0 10px;font:inherit;font-size:13px}
+  .addpop .list{max-height:340px;overflow:auto;padding:4px 0}
+  .addpop .it{display:block;width:100%;border:0;background:none;text-align:left;padding:7px 12px;font-size:13px;color:var(--ink-950)}
+  .addpop .it:hover{background:var(--mist-50)}
+  .addpop .it small{display:block;font-size:11.5px;color:var(--mist-500)}
+  .addpop .ft{border-top:1px solid var(--mist-200);padding:6px}
+  .addpop .ft button{width:100%;border:0;background:none;text-align:left;padding:7px 8px;border-radius:5px;font-size:13px;font-weight:600;color:var(--brand-700)}
+  .addpop .ft button:hover{background:var(--brand-50)}
+  .toast{position:fixed;right:20px;bottom:20px;background:var(--ink-950);color:#fff;border-radius:5px;padding:10px 14px;font-size:13px;font-weight:600;display:none;z-index:70}
+</style>
+</head>
+<body>
+<main>
+  <div class="note">
+    <b>Demo.</b> Click <b>+</b> at the end of the column titles to add a column straight away. Hover a column title and use <b>⋯</b>
+    to move or hide it. <b>Columns</b> (top right) opens the full list to reorder, remove and choose who the layout is for. The same <b>Columns</b> button would come to every table in Operations (Providers, Staff, Vendors) and later the CRM lists.
+  </div>
+
+  <div class="hdr">
+    <div>
+      <h1>Providers <span class="count">5</span></h1>
+      <p class="sub">Full credentialed clinician registration — personal, contact, specialty, licenses, DEA, CAQH, pay and access.</p>
+    </div>
+    <button class="btn">+ Register provider</button>
+  </div>
+
+  <div class="toolbar">
+    <div class="search">
+      <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg>
+      <input placeholder="Search provider, specialty, NPI, license…" />
+    </div>
+    <button class="btn sec sm" onclick="openPanel()">
+      <svg class="i" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      Columns <span id="colCount" class="muted" style="font-weight:500"></span>
+    </button>
+  </div>
+
+  <div class="tablewrap"><table id="tbl"></table></div>
+</main>
+
+<div class="menu" id="menu"></div>
+<div class="addpop" id="addpop" onclick="event.stopPropagation()">
+  <div class="ptabs" id="popTabs">
+    <button class="on" data-t="details">Provider details</button>
+    <button data-t="more">More columns</button>
+  </div>
+  <div class="s"><input id="addFind" placeholder="Search columns…" oninput="renderPop()" /></div>
+  <div class="list" id="addList"></div>
+  <div class="ft"><button onclick="closePop();openPanel()">Customize all columns…</button></div>
+</div>
+
+<div class="veil" id="veil" onclick="closePanel()"></div>
+<aside class="panel" id="panel" aria-label="Customize columns">
+  <div class="ph">
+    <div><h2>Customize columns</h2><p>Choose which columns the Providers table shows, and in what order.</p></div>
+    <button class="x" onclick="closePanel()">×</button>
+  </div>
+  <div class="pb">
+    <div class="scope">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <b style="font-size:13px;color:var(--ink-950)">Save these columns for</b>
+        <div class="seg" id="scopeSeg">
+          <button class="on" data-v="me">Just me</button>
+          <button data-v="all">Everyone</button>
+        </div>
+      </div>
+      <p id="scopeText">Only you see this layout. Everyone else keeps the practice's columns.</p>
+    </div>
+
+    <p class="lbl"><span>Shown in the table</span><span id="shownCount" style="text-transform:none;letter-spacing:0;font-weight:500"></span></p>
+    <div id="shown"></div>
+
+    <p class="lbl" style="margin-top:18px">Add a column</p>
+    <div class="addbox">
+      <div class="s"><input id="find" placeholder="Search columns…" oninput="renderAdd()" /></div>
+      <div id="avail" style="max-height:320px;overflow:auto;padding-bottom:6px"></div>
+    </div>
+  </div>
+  <div class="pf">
+    <button class="btn sec left" onclick="resetCols()">Reset to default</button>
+    <button class="btn sec" onclick="closePanel()">Cancel</button>
+    <button class="btn" onclick="savePanel()">Save columns</button>
+  </div>
+</aside>
+<div class="toast" id="toast"></div>
+
+<script>
+const I = {
+  up:'<svg class="i" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg>',
+  down:'<svg class="i" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>',
+  left:'<svg class="i" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>',
+  right:'<svg class="i" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>',
+  x:'<svg class="i" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+  eyeoff:'<svg class="i" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
+  lock:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+}
+const today = new Date('2026-12-03')
+const days = (d) => Math.round((new Date(d) - today) / 864e5)
+const fmt = (d) => new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
+function dueCell(d){
+  if(!d) return {html:'<span class="dash">—</span>'}
+  const n = days(d)
+  if(n < 0) return {html:`Expired · ${fmt(d)}`, tone:'red'}
+  if(n <= 60) return {html:`Due in ${n}d · ${fmt(d)}`, tone:'amber'}
+  return {html:fmt(d)}
+}
+
+const P = [
+  {id:1,name:'Amir Singh, MD',spec:'Cardiology',sub:'Interventional',title:'Cardiologist',dept:'Heart Center',loc:'Main clinic',status:'ACTIVE',start:'2024-02-12',emp:'Full time',fte:'1.0',email:'amir.singh@clinic.test',phone:'(512) 555-0141',npi:'1006766127',dea:'SM•••••66',deaExp:'2027-04-15',lic:'MD · TX-88213',licExp:'2027-01-31',board:'Certified',boardExp:'2029-06-30',caqh:'15522810',tax:'207RC0000X',ready:78,open:8,next:'Superior: more information requested',payA:5,payT:12,privA:2,privT:3,cme:0,cmeT:48,login:'Linked'},
+  {id:2,name:'Anita Shah, MD',spec:'Internal medicine',sub:'',title:'Internist',dept:'Primary care',loc:'Main clinic',status:'ACTIVE',start:'2023-08-01',emp:'Full time',fte:'1.0',email:'anita.shah@clinic.test',phone:'(512) 555-0188',npi:'1902837465',dea:'AS•••••72',deaExp:'2026-12-26',lic:'MD · TX-71920',licExp:'2028-03-31',board:'Certified',boardExp:'2030-12-31',caqh:'16620031',tax:'207R00000X',ready:94,open:7,next:'TX Medicaid: more information requested',payA:9,payT:12,privA:3,privT:3,cme:22,cmeT:48,login:'Linked'},
+  {id:3,name:'Olivia Usman, PT',spec:'Physical therapy',sub:'Sports',title:'Physical therapist',dept:'Rehab',loc:'North office',status:'ONBOARDING',start:'2026-10-20',emp:'Part time',fte:'0.6',email:'olivia.usman@clinic.test',phone:'(512) 555-0102',npi:'1009227948',dea:'',deaExp:'',lic:'PT · TX-12093',licExp:'2027-08-31',board:'Not applicable',boardExp:'',caqh:'',tax:'225100000X',ready:86,open:7,next:'Malpractice insurance not on file',payA:6,payT:12,privA:0,privT:0,cme:0,cmeT:48,login:'Not linked'},
+  {id:4,name:'Priya Nair, APRN',spec:'Family practice',sub:'',title:'Nurse practitioner',dept:'Primary care',loc:'North office',status:'ACTIVE',start:'2022-05-16',emp:'Full time',fte:'1.0',email:'priya.nair@clinic.test',phone:'(512) 555-0170',npi:'1588203947',dea:'MN•••••93',deaExp:'2027-04-15',lic:'APRN · TX-40021',licExp:'2026-11-30',board:'Certified',boardExp:'2027-02-28',caqh:'14402219',tax:'363LF0000X',ready:82,open:6,next:'State license · expired',payA:8,payT:12,privA:1,privT:2,cme:28,cmeT:48,login:'Linked'},
+  {id:5,name:'Aaliyah Price, PT',spec:'Physical therapy',sub:'',title:'Physical therapist',dept:'Rehab',loc:'Main clinic',status:'SUSPENDED',start:'2025-01-06',emp:'Contract',fte:'0.4',email:'aaliyah.price@clinic.test',phone:'(512) 555-0119',npi:'1009131406',dea:'',deaExp:'',lic:'PT · TX-13377',licExp:'2028-08-26',board:'Not applicable',boardExp:'',caqh:'',tax:'225100000X',ready:86,open:6,next:'Malpractice insurance not on file',payA:12,payT:12,privA:0,privT:0,cme:0,cmeT:48,login:'Not linked'},
+]
+const STATUS = {ACTIVE:['Active','green'],ONBOARDING:['Onboarding','amber'],SUSPENDED:['Suspended','red'],INACTIVE:['Inactive','gray']}
+
+/* Every column the Providers table can show. group = where it comes from. */
+const COLS = [
+  {key:'name',type:'person',desc:'Name, links to the profile',label:'Provider',group:'Basics',locked:true,cell:r=>({html:`<a class="name" href="#">${r.name}</a>`})},
+  {key:'spec',type:'text',desc:'Main specialty',label:'Specialty',group:'Basics',cell:r=>({html:r.spec})},
+  {key:'sub',type:'text',desc:'Subspecialty, if any',label:'Subspecialty',group:'Basics',cell:r=>({html:r.sub||'<span class="dash">—</span>'})},
+  {key:'title',type:'text',desc:'Title shown on the profile',label:'Clinical title',group:'Basics',cell:r=>({html:r.title})},
+  {key:'dept',type:'text',desc:'Department or clinic',label:'Department',group:'Job',cell:r=>({html:r.dept})},
+  {key:'loc',type:'text',desc:'Primary location',label:'Location',group:'Job',cell:r=>({html:r.loc})},
+  {key:'start',type:'date',desc:'Credentialing or start date',label:'Start date',group:'Job',cell:r=>({html:fmt(r.start)})},
+  {key:'emp',type:'status',desc:'Full time, part time or contract',label:'Employment type',group:'Job',cell:r=>({html:r.emp})},
+  {key:'fte',type:'number',desc:'Full-time equivalent',label:'FTE',group:'Job',cell:r=>({html:r.fte})},
+  {key:'status',type:'status',desc:'Active, onboarding, suspended…',label:'Status',group:'Job',cell:r=>({html:STATUS[r.status][0],tone:STATUS[r.status][1]})},
+  {key:'email',type:'email',desc:'Work email address',label:'Work email',group:'Contact',cell:r=>({html:r.email})},
+  {key:'phone',type:'phone',desc:'Mobile number',label:'Mobile phone',group:'Contact',cell:r=>({html:r.phone})},
+  {key:'npi',type:'number',desc:'Individual NPI',label:'NPI',group:'Credentials',cell:r=>({html:r.npi})},
+  {key:'tax',type:'text',desc:'Provider taxonomy code',label:'Taxonomy code',group:'Credentials',cell:r=>({html:r.tax})},
+  {key:'caqh',type:'number',desc:'CAQH ProView ID',label:'CAQH ID',group:'Credentials',cell:r=>({html:r.caqh||'<span class="dash">—</span>'})},
+  {key:'dea',type:'text',desc:'DEA registration, masked',label:'DEA',group:'Credentials',cell:r=>({html:r.dea||'<span class="dash">Not on file</span>'})},
+  {key:'deaExp',type:'date',desc:'Turns amber 60 days before, red when expired',label:'DEA expires',group:'Credentials',cell:r=>dueCell(r.deaExp)},
+  {key:'lic',type:'text',desc:'Primary license type and number',label:'License',group:'Credentials',cell:r=>({html:r.lic})},
+  {key:'licExp',type:'date',desc:'Turns amber 60 days before, red when expired',label:'License expires',group:'Credentials',cell:r=>dueCell(r.licExp)},
+  {key:'board',type:'status',desc:'Board certification status',label:'Board status',group:'Credentials',cell:r=>({html:r.board})},
+  {key:'boardExp',type:'date',desc:'Turns amber 60 days before, red when expired',label:'Board expires',group:'Credentials',cell:r=>dueCell(r.boardExp)},
+  {key:'ready',type:'progress',desc:'Share of compliance checks that pass',label:'Readiness',group:'Compliance',cell:r=>{const c=r.ready>=90?'var(--brand-600)':'var(--sun-500)';return {html:`<span class="bar"><span class="track"><span class="fill" style="width:${r.ready}%;background:${c}"></span></span><b>${r.ready}%</b></span>`}}},
+  {key:'open',type:'number',desc:'Compliance items that need action',label:'Open items',group:'Compliance',cell:r=>({html:`${r.open} ${r.open===1?'item':'items'}`,tone:r.open?'red':'green'})},
+  {key:'next',type:'text',desc:'The most urgent open item',label:'Next action',group:'Compliance',cell:r=>({html:`<span class="small">${r.next}</span>`})},
+  {key:'pay',type:'progress',desc:'Insurance credentialing approved',label:'Payers',group:'Compliance',cell:r=>({html:`${r.payA} of ${r.payT} approved`,tone:r.payA===r.payT?'green':'amber'})},
+  {key:'priv',type:'progress',desc:'Hospital privileges granted',label:'Hospital privileges',group:'Compliance',cell:r=>({html:r.privT?`${r.privA} of ${r.privT} granted`:'<span class="dash">None</span>'})},
+  {key:'cme',type:'number',desc:'CME credits this cycle',label:'CME credits',group:'Compliance',cell:r=>({html:`${r.cme}/${r.cmeT}`,tone:r.cme>=r.cmeT/2?null:'amber'})},
+  {key:'login',type:'status',desc:'Has a Utessa login or not',label:'Utessa login',group:'Access',cell:r=>({html:r.login,tone:r.login==='Linked'?'green':'gray'})},
+]
+const BY = Object.fromEntries(COLS.map(c=>[c.key,c]))
+const DEFAULT = ['name','spec','npi','dea','lic','licExp','status']   // today's columns
+let saved = [...DEFAULT]      // what the table shows
+let draft = [...DEFAULT]      // what the panel is editing
+let scope = 'me'
+
+function renderTable(){
+  const cols = saved.map(k=>BY[k])
+  let h = '<thead><tr><th class="cb"><input type="checkbox"></th>'
+  cols.forEach((c,i)=>{ h += `<th>${c.label}${c.locked?'':`<button class="hm" onclick="openMenu(event,'${c.key}')">⋯</button>`}</th>` })
+  h += '<th class="plus"><button id="plusBtn" title="Add a column" aria-label="Add a column" onclick="openPop(event)">+</button></th></tr></thead><tbody>'
+  P.forEach(r=>{
+    h += '<tr><td class="cb"><input type="checkbox"></td>'
+    cols.forEach(c=>{ const v=c.cell(r); h += `<td class="${v.tone?'tone-'+v.tone:''}">${v.html}</td>` })
+    h += '<td class="plus"></td></tr>'
+  })
+  document.getElementById('tbl').innerHTML = h + '</tbody>'
+  document.getElementById('colCount').textContent = `· ${saved.length}`
+}
+
+/* Header ⋯ menu: quick move / hide without opening the panel */
+function openMenu(e,key){
+  e.stopPropagation()
+  const m = document.getElementById('menu'), i = saved.indexOf(key)
+  m.innerHTML = `
+    <button ${i<=1?'disabled':''} onclick="quick('${key}',-1)">${I.left} Move left</button>
+    <button ${i===saved.length-1?'disabled':''} onclick="quick('${key}',1)">${I.right} Move right</button>
+    <button onclick="quick('${key}',0)">${I.eyeoff} Hide column</button>
+    <button onclick="closeMenu();openPanel()">${I.up.replace('polyline points="18 15 12 9 6 15"','line x1="4" y1="12" x2="20" y2="12"')} All columns…</button>`
+  const b = e.target.getBoundingClientRect()
+  m.style.left = Math.min(b.left, innerWidth-210)+'px'; m.style.top = (b.bottom+4)+'px'; m.style.display='block'
+}
+function closeMenu(){ document.getElementById('menu').style.display='none'; closePop() }
+
+/* "+" at the end of the header: add a column straight from the table */
+function openPop(e){
+  e.stopPropagation()
+  const pop=document.getElementById('addpop'), b=e.currentTarget.getBoundingClientRect()
+  document.getElementById('addFind').value=''
+  renderPop()
+  pop.style.left=Math.max(8, Math.min(b.right-300, innerWidth-308))+'px'; pop.style.top=(b.bottom+4)+'px'; pop.style.display='block'
+  document.getElementById('plusBtn').classList.add('on')
+  document.getElementById('addFind').focus()
+}
+function closePop(){ const p=document.getElementById('addpop'); if(p) p.style.display='none'; const b=document.getElementById('plusBtn'); if(b) b.classList.remove('on') }
+const TYPE_ICON = {
+  person:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>',
+  text:'<svg viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>',
+  date:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+  status:'<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><line x1="7" y1="12" x2="13" y2="12"/></svg>',
+  number:'<svg viewBox="0 0 24 24"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>',
+  progress:'<svg viewBox="0 0 24 24"><rect x="2" y="9" width="20" height="6" rx="3"/><line x1="5" y1="12" x2="13" y2="12"/></svg>',
+  email:'<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22 6 12 13 2 6"/></svg>',
+  phone:'<svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>',
+}
+let popTab = 'details'
+const DETAIL_GROUPS = ['Basics','Job','Contact','Credentials']
+function renderPop(){
+  const q=document.getElementById('addFind').value.trim().toLowerCase()
+  const inTab = c => q ? true : (popTab==='details' ? DETAIL_GROUPS.includes(c.group) : !DETAIL_GROUPS.includes(c.group))
+  const list = COLS.filter(c => inTab(c) && (!q || c.label.toLowerCase().includes(q)))
+  const cap = q ? `Columns matching “${q}”` : popTab==='details' ? 'Fields saved on each provider’s record' : 'Worked out from compliance, credentialing and access'
+  let h = `<p class="cap">${cap}</p>`
+  list.forEach(c=>{
+    const on = saved.includes(c.key)
+    h += `<label class="ci ${c.locked?'locked':''}" ${c.locked?'title="Always shown"':''}>
+      <input type="checkbox" ${on?'checked':''} ${c.locked?'disabled':''} onchange="toggleCol('${c.key}',this.checked)">
+      <span class="ty">${TYPE_ICON[c.type]||TYPE_ICON.text}</span>
+      <span class="ct"><b>${c.label}</b><small>${c.desc}</small></span>
+    </label>`
+  })
+  document.getElementById('addList').innerHTML = list.length ? h : '<p class="cap" style="padding:12px">No columns match.</p>'
+}
+function toggleCol(k,on){
+  if(on && !saved.includes(k)) saved.push(k)
+  if(!on) saved = saved.filter(x=>x!==k)
+  renderTable(); renderPop()
+  document.getElementById('plusBtn').classList.add('on')
+}
+document.querySelectorAll('#popTabs button').forEach(b=>b.onclick=()=>{
+  popTab=b.dataset.t
+  document.querySelectorAll('#popTabs button').forEach(x=>x.classList.toggle('on',x===b))
+  renderPop()
+})
+function addFromPop(k){ saved.push(k); closePop(); renderTable(); toast(`${BY[k].label} added`) }
+document.addEventListener('click', closeMenu)
+function quick(key,dir){
+  const i = saved.indexOf(key)
+  if(dir===0) saved.splice(i,1)
+  else { const j=i+dir; [saved[i],saved[j]]=[saved[j],saved[i]] }
+  closeMenu(); renderTable(); toast(dir===0?`${BY[key].label} hidden`:'Column moved')
+}
+
+/* Panel */
+function openPanel(){ draft=[...saved]; document.getElementById('find').value=''; renderPanel(); veil.classList.add('on'); panel.classList.add('on') }
+function closePanel(){ veil.classList.remove('on'); panel.classList.remove('on') }
+function savePanel(){ saved=[...draft]; renderTable(); closePanel(); toast(scope==='me'?'Columns saved for you':'Columns saved for everyone') }
+function resetCols(){ draft=[...DEFAULT]; renderPanel() }
+function move(i,dir){ const j=i+dir; [draft[i],draft[j]]=[draft[j],draft[i]]; renderPanel() }
+function removeCol(i){ draft.splice(i,1); renderPanel() }
+function addCol(k){ if(!draft.includes(k)){ draft.push(k); renderPanel() } }
+
+function renderPanel(){
+  document.getElementById('shownCount').textContent = `${draft.length} of ${COLS.length}`
+  document.getElementById('shown').innerHTML = draft.map((k,i)=>{
+    const c = BY[k]
+    return `<div class="crow">
+      ${c.locked?`<span class="lock" title="Always shown">${I.lock}</span>`:`<span style="width:28px"></span>`}
+      <span class="nm">${c.label}<small>${c.group}</small></span>
+      <button class="ib" title="Move up" ${i<=1||c.locked?'disabled':''} onclick="move(${i},-1)">${I.up}</button>
+      <button class="ib" title="Move down" ${i===draft.length-1||c.locked?'disabled':''} onclick="move(${i},1)">${I.down}</button>
+      ${c.locked?'<span style="width:28px"></span>':`<button class="ib del" title="Remove from table" onclick="removeCol(${i})">${I.x}</button>`}
+    </div>`
+  }).join('')
+  renderAdd()
+}
+function renderAdd(){
+  const q = document.getElementById('find').value.trim().toLowerCase()
+  const groups = [...new Set(COLS.map(c=>c.group))]
+  let h = ''
+  groups.forEach(g=>{
+    const list = COLS.filter(c=>c.group===g && !c.locked && (!q || c.label.toLowerCase().includes(q)))
+    if(!list.length) return
+    h += `<div class="grp">${g}</div>`
+    list.forEach(c=>{
+      const on = draft.includes(c.key)
+      h += `<div class="opt ${on?'on':''}"><span class="d">${c.label}${c.hint?`<small>${c.hint}</small>`:''}</span>
+        <button class="add" ${on?'disabled':''} onclick="addCol('${c.key}')">${on?'Shown':'+ Add'}</button></div>`
+    })
+  })
+  document.getElementById('avail').innerHTML = h || '<p class="muted small" style="padding:10px">No columns match.</p>'
+}
+document.querySelectorAll('#scopeSeg button').forEach(b=>b.onclick=()=>{
+  scope=b.dataset.v
+  document.querySelectorAll('#scopeSeg button').forEach(x=>x.classList.toggle('on',x===b))
+  document.getElementById('scopeText').textContent = scope==='me'
+    ? 'Only you see this layout. Everyone else keeps the practice\'s columns.'
+    : 'Everyone in the practice sees these columns unless they choose their own. Only owners and admins see this option.'
+})
+function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none',1800) }
+const veil=document.getElementById('veil'), panel=document.getElementById('panel')
+renderTable()
+</script>
+</body>
+</html>

@@ -196,7 +196,7 @@ export default function LeadImportModal({ open, onClose, onDone }) {
 
       {step === 0 && (
         <div className="space-y-3">
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-[12px] border-2 border-dashed border-mist-300 bg-mist-25 px-6 py-10 text-center hover:border-brand-600">
+          <label className="flex cursor-pointer flex-col items-center justify-center rounded-[5px] border-2 border-dashed border-mist-300 bg-mist-25 px-6 py-10 text-center hover:border-brand-600">
             <Icon name="upload" className="h-7 w-7 text-brand-700" />
             <span className="mt-2 text-[14px] font-semibold text-navy">Choose a CSV or Excel file</span>
             <span className="mt-1 max-w-lg text-[12.5px] text-mist-600">
@@ -217,7 +217,7 @@ export default function LeadImportModal({ open, onClose, onDone }) {
           <p className="m-0 mb-3 text-[13.5px] text-mist-700">
             We found <b>{data.length.toLocaleString()}</b> rows and matched the columns we recognised. Check them and change any that are wrong. Nothing is saved yet.
           </p>
-          <div className="max-h-[420px] overflow-auto rounded-[12px] border border-mist-200">
+          <div className="max-h-[420px] overflow-auto rounded-[5px] border border-mist-200">
             <table className="w-full border-collapse text-left text-[13px]">
               <thead className="sticky top-0 bg-mist-25 text-[12px] text-mist-600">
                 <tr><th className="px-3 py-2">Lead field</th><th className="px-3 py-2">Column in your file</th><th className="px-3 py-2">First row</th></tr>
@@ -256,7 +256,7 @@ export default function LeadImportModal({ open, onClose, onDone }) {
             {mapped.length - ready.length > 0 && <Pill tone="red">{mapped.length - ready.length} will be skipped</Pill>}
             {mapped.some((m) => m.warns.length) && <Pill tone="amber">{mapped.filter((m) => m.warns.length).length} with a note</Pill>}
           </div>
-          <div className="mb-3 grid gap-3 rounded-[12px] border border-mist-200 bg-mist-25 p-3 sm:grid-cols-2">
+          <div className="mb-3 grid gap-3 rounded-[5px] border border-mist-200 bg-mist-25 p-3 sm:grid-cols-2">
             <label className="flex items-start gap-2 text-[13px] text-navy">
               <input type="checkbox" className="mt-0.5" checked={skipDuplicates} onChange={(e) => setSkipDuplicates(e.target.checked)} />
               <span>
@@ -275,7 +275,7 @@ export default function LeadImportModal({ open, onClose, onDone }) {
               <p className="m-0 text-[12.5px] text-mist-600">Lead source comes from your file. Rows without one get “{defaultSource}”.</p>
             )}
           </div>
-          <div className="max-h-[380px] overflow-auto rounded-[12px] border border-mist-200">
+          <div className="max-h-[380px] overflow-auto rounded-[5px] border border-mist-200">
             <table className="w-full min-w-[760px] border-collapse text-left text-[12.5px]">
               <thead className="sticky top-0 bg-mist-25 text-[12px] text-mist-600">
                 <tr>{['Row', 'Lead', 'Phone', 'Email', 'DOB', 'Source', 'Status', 'Check'].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr>
@@ -313,7 +313,7 @@ export default function LeadImportModal({ open, onClose, onDone }) {
           </div>
           <p className="m-0 text-[13px] text-mist-700">The new leads are in <b>Patient leads</b>, ready to work.</p>
           {result.skipped.length > 0 && (
-            <details className="rounded-[12px] border border-mist-200 bg-mist-25 p-3 text-[12.5px] text-mist-700">
+            <details className="rounded-[5px] border border-mist-200 bg-mist-25 p-3 text-[12.5px] text-mist-700">
               <summary className="cursor-pointer font-semibold text-navy">Skipped rows ({result.skipped.length})</summary>
               <ul className="m-0 mt-2 max-h-48 list-disc overflow-auto pl-5">
                 {result.skipped.map((s) => {

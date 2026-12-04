@@ -85,7 +85,7 @@ export default function CallAnalyticsPage() {
                 <div className="flex h-44 items-end gap-1">
                   {d.perDay.map((p) => (
                     <div key={p.date} className="group flex h-full flex-1 flex-col justify-end" title={`${p.date}: ${p.answered} answered, ${p.missed} missed`}>
-                      <div className="flex flex-col-reverse overflow-hidden rounded-t-[4px]" style={{ height: `${(p.total / peak) * 100}%`, minHeight: p.total ? 3 : 0 }}>
+                      <div className="flex flex-col-reverse overflow-hidden rounded-t-[5px]" style={{ height: `${(p.total / peak) * 100}%`, minHeight: p.total ? 3 : 0 }}>
                         <span className="bg-brand-600" style={{ height: `${p.total ? (p.answered / p.total) * 100 : 0}%` }} />
                         <span className="bg-danger-500" style={{ height: `${p.total ? (p.missed / p.total) * 100 : 0}%` }} />
                       </div>

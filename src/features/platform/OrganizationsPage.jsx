@@ -43,11 +43,11 @@ export default function OrganizationsPage() {
         <Kpi label="Showing" value={rows.length} sub="After filters" />
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-3 rounded-[14px] border border-mist-200 bg-white p-3.5">
+      <div className="mb-4 flex flex-wrap gap-3 rounded-[5px] border border-mist-200 bg-white p-3.5">
         <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-[12px] font-semibold text-mist-700">
           Search
           <input
-            className="min-h-[42px] rounded-[10px] border border-mist-200 bg-mist-50 px-3 text-sm font-normal text-ink-900"
+            className="min-h-[42px] rounded-[5px] border border-mist-200 bg-mist-50 px-3 text-sm font-normal text-ink-900"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Organization, slug or type"
@@ -56,7 +56,7 @@ export default function OrganizationsPage() {
         <label className="flex min-w-[160px] flex-col gap-1 text-[12px] font-semibold text-mist-700">
           Status
           <Select
-            className="min-h-[42px] rounded-[10px] border border-mist-200 bg-mist-50 px-3 text-sm font-normal text-ink-900"
+            className="min-h-[42px] rounded-[5px] border border-mist-200 bg-mist-50 px-3 text-sm font-normal text-ink-900"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           >
@@ -72,10 +72,16 @@ export default function OrganizationsPage() {
         loading={loading}
         empty={loading ? 'Loading organizations…' : 'No organizations match these filters.'}
         onRowClick={(row) => navigate(`/platform/organizations/${row.id}`)}
+        tableKey="platform-organizations"
+        defaultColumns={['name', 'status', 'onboardingDone', 'memberCount', 'trialEndsAt']}
+        columnTabs={[{ key: 'details', label: 'Organization details', caption: 'Status, setup, users, trial and signup' }]}
         columns={[
           {
             key: 'name',
             label: 'Organization',
+            locked: true,
+            type: 'text',
+            desc: 'Practice name, type and web address',
             render: (r) => (
               <div>
                 <b className="text-brand-800 underline-offset-2 group-hover:underline">{r.name}</b>
@@ -86,19 +92,42 @@ export default function OrganizationsPage() {
           {
             key: 'status',
             label: 'Status',
+            type: 'status',
+            desc: 'Trial, active or still onboarding',
             render: (r) => <StatusPill tone={statusTone(r.status)}>{r.status}</StatusPill>,
           },
           {
             key: 'onboardingDone',
             label: 'Setup',
+            type: 'status',
+            desc: 'Whether the practice finished setup',
             render: (r) => (r.onboardingDone ? 'Complete' : 'Incomplete'),
           },
-          { key: 'memberCount', label: 'Users', num: true },
+          { key: 'memberCount', label: 'Users', num: true, type: 'number', desc: 'People with access to the practice' },
           {
             key: 'trialEndsAt',
             label: 'Trial ends',
+            type: 'date',
+            desc: 'Last day of the free trial',
             render: (r) => (r.trialEndsAt ? new Date(r.trialEndsAt).toLocaleDateString() : '—'),
           },
+          { key: 'orgType', label: 'Type', type: 'status', desc: 'Kind of practice' },
+          { key: 'teamSizeBand', label: 'Team size', num: true, type: 'number', desc: 'Team size picked at signup' },
+          {
+            key: 'trialStartsAt',
+            label: 'Trial started',
+            type: 'date',
+            desc: 'First day of the free trial',
+            render: (r) => (r.trialStartsAt ? new Date(r.trialStartsAt).toLocaleDateString() : '—'),
+          },
+          {
+            key: 'createdAt',
+            label: 'Signed up',
+            type: 'date',
+            desc: 'When the practice was created',
+            render: (r) => (r.createdAt ? new Date(r.createdAt).toLocaleDateString() : '—'),
+          },
+          { key: 'slug', label: 'Web address', type: 'link', desc: 'Short name used in the practice link' },
         ]}
         rows={rows}
       />

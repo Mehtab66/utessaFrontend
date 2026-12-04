@@ -1,10 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Button, ConfirmModal, DataTable, Field, FilterSelect, FormModal, Kpi, Modal, PageHeader, Pill, SearchInput,
-  Segmented, Toolbar, fmtDate, useToast,
+  Alert, Button, ConfirmModal, DataTable, Field, FilterSelect, FormModal, Modal, PageHeader, Pill, SearchInput,
+  Segmented, Toolbar, bulkResult, deleteAction, fmtDate, useToast,
 } from '../crm/ui'
 import { ops } from './opsApi'
-import { DueCell, HistoryList, LinkButton, daysUntil, personName, personOptions, today } from './opsShared'
+import { DueCell, HistoryList, dueCol, personName, personOptions, searchHit, today } from './opsShared'
+
+/** Small icon and one-line description for each column in the + list. */
+const PRIV_COLUMN_INFO = {
+  provider: ['person', 'Provider with the privileges'],
+  facility: ['text', 'Hospital or surgery center'],
+  category: ['status', 'Active, courtesy, consulting staff…'],
+  status: ['status', 'Where the privileges are now'],
+  appliedOn: ['date', 'Date the application was sent'],
+  reappointDue: ['date', 'Next reappointment date'],
+  fppeStatus: ['status', 'Focused review status'],
+}
 
 export const PRIV_TONE = {
   'Not started': 'gray',
@@ -16,8 +27,12 @@ export const PRIV_TONE = {
   Denied: 'red',
   'Resigned / inactive': 'gray',
 }
-const OPEN = ['Application submitted', 'Credentials committee review', 'MEC / board approval pending']
 const ACTIVE = ['Granted', 'Temporary privileges']
+// One-character status for the matrix boxes
+const SHORT = {
+  Granted: '✓', 'Temporary privileges': 'T', 'Application submitted': '…', 'Credentials committee review': '…',
+  'MEC / board approval pending': '…', Denied: '✕', 'Not started': '—', 'Resigned / inactive': '–',
+}
 
 /** Editor for one privilege record, used here and on the provider profile. */
 export function PrivilegeModal({ open, record, providers, facilities, statuses, onClose, onSaved, fixedStaffId }) {
@@ -29,7 +44,7 @@ export function PrivilegeModal({ open, record, providers, facilities, statuses, 
     if (!open) return
     setError('')
     setV(record?.id ? { ...record, note: '' } : {
-      staffId: fixedStaffId || '', facilityId: '', status: 'Application submitted', appliedOn: today(),
+      staffId: fixedStaffId || record?.staffId || '', facilityId: record?.facilityId || '', status: 'Application submitted', appliedOn: today(),
       category: 'Active staff', fppeStatus: 'Not started', note: '',
     })
   }, [open, record, fixedStaffId])
@@ -102,8 +117,14 @@ export function PrivilegeModal({ open, record, providers, facilities, statuses, 
   )
 }
 
+const PRIV_DEFAULT_COLUMNS = ['provider', 'facility', 'category', 'status', 'appliedOn', 'reappointDue', 'fppeStatus', 'actions']
+const PRIV_COLUMN_TABS = [
+  { key: 'details', label: 'Privilege details', caption: 'Provider, facility, status and dates' },
+  { key: 'more', label: 'Reviews', caption: 'Privileges granted, FPPE, OPPE and the latest update' },
+]
+
 export default function HospitalPrivilegesPage() {
-  const [view, setView] = useState('list')
+  const [view, setView] = useState('matrix')
   const [providers, setProviders] = useState([])
   const [facilities, setFacilities] = useState([])
   const [rows, setRows] = useState([])
@@ -139,26 +160,58 @@ export default function HospitalPrivilegesPage() {
   const facById = useMemo(() => Object.fromEntries(facilities.map((f) => [f.id, f])), [facilities])
 
   const list = rows.filter((r) => provById[r.staffId]).map((r) => ({ ...r, provider: personName(provById[r.staffId]), facility: facById[r.facilityId]?.name || '' }))
-    .filter((r) => (!q || `${r.provider} ${r.facility}`.toLowerCase().includes(q.toLowerCase()))
+    .filter((r) => searchHit(q, [
+      r.provider, provById[r.staffId]?.specialty, r.facility, facById[r.facilityId]?.facilityType, r.category, r.department, r.status,
+      r.privileges, r.fppeStatus, r.notes, ...(r.history || []).flatMap((h) => [h.status, h.note]),
+    ], [r.appliedOn, r.approvedOn, r.reappointDue, r.fppeDue, r.oppeDue])
       && (fFac === 'ALL' || r.facilityId === fFac) && (fStatus === 'ALL' || r.status === fStatus))
+  // Matrix: facilities marked "Show in matrix" (picking one facility in the filter shows it either way)
+  const matrixFacilities = facilities.filter((f) => (fFac === 'ALL' ? f.showInMatrix !== false : f.id === fFac))
+  const hiddenFacilities = facilities.filter((f) => f.showInMatrix === false)
+  const matrixProviders = providers.filter((m) => searchHit(q, [personName(m), m.specialty])
+    || rows.some((r) => r.staffId === m.id && searchHit(q, [facById[r.facilityId]?.name, r.status, r.category])))
+  // The record for one box: an active one first, otherwise the most recently applied
+  const cell = (m, f) => rows.filter((r) => r.staffId === m.id && r.facilityId === f.id)
+    .sort((a, b) => (ACTIVE.includes(b.status) - ACTIVE.includes(a.status)) || String(b.appliedOn || '').localeCompare(String(a.appliedOn || '')))[0]
+  const soon = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10)
+  const dueRing = (r) => {
+    if (!ACTIVE.includes(r.status) || !r.reappointDue) return ''
+    if (r.reappointDue < today()) return 'ring-[1.5px] ring-[#B42318]'
+    return r.reappointDue <= soon ? 'ring-[1.5px] ring-[#B54708]' : ''
+  }
+  const facList = facilities.filter((f) => searchHit(q, [f.name, f.facilityType, f.contact, f.notes, f.cycleMonths && `${f.cycleMonths} months`]))
 
   const columns = [
-    { key: 'provider', label: 'Provider', render: (r) => <b className="font-semibold">{r.provider}</b> },
+    { key: 'provider', label: 'Provider', locked: true, render: (r) => <b className="font-semibold">{r.provider}</b> },
     { key: 'facility', label: 'Facility' },
     { key: 'category', label: 'Category' },
     { key: 'status', label: 'Status', render: (r) => <Pill tone={PRIV_TONE[r.status]} dot>{r.status}</Pill> },
     { key: 'appliedOn', label: 'Applied', render: (r) => fmtDate(r.appliedOn) },
-    { key: 'reappointDue', label: 'Reappointment', render: (r) => (ACTIVE.includes(r.status) ? <DueCell date={r.reappointDue} window={120} /> : '—') },
+    { key: 'reappointDue', label: 'Reappointment', render: (r) => (ACTIVE.includes(r.status) ? <DueCell date={r.reappointDue} /> : '—') },
     { key: 'fppeStatus', label: 'FPPE', render: (r) => r.fppeStatus || '—' },
-    {
-      key: 'actions', label: '', sortable: false,
-      render: (r) => (
-        <span className="flex justify-end gap-1">
-          <LinkButton onClick={() => setEditing(r)}>Open</LinkButton>
-          <LinkButton tone="danger" onClick={() => setConfirm(r)}>Delete</LinkButton>
-        </span>
-      ),
-    },
+    // Extra columns owners and admins can add with the + at the end of the column titles
+    { key: 'specialty', label: 'Specialty', desc: 'Provider’s specialty', render: (r) => provById[r.staffId]?.specialty },
+    { key: 'facilityType', label: 'Facility type', desc: 'Hospital, surgery center…', type: 'status', render: (r) => facById[r.facilityId]?.facilityType },
+    { key: 'department', label: 'Department', desc: 'Department at the facility' },
+    { key: 'contact', label: 'Staff office contact', desc: 'Medical staff office contact', type: 'person' },
+    { key: 'approvedOn', label: 'Approved', desc: 'Date privileges were granted', type: 'date', nowrap: true, render: (r) => fmtDate(r.approvedOn) },
+    { key: 'privileges', label: 'Privileges', desc: 'Privileges requested or granted', tab: 'more' },
+    dueCol('fppeDue', 'FPPE due', null, { tab: 'more' }),
+    dueCol('oppeDue', 'Next OPPE', null, { tab: 'more' }),
+    { key: 'lastNote', label: 'Last update', desc: 'Latest history note', tab: 'more', render: (r) => r.history?.[r.history.length - 1]?.note },
+  ]
+  const done = (verb) => (r) => { showToast(bulkResult(verb, r), r.failed ? 'error' : undefined); load() }
+  const privActions = (sel) => [
+    sel.length === 1 && { label: 'Open', tone: 'primary', onClick: () => setEditing(sel[0]) },
+    deleteAction(sel, { one: 'privilege record', many: 'privilege records', message: 'This removes the records and their history.', remove: (r) => ops.privileges.remove(r.id), after: done('deleted') }),
+  ]
+  const facActions = (sel) => [
+    sel.length === 1 && { label: 'Edit', tone: 'primary', onClick: () => setFacForm(sel[0]) },
+    deleteAction(sel, {
+      one: sel[0].name, many: 'facilities',
+      message: sel.length === 1 ? 'This also removes every privilege record at this facility.' : 'This also removes every privilege record at these facilities.',
+      remove: (f) => ops.facilities.remove(f.id), after: done('deleted'),
+    }),
   ]
   const facColumns = [
     { key: 'name', label: 'Facility', render: (f) => <b className="font-semibold">{f.name}</b> },
@@ -166,7 +219,7 @@ export default function HospitalPrivilegesPage() {
     { key: 'contact', label: 'Medical staff office' },
     { key: 'cycleMonths', label: 'Reappointment cycle', render: (f) => (f.cycleMonths ? `${f.cycleMonths} months` : '—') },
     { key: 'active', label: 'Active appointments', render: (f) => rows.filter((r) => r.facilityId === f.id && ACTIVE.includes(r.status)).length },
-    { key: 'actions', label: '', sortable: false, render: (f) => <span className="flex justify-end"><LinkButton onClick={() => setFacForm(f)}>Edit</LinkButton></span> },
+    { key: 'showInMatrix', label: 'In matrix', render: (f) => (f.showInMatrix !== false ? 'Yes' : 'No') },
   ]
 
   return (
@@ -182,26 +235,86 @@ export default function HospitalPrivilegesPage() {
         }
       />
       <Alert>{error}</Alert>
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Kpi label="Appointments granted" value={rows.filter((r) => r.status === 'Granted').length} />
-        <Kpi label="Applications in process" value={rows.filter((r) => OPEN.includes(r.status)).length} tone="blue" onClick={() => { setView('list'); setFStatus('ALL') }} />
-        <Kpi label="Temporary privileges" value={rows.filter((r) => r.status === 'Temporary privileges').length} tone="amber" onClick={() => { setView('list'); setFStatus('Temporary privileges') }} />
-        <Kpi label="FPPE in progress" value={rows.filter((r) => ['In progress', 'Extended'].includes(r.fppeStatus)).length} tone="ink" />
-        <Kpi label="Reappointment ≤ 120d" value={rows.filter((r) => ACTIVE.includes(r.status) && r.reappointDue && daysUntil(r.reappointDue) <= 120).length} tone="amber" />
-        <Kpi label="No active privileges" value={providers.filter((m) => !rows.some((r) => r.staffId === m.id && ACTIVE.includes(r.status))).length} hint="Providers" tone="gray" />
-      </div>
-      <Toolbar right={<Segmented value={view} onChange={setView} options={[{ value: 'list', label: 'Privileges' }, { value: 'facilities', label: 'Facilities' }]} />}>
+      <Toolbar right={<Segmented value={view} onChange={setView} options={[{ value: 'matrix', label: 'By provider and facility' }, { value: 'list', label: 'Privileges' }, { value: 'facilities', label: 'Facilities' }]} />}>
+        <SearchInput value={q} onChange={setQ} placeholder={view === 'facilities' ? 'Search facility, type or office…' : 'Search provider, facility, status, date…'} />
+        {view === 'matrix' && (
+          <FilterSelect label="Facility" value={fFac} onChange={setFFac} allLabel="Any facility" allCount={rows.length} options={facilities.map((f) => ({ value: f.id, label: f.name, count: rows.filter((r) => r.facilityId === f.id).length }))} />
+        )}
         {view === 'list' && (
           <>
-            <SearchInput value={q} onChange={setQ} placeholder="Search provider or facility…" />
-            <FilterSelect label="Facility" value={fFac} onChange={setFFac} allLabel="Any facility" options={facilities.map((f) => ({ value: f.id, label: f.name }))} />
-            <FilterSelect label="Status" value={fStatus} onChange={setFStatus} allLabel="Any status" options={statuses.map((s) => ({ value: s, label: s }))} />
+            <FilterSelect label="Facility" value={fFac} onChange={setFFac} allLabel="Any facility" allCount={rows.length} options={facilities.map((f) => ({ value: f.id, label: f.name, count: rows.filter((r) => r.facilityId === f.id).length }))} />
+            <FilterSelect label="Status" value={fStatus} onChange={setFStatus} allLabel="Any status" allCount={rows.length} options={statuses.map((s) => ({ value: s, label: s, count: rows.filter((r) => r.status === s).length }))} />
           </>
         )}
       </Toolbar>
-      {view === 'list'
-        ? <DataTable columns={columns} rows={list} loading={loading} empty={facilities.length ? 'No privilege records yet. Use “Request privileges”.' : 'Add the hospitals and surgery centers you work with first (“Add facility”).'} />
-        : <DataTable columns={facColumns} rows={facilities} loading={loading} empty="No facilities yet." />}
+      {view === 'matrix' && (
+        <div className="overflow-hidden rounded-[5px] border border-mist-200 bg-white">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="bg-mist-25">
+                  <th className="sticky left-0 whitespace-nowrap border-b border-mist-200 bg-mist-25 px-3 py-2.5 text-[12px] font-semibold text-mist-600">Provider</th>
+                  {matrixFacilities.map((f) => (
+                    <th key={f.id} className="whitespace-nowrap border-b border-mist-200 px-2 py-2.5 text-center text-[12px] font-semibold text-mist-600" title={f.name}>{f.name}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {!loading && (matrixProviders.length === 0 || matrixFacilities.length === 0) && (
+                  <tr><td colSpan={matrixFacilities.length + 1} className="px-3 py-10 text-center text-sm text-mist-700">
+                    {!facilities.length ? 'Add the hospitals and surgery centers you work with first (“Add facility”).'
+                      : !matrixFacilities.length ? 'Every facility is hidden from the matrix. Tick “Show in matrix” on a facility in Facilities.'
+                        : providers.length ? 'No providers match this search.' : 'No providers yet. Register providers on the Providers page.'}
+                  </td></tr>
+                )}
+                {matrixFacilities.length > 0 && matrixProviders.map((m) => (
+                  <tr key={m.id} className="hover:bg-mist-25">
+                    <td className="sticky left-0 whitespace-nowrap border-b border-mist-100 bg-white px-3 py-2.5">
+                      <span className="block text-[13.5px] font-semibold text-ink-950">{personName(m)}</span>
+                      {m.specialty && <span className="block text-[12px] text-mist-500">{m.specialty}</span>}
+                    </td>
+                    {matrixFacilities.map((f) => {
+                      const r = cell(m, f)
+                      const due = r && ACTIVE.includes(r.status) && r.reappointDue ? ` · reappointment ${r.reappointDue < today() ? 'was due' : 'due'} ${fmtDate(r.reappointDue)}` : ''
+                      return (
+                        <td key={f.id} className="border-b border-mist-100 px-1.5 py-2 text-center">
+                          <button
+                            type="button"
+                            title={r ? `${f.name}: ${r.status}${due}` : `Request privileges at ${f.name}`}
+                            onClick={() => setEditing(r || { staffId: m.id, facilityId: f.id })}
+                            className="inline-flex min-w-9 justify-center"
+                          >
+                            {r
+                              ? <span className={`inline-flex rounded-[5px] ${dueRing(r)}`}><Pill tone={PRIV_TONE[r.status]}>{SHORT[r.status] || '·'}</Pill></span>
+                              : <span className="rounded-[5px] px-2 py-1 text-[12px] font-semibold text-mist-300 hover:bg-brand-50 hover:text-brand-700">+</span>}
+                          </button>
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-mist-200 px-3 py-2 text-[12px] text-mist-600">
+            <span>
+              ✓ granted · T temporary · … in review · ✕ denied · – resigned ·{' '}
+              <span className="rounded-[5px] px-1 ring-[1.5px] ring-[#B54708]">amber</span> reappointment within 90 days ·{' '}
+              <span className="rounded-[5px] px-1 ring-[1.5px] ring-[#B42318]">red</span> past due · + request privileges
+            </span>
+            {fFac === 'ALL' && hiddenFacilities.length > 0 && (
+              <span>
+                {hiddenFacilities.length} hidden: {hiddenFacilities.map((f) => f.name).join(', ')} ·{' '}
+                <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setView('facilities')}>Manage in Facilities</button>
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+      {view === 'list' && (
+        <DataTable columns={columns} actions={privActions} tableKey="privileges" columnInfo={PRIV_COLUMN_INFO} defaultColumns={PRIV_DEFAULT_COLUMNS} columnTabs={PRIV_COLUMN_TABS} rows={list} loading={loading} empty={rows.length ? 'No privileges match this search or these filters.' : facilities.length ? 'No privilege records yet. Use “Request privileges”.' : 'Add the hospitals and surgery centers you work with first (“Add facility”).'} />
+      )}
+      {view === 'facilities' && <DataTable columns={facColumns} actions={facActions} rows={facList} loading={loading} empty={facilities.length ? 'No facilities match this search.' : 'No facilities yet.'} />}
 
       <PrivilegeModal
         open={Boolean(editing)}
@@ -216,13 +329,14 @@ export default function HospitalPrivilegesPage() {
         open={Boolean(facForm)}
         title={facForm?.id ? 'Edit facility' : 'Add a facility'}
         size="md"
-        initial={facForm?.id ? facForm : { facilityType: 'Hospital', cycleMonths: 24 }}
+        initial={facForm?.id ? { ...facForm, showInMatrix: facForm.showInMatrix !== false } : { facilityType: 'Hospital', cycleMonths: 24, showInMatrix: true }}
         sections={[{
           fields: [
             { name: 'name', label: 'Facility name *', required: true, span: 2 },
             { name: 'facilityType', label: 'Type', type: 'select', options: ['Hospital', 'Ambulatory surgery center', 'Imaging center', 'Skilled nursing facility', 'Other'] },
             { name: 'cycleMonths', label: 'Reappointment cycle (months)', type: 'number' },
             { name: 'contact', label: 'Medical staff office contact', span: 2 },
+            { name: 'showInMatrix', label: 'Show in matrix', type: 'checkbox', span: 2, hint: 'Gives this facility a column in the matrix' },
           ],
         }]}
         extraFooter={facForm?.id ? <Button variant="danger" className="mr-auto" onClick={() => { setConfirm({ facility: facForm }); setFacForm(null) }}>Delete</Button> : null}

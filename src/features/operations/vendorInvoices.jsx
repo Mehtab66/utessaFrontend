@@ -1,7 +1,26 @@
 import { useState } from 'react'
-import { Button, DataTable, FormModal, Pill, fmtDate } from '../crm/ui'
+import { Button, DataTable, FormModal, Pill, bulkResult, deleteAction, fmtDate } from '../crm/ui'
 import { ops } from './opsApi'
-import { LinkButton, daysUntil, today } from './opsShared'
+import { daysUntil, today } from './opsShared'
+
+/** Small icon and one-line description for each column in the + list. */
+const INVOICE_COLUMN_INFO = {
+  vendor: ['person', 'Vendor who sent the invoice'],
+  number: ['number', 'Invoice number'],
+  invoiceDate: ['date', 'Date on the invoice'],
+  description: ['text', 'What the invoice is for'],
+  amount: ['number', 'Invoice total'],
+  dueDate: ['date', 'Date payment is due'],
+  status: ['status', 'Unpaid, paid, overdue, disputed or void'],
+  paid: ['date', 'Paid date, method and reference'],
+}
+
+const money = (v) => (v != null && v !== '' ? `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : null)
+const INVOICE_DEFAULT_COLUMNS = ['vendor', 'number', 'invoiceDate', 'description', 'amount', 'dueDate', 'status', 'paid', 'actions']
+const INVOICE_COLUMN_TABS = [
+  { key: 'details', label: 'Invoice details', caption: 'Number, date, amount and status' },
+  { key: 'more', label: 'Payment', caption: 'When and how it was paid' },
+]
 
 export const INVOICE_TONE = { Unpaid: 'amber', Paid: 'green', Disputed: 'red', Void: 'gray' }
 
@@ -10,35 +29,53 @@ export function invoiceState(inv) {
   return { tone: INVOICE_TONE[inv.status] || 'gray', label: inv.status }
 }
 
+/** Invoice amount as shown in the table, e.g. "$1,240.50" (empty when there is none). */
+export const invoiceMoney = (amount) => (amount != null && amount !== '' ? `$${Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '')
+
+/**
+ * Does an invoice match a search? Looks at the vendor name, invoice #, description, amount (as typed or as shown),
+ * status (including Overdue), payment method and reference, and every date (as shown or as written).
+ */
+export function invoiceMatches(inv, query, vendorName = '') {
+  const needle = String(query || '').trim().toLowerCase()
+  if (!needle) return true
+  const dates = [inv.invoiceDate, inv.dueDate, inv.paidOn].filter(Boolean).flatMap((d) => [d, fmtDate(d)])
+  return [vendorName, inv.number, inv.description, inv.amount, invoiceMoney(inv.amount), invoiceState(inv).label, inv.status, inv.method, inv.reference, inv.notes, ...dates]
+    .some((x) => x != null && x !== '' && String(x).toLowerCase().includes(needle))
+}
+
 /** Table of invoices plus the add / edit form (with an optional PDF saved to the vendor's Invoices folder). */
-export function InvoiceTable({ invoices, vendors, loading, showVendor = true, onChanged, onToast, fixedVendorId, addLabel }) {
+export function InvoiceTable({ invoices, vendors, loading, showVendor = true, onChanged, onToast, fixedVendorId, addLabel, empty = 'No invoices yet.' }) {
   const [form, setForm] = useState(null)
   const [file, setFile] = useState(null)
   const vendorById = Object.fromEntries(vendors.map((v) => [v.id, v]))
 
   const columns = [
-    ...(showVendor ? [{ key: 'vendor', label: 'Vendor', sortValue: (i) => vendorById[i.vendorId]?.name || '', render: (i) => <b className="font-semibold">{vendorById[i.vendorId]?.name || '—'}</b> }] : []),
-    { key: 'number', label: 'Invoice #', render: (i) => <span className="font-mono text-[12.5px]">{i.number}</span> },
+    ...(showVendor ? [{ key: 'vendor', label: 'Vendor', locked: true, sortValue: (i) => vendorById[i.vendorId]?.name || '', render: (i) => <b className="font-semibold">{vendorById[i.vendorId]?.name || '—'}</b> }] : []),
+    { key: 'number', label: 'Invoice #', locked: !showVendor, render: (i) => <span className="font-mono text-[12.5px]">{i.number}</span> },
     { key: 'invoiceDate', label: 'Date', render: (i) => fmtDate(i.invoiceDate) },
     { key: 'description', label: 'Description' },
     { key: 'amount', label: 'Amount', align: 'right', sortValue: (i) => Number(i.amount || 0), render: (i) => (i.amount != null ? `$${Number(i.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—') },
     { key: 'dueDate', label: 'Due', render: (i) => fmtDate(i.dueDate) },
     { key: 'status', label: 'Status', render: (i) => { const s = invoiceState(i); return <Pill tone={s.tone} dot>{s.label}</Pill> } },
     { key: 'paid', label: 'Paid', sortable: false, render: (i) => (i.status === 'Paid' ? <span className="text-[12.5px]">{fmtDate(i.paidOn)}{i.method ? ` · ${i.method}` : ''}{i.reference ? <span className="block text-mist-500">{i.reference}</span> : null}</span> : '—') },
-    {
-      key: 'actions', label: '', sortable: false,
-      render: (i) => (
-        <span className="flex justify-end gap-1">
-          {i.fileId && <a className="rounded-md px-2 py-1 text-[12.5px] font-semibold text-brand-700 hover:bg-brand-50" href={ops.fileUrl(i.fileId)} target="_blank" rel="noopener noreferrer">PDF</a>}
-          {i.status === 'Unpaid' && <LinkButton onClick={() => setForm({ ...i, status: 'Paid', paidOn: today(), paidAmount: i.amount })}>Mark paid</LinkButton>}
-          <LinkButton onClick={() => setForm(i)}>Edit</LinkButton>
-          <LinkButton tone="danger" onClick={async () => {
-            if (!window.confirm(`Delete invoice ${i.number}?`)) return
-            try { await ops.invoices.remove(i.id); onToast?.('Invoice deleted'); onChanged() } catch (e) { onToast?.(e.message, 'error') }
-          }}>Delete</LinkButton>
-        </span>
-      ),
-    },
+    // Extra columns owners and admins can add with the + at the end of the column titles
+    { key: 'paidOn', label: 'Paid on', desc: 'Date it was paid', type: 'date', tab: 'more', nowrap: true, render: (i) => (i.paidOn ? fmtDate(i.paidOn) : null) },
+    { key: 'paidAmount', label: 'Amount paid', desc: 'What was paid', type: 'number', tab: 'more', align: 'right', sortValue: (i) => Number(i.paidAmount || 0), render: (i) => money(i.paidAmount) },
+    { key: 'balance', label: 'Balance', desc: 'Amount minus amount paid', type: 'number', tab: 'more', align: 'right', sortValue: (i) => Number(i.amount || 0) - Number(i.paidAmount || 0), render: (i) => (i.amount != null ? money(Number(i.amount) - Number(i.paidAmount || 0)) : null) },
+    { key: 'method', label: 'Method', desc: 'ACH, check, card…', type: 'status', tab: 'more' },
+    { key: 'reference', label: 'Payment reference', desc: 'Check or confirmation number', type: 'number', tab: 'more' },
+    { key: 'hasFile', label: 'PDF', desc: 'Invoice file attached', type: 'status', tab: 'more', render: (i) => (i.fileId ? 'Attached' : 'None') },
+  ]
+  const one = (sel) => (sel.length === 1 ? sel[0] : null)
+  const invoiceActions = (sel) => [
+    one(sel)?.fileId && { label: 'View PDF', href: ops.fileUrl(sel[0].fileId) },
+    one(sel)?.status === 'Unpaid' && { label: 'Mark paid', onClick: () => setForm({ ...sel[0], status: 'Paid', paidOn: today(), paidAmount: sel[0].amount }) },
+    one(sel) && { label: 'Edit', tone: 'primary', onClick: () => setForm(sel[0]) },
+    deleteAction(sel, {
+      one: `invoice ${sel[0].number}`, many: 'invoices', message: 'This cannot be undone.', remove: (i) => ops.invoices.remove(i.id),
+      after: (r) => { onToast?.(bulkResult('deleted', r), r.failed ? 'error' : undefined); onChanged() },
+    }),
   ]
 
   return (
@@ -46,7 +83,7 @@ export function InvoiceTable({ invoices, vendors, loading, showVendor = true, on
       <div className="mb-3 flex justify-end">
         <Button size="sm" onClick={() => { setFile(null); setForm({ vendorId: fixedVendorId || '', status: 'Unpaid', invoiceDate: today() }) }}>{addLabel || 'Add invoice'}</Button>
       </div>
-      <DataTable columns={columns} rows={invoices} loading={loading} empty="No invoices yet." />
+      <DataTable columns={columns} actions={invoiceActions} tableKey="vendor-invoices" columnInfo={INVOICE_COLUMN_INFO} defaultColumns={INVOICE_DEFAULT_COLUMNS} columnTabs={INVOICE_COLUMN_TABS} rows={invoices} loading={loading} empty={empty} />
       <FormModal
         open={Boolean(form)}
         size="md"

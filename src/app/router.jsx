@@ -55,7 +55,9 @@ import FlagsPage from '../features/platform/FlagsPage'
 import PlatformStaffPage from '../features/platform/StaffPage'
 import AuditPage from '../features/platform/AuditPage'
 import LoginsPage from '../features/platform/LoginsPage'
-import { serviceAllowed } from '../shared/security/roles'
+import { canOpen } from '../shared/security/roles'
+import InviteAcceptPage from '../features/team/InviteAcceptPage'
+import MyProfilePage from '../features/team/MyProfilePage'
 import { useAuth } from '../shared/auth/AuthContext'
 import { practiceScope } from '../shared/auth/practiceSession'
 import PracticeSetupPage from '../features/modules/PracticeSetupPage'
@@ -67,9 +69,11 @@ import TeamPage from '../features/workspace/TeamPage'
 import ModulesPage from '../features/workspace/ModulesPage'
 import BillingPage from '../features/billing/BillingPage'
 
+/* Strict role-based access: a page opens only when the user's role holds the permission and the
+   practice has that module on. The backend checks the same rules on every API call. */
 function FeatureRoute({ permission, element }) {
   const { user } = useAuth()
-  if (!serviceAllowed(user?.enabledServices, permission)) {
+  if (!canOpen(user?.role, user?.enabledServices, permission)) {
     return <Navigate to="/app" replace />
   }
   return element
@@ -97,6 +101,7 @@ export default function AppRouter() {
           <Route path="/verify" element={<VerifyPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/welcome" element={<WelcomePage />} />
+          <Route path="/invite/:token" element={<InviteAcceptPage />} />
           <Route path="/platform" element={<PlatformShell />}>
             <Route index element={<PlatformHome />} />
             <Route path="tasks" element={<TasksPage />} />
@@ -119,6 +124,7 @@ export default function AppRouter() {
             <Route path="notes" element={<NotesPage />} />
             <Route path="board" element={<TeamBoardPage />} />
             <Route path="team" element={<TeamPage />} />
+            <Route path="profile" element={<MyProfilePage />} />
             <Route path="modules" element={<ModulesPage />} />
             <Route path="billing" element={<BillingPage />} />
             <Route path="providers" element={<FeatureRoute permission="creds" element={<ProvidersPage />} />} />
@@ -136,21 +142,21 @@ export default function AppRouter() {
             <Route path="vendors/invoices" element={<FeatureRoute permission="vendors" element={<VendorInvoicesPage />} />} />
             <Route path="vendors/specialties" element={<FeatureRoute permission="vendors" element={<SpecialtyTemplatesPage />} />} />
             <Route path="vendors/:id" element={<FeatureRoute permission="vendors" element={<VendorDetailPage />} />} />
-            <Route path="crm" element={<FeatureRoute permission="patients" element={<CrmDashboardPage />} />} />
-            <Route path="crm/call-desk" element={<FeatureRoute permission="patients" element={<CallDeskPage />} />} />
+            <Route path="crm" element={<FeatureRoute permission="crmdash" element={<CrmDashboardPage />} />} />
+            <Route path="crm/call-desk" element={<FeatureRoute permission="calls" element={<CallDeskPage />} />} />
             <Route path="crm/leads" element={<FeatureRoute permission="patients" element={<PatientListPage key="leads" mode="LEAD" />} />} />
             <Route path="crm/patients" element={<FeatureRoute permission="patients" element={<PatientListPage key="patients" mode="PATIENT" />} />} />
             <Route path="crm/patients/:id" element={<FeatureRoute permission="patients" element={<PatientDetailPage />} />} />
-            <Route path="crm/referrals" element={<FeatureRoute permission="patients" element={<ReferralsPage />} />} />
-            <Route path="crm/opportunities" element={<FeatureRoute permission="patients" element={<OpportunitiesPage />} />} />
-            <Route path="crm/opportunities/:id" element={<FeatureRoute permission="patients" element={<OpportunityDetailPage />} />} />
-            <Route path="crm/appointments" element={<FeatureRoute permission="patients" element={<AppointmentsPage />} />} />
-            <Route path="crm/tasks" element={<FeatureRoute permission="patients" element={<CrmTasksPage />} />} />
-            <Route path="crm/targets-quotas" element={<FeatureRoute permission="patients" element={<TargetsPage />} />} />
-            <Route path="crm/recalls" element={<FeatureRoute permission="patients" element={<RecallsPage />} />} />
-            <Route path="crm/call-analytics" element={<FeatureRoute permission="patients" element={<CallAnalyticsPage />} />} />
-            <Route path="crm/phone" element={<FeatureRoute permission="patients" element={<PhonePage />} />} />
-            <Route path="crm/integrations" element={<FeatureRoute permission="patients" element={<IntegrationsPage />} />} />
+            <Route path="crm/referrals" element={<FeatureRoute permission="referrals" element={<ReferralsPage />} />} />
+            <Route path="crm/opportunities" element={<FeatureRoute permission="opportunities" element={<OpportunitiesPage />} />} />
+            <Route path="crm/opportunities/:id" element={<FeatureRoute permission="opportunities" element={<OpportunityDetailPage />} />} />
+            <Route path="crm/appointments" element={<FeatureRoute permission="appointments" element={<AppointmentsPage />} />} />
+            <Route path="crm/tasks" element={<FeatureRoute permission="crmtasks" element={<CrmTasksPage />} />} />
+            <Route path="crm/targets-quotas" element={<FeatureRoute permission="crmdash" element={<TargetsPage />} />} />
+            <Route path="crm/recalls" element={<FeatureRoute permission="recalls" element={<RecallsPage />} />} />
+            <Route path="crm/call-analytics" element={<FeatureRoute permission="calls" element={<CallAnalyticsPage />} />} />
+            <Route path="crm/phone" element={<FeatureRoute permission="calls" element={<PhonePage />} />} />
+            <Route path="crm/integrations" element={<FeatureRoute permission="calls" element={<IntegrationsPage />} />} />
             {/* Legacy CRM paths from the earlier wireframe */}
             <Route path="crm/accounts" element={<Navigate to="/app/crm/referrals?tab=partners" replace />} />
             <Route path="crm/outreach" element={<Navigate to="/app/crm/leads" replace />} />
@@ -159,7 +165,7 @@ export default function AppRouter() {
             <Route path="resources" element={<FeatureRoute permission="resources" element={<LibraryPage key="resources" space="RESOURCES" />} />} />
             <Route path="training" element={<FeatureRoute permission="training" element={<LibraryPage key="training" space="TRAINING" />} />} />
             <Route path="inventory" element={<FeatureRoute permission="inventory" element={<InventoryPage />} />} />
-            <Route path="no-shows" element={<FeatureRoute permission="noshows" element={<ComingSoonPage />} />} />
+            <Route path="no-shows" element={<FeatureRoute permission="recalls" element={<ComingSoonPage />} />} />
             <Route path="phone" element={<Navigate to="/app/crm/phone" replace />} />
             <Route path="voip" element={<FeatureRoute permission="voip" element={<ComingSoonPage />} />} />
             <Route path="email-domains" element={<FeatureRoute permission="mail" element={<ComingSoonPage />} />} />

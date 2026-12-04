@@ -5,6 +5,7 @@ import Icon from '../../shared/ui/Icon'
 import { crm, labelOf, toneOf } from './crmApi'
 import Select from '../../shared/ui/Select'
 import LogoLoader from '../../shared/ui/LogoLoader'
+import { AddColumnButton, ColumnMenu, useColumnPicker } from '../../shared/ui/TableColumns'
 
 /* ═══════════════════════════════════════════════════════════════════════
    Formatting
@@ -228,6 +229,12 @@ const DOTS = {
   ink: 'bg-iris-700',
 }
 
+/** className + style for a fully coloured table cell in this tone (same look as DataTable's toneList cells). */
+export function toneCell(tone) {
+  if (!tone) return { className: '', style: undefined }
+  return { className: `tone-cell ${TONES[tone] || TONES.gray}`, style: { '--tone-accent': ACCENTS[tone] || ACCENTS.gray } }
+}
+
 // Accent strip colour for fully coloured table cells (matches DOTS).
 const ACCENTS = {
   green: 'var(--color-brand-800)',
@@ -287,7 +294,8 @@ export function PageHeader({ eyebrow, title, subtitle, actions, count }) {
       <div className="min-w-0">
         {eyebrow && <p className="mb-1 text-[13px] font-semibold text-brand-700">{eyebrow}</p>}
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="m-0 text-[24px] font-semibold tracking-[-0.02em] text-ink-950">{title}</h1>
+          {/* Weight set inline: the global h1 rule (600) would otherwise win over a class */}
+          <h1 className="m-0 text-[24px] tracking-[-0.02em] text-ink-950" style={{ fontWeight: 500 }}>{title}</h1>
           {count != null && count !== '' && (
             <span className="rounded-md bg-mist-100 px-2.5 py-0.5 text-[12.5px] font-medium text-mist-700">{count}</span>
           )}
@@ -301,7 +309,7 @@ export function PageHeader({ eyebrow, title, subtitle, actions, count }) {
 
 export function Card({ title, actions, children, className = '', bodyClassName = '', subtitle }) {
   return (
-    <section className={`min-w-0 rounded-[12px] border border-mist-200 bg-white ${className}`}>
+    <section className={`min-w-0 rounded-[5px] border border-mist-200 bg-white ${className}`}>
       {(title || actions) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-mist-200 px-5 py-3.5">
           <div className="min-w-0">
@@ -311,7 +319,9 @@ export function Card({ title, actions, children, className = '', bodyClassName =
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
-      <div className={`p-5 ${bodyClassName}`}>{children}</div>
+      {/* Default padding unless the caller sets its own all-round padding (with both, "p-5" wins over "p-0").
+          One-side classes such as "pt-2" or "py-8" still sit on top of the default, as before. */}
+      <div className={`${/(^|\s)p-/.test(bodyClassName) ? '' : 'p-5'} ${bodyClassName}`}>{children}</div>
     </section>
   )
 }
@@ -333,7 +343,7 @@ export function Kpi({ label, value, hint, tone = 'teal', onClick }) {
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`group rounded-[12px] border border-mist-200 bg-white px-5 py-4 text-left ${
+      className={`group rounded-[5px] border border-mist-200 bg-white px-5 py-4 text-left ${
         onClick ? 'transition-colors hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-brand-500' : ''
       }`}
     >
@@ -359,7 +369,7 @@ export function Alert({ tone = 'error', children }) {
 
 export function Empty({ title = 'Nothing here yet', children, action }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-mist-200 bg-mist-25 px-4 py-10 text-center">
+    <div className="flex flex-col items-center justify-center rounded-[5px] border border-dashed border-mist-200 bg-mist-25 px-4 py-10 text-center">
       <p className="m-0 text-sm font-semibold text-navy">{title}</p>
       {children && <p className="m-0 mt-1 max-w-md text-[13px] text-mist-700">{children}</p>}
       {action && <div className="mt-3">{action}</div>}
@@ -466,7 +476,8 @@ export function SearchInput({ value, onChange, placeholder = 'Search…', classN
   )
 }
 
-export function FilterSelect({ value, onChange, options, allLabel = 'All', label }) {
+/* Options may carry a `count`, shown on the right in the open list (allCount does the same for the "All" choice). */
+export function FilterSelect({ value, onChange, options, allLabel = 'All', label, allCount }) {
   const isAll = value === 'ALL' || value === '' || value == null
   const filtering = allLabel != null && !isAll
   const current = isAll ? allLabel : (options.find((o) => String(o.value) === String(value))?.label ?? value)
@@ -490,9 +501,9 @@ export function FilterSelect({ value, onChange, options, allLabel = 'All', label
         aria-label={label || allLabel || 'Filter'}
         className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0"
       >
-        {allLabel != null && <option value="ALL">{allLabel}</option>}
+        {allLabel != null && <option value="ALL" data-count={allCount}>{allLabel}</option>}
         {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
+          <option key={o.value} value={o.value} data-count={o.count}>{o.label}</option>
         ))}
       </Select>
     </label>
@@ -502,7 +513,36 @@ export function FilterSelect({ value, onChange, options, allLabel = 'All', label
 /* ═══════════════════════════════════════════════════════════════════════
    Table
    ═══════════════════════════════════════════════════════════════════════ */
-export function DataTable({ columns, rows, loading, empty = 'No records yet.', onRowClick, selectable, selected = [], onSelect, pageSize = 25 }) {
+/* `totals` (optional) adds a totals row at the bottom: { [columnKey]: value }. It sums every row, not just the current page. */
+/**
+ * Table with sorting and paging. Pass tableKey (plus a column catalog with tab/desc/type on each
+ * column, and defaultColumns) to let owners and admins add, remove and move columns for the practice.
+ *
+ * Row actions: pass `actions={(rows) => [...]}` instead of buttons in a column. Each row gets a checkbox
+ * on the left; ticking rows shows a bar with the actions for the ticked rows (like Providers).
+ * An action: { label, onClick, tone?: 'primary' | 'danger', href?, download?, disabled?, confirm?: { title, message, confirmLabel } }.
+ * With `confirm`, the bar asks first and then awaits onClick. Return [] or skip actions that don't apply.
+ */
+export function DataTable({ columns: pageColumns, rows, loading, empty = 'No records yet.', onRowClick, selectable: selectableProp, selected: selectedProp = [], onSelect: onSelectProp, pageSize = 25, totals, tableKey, defaultColumns, columnTabs, columnInfo, actions }) {
+  // With `actions` and no outside selection, the table keeps track of the ticked rows itself
+  const [ownSelected, setOwnSelected] = useState([])
+  const selfSelect = Boolean(actions) && !onSelectProp
+  const selectable = selectableProp || Boolean(actions)
+  const selected = selfSelect ? ownSelected : selectedProp
+  const onSelect = selfSelect ? setOwnSelected : onSelectProp
+  // Rows that leave the table (deleted, filtered out) are unticked, so an action never touches a row you can't see
+  useEffect(() => {
+    if (selfSelect) setOwnSelected((sel) => (sel.some((id) => !rows.some((r) => r.id === id)) ? sel.filter((id) => rows.some((r) => r.id === id)) : sel))
+  }, [rows, selfSelect])
+  const selectedRows = actions ? rows.filter((r) => selected.includes(r.id)) : []
+
+  // columnInfo = { key: [type, description] } fills in the small icon and grey line in the + list
+  const catalog = columnInfo
+    ? pageColumns.map((c) => (columnInfo[c.key] && !c.desc ? { ...c, type: c.type || columnInfo[c.key][0], desc: columnInfo[c.key][1] } : c))
+    : pageColumns
+  const picker = useColumnPicker({ tableKey, catalog, defaultColumns })
+  const columns = picker.columns
+  const extra = (selectable ? 1 : 0) + (picker.canEdit ? 1 : 0)
   const [page, setPage] = useState(0)
   const [sort, setSort] = useState(null)
   useEffect(() => setPage(0), [rows])
@@ -524,7 +564,11 @@ export function DataTable({ columns, rows, loading, empty = 'No records yet.', o
   const allChecked = selectable && visible.length > 0 && visible.every((r) => selected.includes(r.id))
 
   return (
-    <div className="overflow-hidden rounded-[12px] border border-mist-200 bg-white">
+    <>
+    {actions && selectedRows.length > 0 && (
+      <SelectionBar rows={selectedRows} actions={actions(selectedRows).filter(Boolean)} onClear={() => onSelect([])} />
+    )}
+    <div className="overflow-hidden rounded-[5px] border border-mist-200 bg-white">
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left">
           <thead>
@@ -533,6 +577,7 @@ export function DataTable({ columns, rows, loading, empty = 'No records yet.', o
                 <th className="w-10 border-b border-mist-200 px-3 py-2.5">
                   <input
                     type="checkbox"
+                    className="h-[18px] w-[18px] cursor-pointer align-middle"
                     aria-label="Select all on page"
                     checked={allChecked}
                     onChange={(e) => {
@@ -542,11 +587,12 @@ export function DataTable({ columns, rows, loading, empty = 'No records yet.', o
                   />
                 </th>
               )}
-              {columns.map((col) => (
+              {columns.map((col, i) => (
                 <th
                   key={col.key}
-                  className={`whitespace-nowrap border-b border-mist-200 px-3 py-2.5 text-[12px] font-semibold text-mist-600 ${col.align === 'right' ? 'text-right' : ''}`}
+                  className={`group whitespace-nowrap border-b border-mist-200 px-3 py-2.5 text-[12px] font-semibold text-mist-600 ${col.align === 'right' ? 'text-right' : ''}`}
                 >
+                  <span className="inline-flex items-center gap-1">
                   {col.sortable === false ? col.label : (
                     <button
                       type="button"
@@ -557,16 +603,23 @@ export function DataTable({ columns, rows, loading, empty = 'No records yet.', o
                       {sort?.key === col.key && <Icon name={sort.dir === 'asc' ? 'chevronUp' : 'chevronDown'} className="h-3 w-3" strokeWidth={2.4} />}
                     </button>
                   )}
+                  {picker.canEdit && !col.locked && <ColumnMenu picker={picker} col={col} index={i} ActionMenu={ActionMenu} />}
+                  </span>
                 </th>
               ))}
+              {picker.canEdit && (
+                <th className="sticky right-0 z-[1] w-[52px] border-b border-l border-mist-200 bg-mist-25 p-0">
+                  <AddColumnButton catalog={catalog} tabs={columnTabs || [{ key: 'details', label: 'Columns' }]} keys={picker.keys} onToggle={picker.toggle} />
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {loading && (
-              <tr><td colSpan={columns.length + (selectable ? 1 : 0)} className="px-3"><Loading /></td></tr>
+              <tr><td colSpan={columns.length + extra} className="px-3"><Loading /></td></tr>
             )}
             {!loading && rows.length === 0 && (
-              <tr><td colSpan={columns.length + (selectable ? 1 : 0)} className="px-3 py-10 text-center text-sm text-mist-700">{empty}</td></tr>
+              <tr><td colSpan={columns.length + extra} className="px-3 py-10 text-center text-sm text-mist-700">{empty}</td></tr>
             )}
             {!loading && visible.map((row) => (
               <tr
@@ -578,27 +631,48 @@ export function DataTable({ columns, rows, loading, empty = 'No records yet.', o
                   <td className="border-b border-mist-200 px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
+                      className="h-[18px] w-[18px] cursor-pointer align-middle"
                       aria-label="Select row"
                       checked={selected.includes(row.id)}
                       onChange={(e) => onSelect(e.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id))}
                     />
                   </td>
                 )}
-                {columns.map((col) => (
+                {columns.map((col) => {
+                  const tone = col.tone ? col.tone(row) : col.toneList && row[col.key] ? toneOf(col.toneList, row[col.key]) || 'gray' : null
+                  return (
                   <td
                     key={col.key}
-                    className={`border-b border-mist-100 px-3 py-3 text-[13.5px] text-ink-950 ${col.align === 'right' ? 'text-right' : ''} ${col.nowrap ? 'whitespace-nowrap' : ''} ${col.toneList && row[col.key] ? `tone-cell ${TONES[toneOf(col.toneList, row[col.key])] || TONES.gray}` : ''}`}
-                    style={col.toneList && row[col.key] ? { '--tone-accent': ACCENTS[toneOf(col.toneList, row[col.key])] || ACCENTS.gray } : undefined}
+                    className={`border-b border-mist-100 px-3 py-3 text-[13.5px] text-ink-950 ${col.align === 'right' ? 'text-right' : ''} ${col.nowrap ? 'whitespace-nowrap' : ''} ${tone ? `tone-cell ${TONES[tone] || TONES.gray}` : ''}`}
+                    style={tone ? { '--tone-accent': ACCENTS[tone] || ACCENTS.gray } : undefined}
                   >
                     {(() => {
                       const v = col.render ? col.render(row) : row[col.key]
                       return v === null || v === undefined || v === '' || v === '—' ? <span className="text-mist-300">—</span> : v
                     })()}
                   </td>
-                ))}
+                  )
+                })}
+                {picker.canEdit && <td className="sticky right-0 border-b border-l border-mist-100 bg-white" />}
               </tr>
             ))}
           </tbody>
+          {totals && !loading && rows.length > 0 && (
+            <tfoot>
+              <tr className="bg-mist-50">
+                {selectable && <td className="border-t-2 border-mist-200 px-3 py-3" />}
+                {columns.map((col) => (
+                  <td
+                    key={col.key}
+                    className={`border-t-2 border-mist-200 px-3 py-3 text-[13.5px] font-semibold text-ink-950 ${col.align === 'right' ? 'text-right' : ''}`}
+                  >
+                    {totals[col.key] ?? ''}
+                  </td>
+                ))}
+                {picker.canEdit && <td className="border-t-2 border-mist-200" />}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
       {!loading && rows.length > pageSize && (
@@ -613,6 +687,204 @@ export function DataTable({ columns, rows, loading, empty = 'No records yet.', o
         </div>
       )}
     </div>
+    </>
+  )
+}
+
+/** Bar above a table with the actions for the ticked rows (see DataTable `actions`). */
+function SelectionBar({ rows, actions, onClear }) {
+  const [asking, setAsking] = useState(null)
+  const [busy, setBusy] = useState(false)
+  async function run(a) {
+    setBusy(true)
+    try {
+      await a.onClick(rows)
+      onClear()
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[5px] border border-brand-100 bg-brand-50 px-3 py-2 text-[13px]">
+      <b className="text-navy">{rows.length} selected</b>
+      {actions.map((a) => (a.href ? (
+        <a
+          key={a.label}
+          href={a.href}
+          download={a.download}
+          target={a.download ? undefined : '_blank'}
+          rel="noopener noreferrer"
+          className="inline-flex min-h-8 items-center rounded-[5px] border border-mist-300 bg-white px-2.5 text-[12.5px] font-semibold text-ink-950 hover:bg-mist-25"
+        >
+          {a.label}
+        </a>
+      ) : (
+        <Button
+          key={a.label}
+          size="sm"
+          variant={a.tone === 'danger' ? 'danger' : a.tone === 'primary' ? 'primary' : 'secondary'}
+          disabled={busy || a.disabled}
+          onClick={() => (a.confirm ? setAsking(a) : run(a))}
+        >
+          {a.label}
+        </Button>
+      )))}
+      <Button size="sm" variant="ghost" disabled={busy} onClick={onClear}>Clear</Button>
+      {busy && <span className="text-[12.5px] text-mist-600">Working…</span>}
+      <ConfirmModal
+        open={Boolean(asking)}
+        title={asking?.confirm?.title}
+        message={asking?.confirm?.message}
+        confirmLabel={asking?.confirm?.confirmLabel || asking?.label}
+        danger={asking?.tone === 'danger'}
+        onClose={() => setAsking(null)}
+        onConfirm={async () => {
+          const a = asking
+          await run(a)
+          setAsking(null)
+        }}
+      />
+    </div>
+  )
+}
+
+/** Runs fn on each row one after another; returns how many worked and the first error message. */
+export async function eachRow(rows, fn) {
+  let ok = 0
+  let error = ''
+  for (const r of rows) {
+    try {
+      await fn(r)
+      ok += 1
+    } catch (e) {
+      error = error || e.message || 'Something went wrong'
+    }
+  }
+  return { ok, failed: rows.length - ok, error }
+}
+
+/**
+ * The usual Delete action for a table's selection bar: asks first, deletes each ticked row, then
+ * hands the result to `after` (show a message, reload). one / many name the records, e.g. 'invoice' / 'invoices'.
+ */
+export function deleteAction(rows, { one, many, message, remove, after }) {
+  return {
+    label: 'Delete',
+    tone: 'danger',
+    confirm: { title: rows.length === 1 ? `Delete ${one}?` : `Delete ${rows.length} ${many}?`, message },
+    onClick: async () => after(await eachRow(rows, remove)),
+  }
+}
+
+/** Plain-English result of a bulk action, e.g. "3 deleted" or "2 of 3 deleted · Not allowed". */
+export function bulkResult(verb, { ok, failed, error }) {
+  return failed ? `${ok} of ${ok + failed} ${verb} · ${error}` : `${ok} ${verb}`
+}
+
+/*
+ * Right-side panel (same style as the AI assistant panel). It sits below pop-up windows (z-50),
+ * so confirmations open on top of it.
+ */
+export function SidePanel({ open, title, subtitle, onClose, footer, children, escapeEnabled = true, width = 'w-[560px]' }) {
+  useEffect(() => {
+    if (!open || !escapeEnabled) return undefined
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, escapeEnabled, onClose])
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className={`fixed inset-0 z-[44] bg-ink-950/10 transition-opacity duration-200 ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === 'string' ? title : undefined}
+        aria-hidden={!open}
+        className={`fixed bottom-3 right-3 top-3 z-[45] flex ${width} max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-[5px] border border-mist-200 bg-white shadow-[0_24px_60px_-20px_rgba(17,20,58,0.35)] transition-transform duration-200 ${
+          open ? 'translate-x-0' : 'pointer-events-none translate-x-[110%]'
+        }`}
+      >
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-mist-200 px-5 py-4">
+          <div className="min-w-0">
+            <h2 className="m-0 text-lg font-semibold text-ink-950">{title}</h2>
+            {subtitle && <div className="m-0 mt-0.5 text-[13px] text-mist-700">{subtitle}</div>}
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-mist-700 hover:bg-mist-50 hover:text-navy" aria-label="Close">
+            <Icon name="x" className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{open && children}</div>
+        {footer && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-mist-200 bg-white px-5 py-3">{footer}</div>}
+      </aside>
+    </>
+  )
+}
+
+/**
+ * "⋯" button that opens a small menu of row actions. items: [{ label, onClick, danger, hidden }].
+ * The menu is fixed-positioned so a table's scroll box can't clip it.
+ */
+export function ActionMenu({ items, label = 'More actions' }) {
+  const [pos, setPos] = useState(null)
+  const btn = useRef(null)
+  const menu = useRef(null)
+  const shown = items.filter((i) => i && !i.hidden)
+  useEffect(() => {
+    if (!pos) return undefined
+    const close = (e) => {
+      if (menu.current?.contains(e.target) || btn.current?.contains(e.target)) return
+      setPos(null)
+    }
+    const onKey = (e) => e.key === 'Escape' && setPos(null)
+    const onScroll = () => setPos(null)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', onScroll, true)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', onScroll, true)
+    }
+  }, [pos])
+  if (!shown.length) return null
+  return (
+    <span onClick={(e) => e.stopPropagation()}>
+      <button
+        ref={btn}
+        type="button"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={!!pos}
+        onClick={() => {
+          if (pos) return setPos(null)
+          const r = btn.current.getBoundingClientRect()
+          const h = shown.length * 37 + 12
+          setPos({ right: window.innerWidth - r.right, top: r.bottom + h + 8 > window.innerHeight ? r.top - h - 4 : r.bottom + 4 })
+        }}
+        className="flex h-7 w-7 items-center justify-center rounded-[5px] text-mist-500 hover:bg-mist-100 hover:text-ink-950"
+      >
+        <Icon name="more" className="h-4 w-4" strokeWidth={3} />
+      </button>
+      {pos && (
+        <div ref={menu} role="menu" className="menu-surface fixed z-[46] w-52" style={{ top: pos.top, right: pos.right }}>
+          {shown.map((i) => (
+            <button
+              key={i.label}
+              type="button"
+              role="menuitem"
+              className={`menu-item text-left text-[13.5px] ${i.danger ? 'text-danger-600' : 'text-ink-950'}`}
+              onClick={() => { setPos(null); i.onClick() }}
+            >
+              {i.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </span>
   )
 }
 
@@ -630,7 +902,7 @@ export function Modal({ open, title, subtitle, onClose, children, footer, size =
   const widths = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink-950/45 px-3 py-6 sm:py-10" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div role="dialog" aria-modal="true" className={`flex max-h-[calc(100vh-48px)] w-full ${widths[size]} flex-col overflow-hidden rounded-[14px] border border-mist-200 bg-white shadow-[0_24px_48px_-16px_rgba(17,20,58,0.28)]`}>
+      <div role="dialog" aria-modal="true" className={`flex max-h-[calc(100vh-48px)] w-full ${widths[size]} flex-col overflow-hidden rounded-[5px] border border-mist-200 bg-white shadow-[0_24px_48px_-16px_rgba(17,20,58,0.28)]`}>
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-mist-200 px-5 py-4">
           <div>
             <h2 className="m-0 text-lg font-semibold text-ink-950">{title}</h2>
@@ -744,7 +1016,7 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
   )
 }
 
-const INPUT = 'mt-1 w-full rounded-lg border border-mist-300 bg-white px-3 py-2 text-sm font-normal text-navy outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15'
+export const INPUT = 'mt-1 w-full rounded-lg border border-mist-300 bg-white px-3 py-2 text-sm font-normal text-navy outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15'
 
 export function Field({ field, value, values, onChange, team = [], partners = [] }) {
   const span = field.span === 2 || field.type === 'textarea' ? 'sm:col-span-2' : ''
@@ -752,10 +1024,15 @@ export function Field({ field, value, values, onChange, team = [], partners = []
     return <p className="m-0 text-[12px] font-semibold text-mist-700 sm:col-span-2">{field.label}</p>
   }
   if (field.type === 'checkbox') {
+    // disabled may depend on the other values, e.g. greyed out until another box is ticked
+    const off = typeof field.disabled === 'function' ? field.disabled(values || {}) : Boolean(field.disabled)
     return (
-      <label className={`flex items-center gap-2 pt-1 text-[13px] font-semibold text-navy ${span}`}>
-        <input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} />
-        {field.label}
+      <label className={`flex items-start gap-2 pt-1 text-[13px] font-semibold text-navy ${off ? 'opacity-50' : ''} ${span}`}>
+        <input type="checkbox" className="mt-0.5" checked={Boolean(value)} disabled={off} onChange={(e) => onChange(e.target.checked)} />
+        <span>
+          {field.label}
+          {field.hint && <span className="block text-[12px] font-normal text-mist-600">{field.hint}</span>}
+        </span>
       </label>
     )
   }
@@ -1048,7 +1325,7 @@ export function BarList({ rows, color = '#1E8E94', format = (v) => v }) {
 export function StagePath({ stages, value, onSelect, disabled }) {
   const idx = stages.findIndex((s) => s.value === value)
   return (
-    <div className="flex w-full gap-1 overflow-x-auto rounded-[12px] border border-mist-200 bg-white p-1">
+    <div className="flex w-full gap-1 overflow-x-auto rounded-[5px] border border-mist-200 bg-white p-1">
       {stages.map((s, i) => {
         const current = i === idx
         const done = idx > -1 && i < idx
@@ -1059,7 +1336,7 @@ export function StagePath({ stages, value, onSelect, disabled }) {
             type="button"
             disabled={disabled}
             onClick={() => onSelect?.(s.value)}
-            className={`relative flex min-w-[110px] flex-1 items-center justify-center gap-1 rounded-[8px] px-3 py-2 text-[12px] font-semibold transition ${
+            className={`relative flex min-w-[110px] flex-1 items-center justify-center gap-1 rounded-[5px] px-3 py-2 text-[12px] font-semibold transition ${
               current
                 ? lost ? 'bg-danger-600 text-white' : 'bg-brand-600 text-white'
                 : done

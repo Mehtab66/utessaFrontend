@@ -84,7 +84,7 @@ export default function TimeClockPage() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         {/* Punch card */}
-        <section className="rounded-[14px] border border-mist-200 bg-white p-6">
+        <section className="rounded-[5px] border border-mist-200 bg-white p-6">
           <div className="flex items-center justify-between gap-3">
             <Pill tone={STATE[state].tone} dot>{STATE[state].label}</Pill>
             {status.since && (
@@ -146,7 +146,7 @@ export default function TimeClockPage() {
             hint={status.weekOvertimeMinutes > 0 ? `${fmtMins(status.weekOvertimeMinutes)} overtime` : 'No overtime'}
             tone={status.weekOvertimeMinutes > 0 ? 'amber' : 'gray'}
           />
-          <div className="rounded-[12px] border border-mist-200 bg-white px-5 py-4">
+          <div className="rounded-[5px] border border-mist-200 bg-white px-5 py-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] font-medium text-mist-600">Pay period · {fmtRange(status.periodStart, status.periodEnd)}</span>
               <SheetStatus status={status.timesheetStatus} />

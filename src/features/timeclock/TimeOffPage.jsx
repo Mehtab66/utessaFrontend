@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Alert, Button, DataTable, Modal, PageHeader, Pill, Tabs, useToast } from '../crm/ui'
+import { Alert, Button, DataTable, Modal, PageHeader, Pill, SearchInput, Tabs, useToast } from '../crm/ui'
 import Icon from '../../shared/ui/Icon'
 import { tc } from './timeclockApi'
-import { PTO_STATUS, PTO_TYPES, addDays, fmtDateTime, fmtDay, ptoLabel, todayIn } from './tcShared'
+import { PTO_STATUS, PTO_TYPES, addDays, fmtDateTime, fmtDay, matchSearch, ptoLabel, todayIn } from './tcShared'
 
 const INPUT = 'mt-1 w-full rounded-lg border border-mist-300 bg-white px-3 py-2 text-sm text-navy outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15'
 
@@ -15,6 +15,7 @@ export default function TimeOffPage() {
   const [error, setError] = useState('')
   const [asking, setAsking] = useState(false)
   const [deciding, setDeciding] = useState(null) // { request, approve }
+  const [q, setQ] = useState('')
   const [toast, showToast] = useToast()
   const manager = Boolean(settings?.manager)
   const tz = settings?.timezone
@@ -35,6 +36,12 @@ export default function TimeOffPage() {
 
   const pending = useMemo(() => (team || []).filter((r) => r.status === 'PENDING'), [team])
 
+  // Search the tab you're on: person, type, dates (as written or shown), hours, reason, status, who decided and their note
+  const find = (list) => (list || []).filter((r) => matchSearch(q, [
+    r.userName, ptoLabel(r.type), r.hours, r.reason, PTO_STATUS[r.status]?.label, r.decidedByName, r.decisionNote,
+  ], [r.startDate, r.endDate]))
+  const noMatch = (none) => (q.trim() ? 'No requests match this search.' : none)
+
   async function cancel(r) {
     try {
       await tc.cancelPto(r.id)
@@ -46,7 +53,7 @@ export default function TimeOffPage() {
   }
 
   const columns = (showName) => [
-    ...(showName ? [{ key: 'userName', label: 'Person', render: (r) => <span className="font-semibold">{r.userName}</span> }] : []),
+    ...(showName ? [{ key: 'userName', label: 'Person', locked: true, render: (r) => <span className="font-semibold">{r.userName}</span> }] : []),
     { key: 'type', label: 'Type', render: (r) => ptoLabel(r.type) },
     {
       key: 'startDate',
@@ -70,6 +77,8 @@ export default function TimeOffPage() {
     {
       key: 'actions',
       label: '',
+      locked: true,
+      end: true,
       sortable: false,
       align: 'right',
       render: (r) => (
@@ -102,14 +111,17 @@ export default function TimeOffPage() {
           ]}
         />
       )}
+      <div className="mb-3">
+        <SearchInput value={q} onChange={setQ} placeholder={tab === 'mine' ? 'Search type, dates, reason, status…' : 'Search person, type, dates, reason…'} />
+      </div>
       {tab === 'mine' && (
-        <DataTable columns={columns(false)} rows={mine || []} loading={!mine && !error} empty="You haven't requested any time off." />
+        <DataTable columns={columns(false)} rows={find(mine)} loading={!mine && !error} empty={noMatch("You haven't requested any time off.")} />
       )}
       {tab === 'pending' && (
-        <DataTable columns={columns(true)} rows={pending} loading={!team && !error} empty="Nothing waiting for approval." />
+        <DataTable columns={columns(true)} rows={find(pending)} loading={!team && !error} empty={noMatch('Nothing waiting for approval.')} />
       )}
       {tab === 'team' && (
-        <DataTable columns={columns(true)} rows={team || []} loading={!team && !error} empty="No time off requests yet." />
+        <DataTable columns={columns(true)} rows={find(team)} loading={!team && !error} empty={noMatch('No time off requests yet.')} />
       )}
 
       <RequestModal

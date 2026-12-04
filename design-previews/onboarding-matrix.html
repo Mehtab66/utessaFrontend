@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Onboarding matrix – demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{
+    --brand-50:#EDFBFC;--brand-600:#1E8E94;--brand-700:#187279;
+    --ink-950:#11143A;--navy:#1B1F4B;
+    --mist-25:#FAFBFE;--mist-50:#F4F5FA;--mist-100:#ECEEF6;--mist-200:#DEE1EE;--mist-300:#C6CADF;--mist-500:#727799;--mist-600:#5A5F85;--mist-700:#464A6E;
+    --green-50:#ECFDF3;--green-700:#067647;--blue-50:#EFF4FF;--blue-700:#175CD3;--red-700:#B42318;--amber-50:#FFFAEB;--amber-700:#B54708;--gray-50:#F2F4F7;--gray-600:#475467;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Figtree,"Segoe UI",system-ui,sans-serif;background:var(--mist-50);color:var(--navy);font-size:14px}
+  main{max-width:1180px;margin:0 auto;padding:26px 28px 80px}
+  h1{margin:0;font-weight:600;font-size:22px;color:var(--ink-950)}
+  .sub{margin:4px 0 18px;color:var(--mist-600);font-size:13.5px}
+  .note{border:1px dashed var(--mist-300);background:#fff;border-radius:5px;padding:10px 14px;font-size:12.5px;color:var(--mist-700);margin-bottom:22px;line-height:1.6}
+  .note b{color:var(--ink-950)}
+  .cap{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--mist-500);margin:0 0 8px}
+  .cap b{color:var(--ink-950)}
+  .block{margin-bottom:34px}
+
+  .ph{background:#fff;border:1px solid var(--mist-200);border-radius:5px;padding:16px 18px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+  .ph h2{margin:0;font-size:20px;font-weight:600;color:var(--ink-950)}
+  .ph p{margin:4px 0 0;font-size:13px;color:var(--mist-600);max-width:620px}
+  .btn{height:34px;padding:0 14px;border-radius:5px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;border:1px solid var(--mist-300);background:#fff;color:var(--navy);white-space:nowrap}
+  .btn.p{background:var(--brand-600);border-color:var(--brand-600);color:#fff}
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--mist-200);margin-bottom:12px}
+  .tabs span{padding:9px 14px;font-size:13.5px;color:var(--mist-600);font-weight:500;position:relative}
+  .tabs span.on{color:var(--ink-950);font-weight:600}
+  .tabs span.on:after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;background:var(--brand-600)}
+  .tb{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+  .search{flex:1;height:36px;border:1px solid var(--mist-200);background:#fff;border-radius:5px;padding:0 12px;display:flex;align-items:center;color:var(--mist-500);font-size:13px}
+  .filter{height:36px;border:1px solid var(--mist-200);background:#fff;border-radius:5px;padding:0 12px;display:flex;align-items:center;font-size:13px;color:var(--mist-700)}
+  .seg{display:inline-flex;border:1px solid var(--mist-200);border-radius:5px;background:#fff;padding:3px;gap:2px}
+  .seg span{padding:6px 12px;border-radius:5px;font-size:13px;font-weight:500;color:var(--mist-600);white-space:nowrap;cursor:pointer}
+  .seg span.on{background:var(--brand-50);color:var(--brand-700);font-weight:600}
+  .new{outline:2px solid #FFD23F;outline-offset:2px;border-radius:5px}
+
+  .tw{background:#fff;border:1px solid var(--mist-200);border-radius:5px;overflow:hidden}
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;text-align:left}
+  th{background:var(--mist-25);font-size:12px;font-weight:600;color:var(--mist-600);padding:9px 8px;border-bottom:1px solid var(--mist-200);border-right:1px solid var(--mist-100);vertical-align:bottom}
+  th.step{width:92px;min-width:92px;text-align:center;line-height:1.25;font-size:11.5px}
+  td{padding:8px 10px;border-bottom:1px solid var(--mist-100);border-right:1px solid var(--mist-100);font-size:13.5px}
+  td.c{text-align:center}
+  td.name{white-space:nowrap;font-weight:600;color:var(--ink-950)}
+  td.name small{display:block;font-weight:400;font-size:12px;color:var(--mist-500)}
+  td.prog{white-space:nowrap;font-size:12.5px;color:var(--mist-700);min-width:120px}
+  .bar{height:6px;border-radius:5px;background:var(--mist-100);margin-top:4px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--brand-600)}
+  .newcol{background:#FFFBEA}
+  .pill{display:inline-flex;min-width:28px;justify-content:center;padding:2px 7px;border-radius:5px;font-size:12px;font-weight:600;cursor:pointer}
+  .g{background:var(--green-50);color:var(--green-700)} .b{background:var(--blue-50);color:var(--blue-700)} .a{background:var(--amber-50);color:var(--amber-700)} .x{background:var(--gray-50);color:var(--gray-600)}
+  .soon{box-shadow:inset 0 0 0 1.5px var(--amber-700)} .over{box-shadow:inset 0 0 0 1.5px var(--red-700)}
+  .plus{color:var(--mist-300);font-weight:600;font-size:12px;padding:2px 8px;border-radius:5px;cursor:pointer}
+  .plus:hover{background:var(--brand-50);color:var(--brand-700)}
+  .foot{border-top:1px solid var(--mist-200);padding:8px 12px;font-size:12px;color:var(--mist-600)}
+  .key{padding:0 4px;border-radius:5px}
+  #tip{position:fixed;pointer-events:none;background:var(--ink-950);color:#fff;font-size:12px;padding:6px 9px;border-radius:5px;display:none;max-width:280px;line-height:1.45;z-index:9}
+</style>
+</head>
+<body>
+<main>
+  <h1>Staff trackers: “By staff and step” matrix</h1>
+  <p class="sub">Demo only. Yellow outline / yellow background = what's new. Hover a box to see its details.</p>
+
+  <div class="note">
+    <b>How it works.</b> The <b>Onboarding checklist</b> tracker gets a second view, <b>By staff and step</b>: staff down the side, each checklist step across the top,
+    and each box shows that step's status. Click a box to open the row; click <b>+</b> to add that step for that person (step and person filled in).
+    A box gets an <b>amber outline</b> when its due date is within 7 days and a <b>red outline</b> when it's overdue and not done.
+    The last column shows each person's progress. The matrix only appears on checklist-style trackers (a list of steps plus a status),
+    so <b>Performance evaluations</b> keeps its normal list. The current list stays as the <b>List</b> view.
+  </div>
+
+  <div class="block">
+    <div class="ph">
+      <div><h2>Onboarding &amp; reviews</h2><p>New-hire checklists and performance evaluations for every staff member. Overdue steps and review dates show on Compliance.</p></div>
+      <div style="display:flex;gap:8px"><span class="btn">Manage trackers</span><span class="btn p">Add to Onboarding checklist</span></div>
+    </div>
+    <div class="tabs"><span class="on">Onboarding checklist</span><span>Performance evaluations</span></div>
+    <div class="tb">
+      <div class="search">Search staff member or step…</div>
+      <div class="filter">Status: Anyone ▾</div>
+      <div class="seg new"><span class="on">By staff and step</span><span>List</span></div>
+    </div>
+    <div class="tw">
+      <div class="scroll"><table><thead><tr id="h"></tr></thead><tbody id="b"></tbody></table></div>
+      <div class="foot">✓ done · … in progress · ! waiting on employee · — not started ·
+        <span class="key soon">amber</span> due within 7 days · <span class="key over">red</span> overdue · + add this step</div>
+    </div>
+  </div>
+</main>
+<div id="tip"></div>
+<script>
+  const steps = ['Offer letter signed', 'I-9 and W-4 complete', 'Background check cleared', 'Badge and keys issued', 'Computer and system logins', 'HIPAA training', 'OSHA / bloodborne pathogens training', 'Job shadowing complete', '30-day check-in']
+  const staff = [
+    ['Maria Gomez', 'Medical assistant', ['D', 'D', 'D', 'D', 'D', 'D', 'D', 'P', 'N']],
+    ['Kevin Brooks', 'Front desk', ['D', 'D', 'W', 'Po', 'N', 'Ns', '', '', '']],
+    ['Priya Shah', 'Billing specialist', ['D', 'D', 'D', 'D', 'D', 'D', 'D', 'D', 'D']],
+    ['Lucas Meyer', 'Medical assistant', ['D', 'Po', '', '', '', '', '', '', '']],
+    ['Hana Ito', 'Nurse (RN)', ['D', 'D', 'D', 'P', 'D', 'Ns', 'N', '', '']],
+  ]
+  const S = {
+    D: ['✓', 'g', 'Done', ''], P: ['…', 'b', 'In progress', ''], Po: ['…', 'b over', 'In progress', ' · was due Nov 28, 2026'],
+    W: ['!', 'a', 'Waiting on employee', ''], N: ['—', 'x', 'Not started', ''], Ns: ['—', 'x soon', 'Not started', ' · due Dec 8, 2026'],
+  }
+  document.getElementById('h').innerHTML = '<th>Staff member</th>' + steps.map((s) => `<th class="step">${s}</th>`).join('') + '<th class="newcol">Progress</th>'
+  document.getElementById('b').innerHTML = staff.map(([n, role, row]) => {
+    const done = row.filter((k) => k === 'D').length
+    return `<tr><td class="name">${n}<small>${role}</small></td>${row.map((k, i) => {
+      if (!k) return `<td class="c"><span class="plus" data-tip="Add “${steps[i]}” for ${n}">+</span></td>`
+      const [sym, tone, label, due] = S[k]
+      return `<td class="c"><span class="pill ${tone}" data-tip="${steps[i]}: ${label}${due} · owner HR">${sym}</span></td>`
+    }).join('')}<td class="prog newcol">${done} of ${steps.length} done<div class="bar"><i style="width:${Math.round(done / steps.length * 100)}%"></i></div></td></tr>`
+  }).join('')
+  const tip = document.getElementById('tip')
+  document.addEventListener('mouseover', (e) => { const t = e.target.closest('[data-tip]'); if (!t) { tip.style.display = 'none'; return } tip.textContent = t.dataset.tip; tip.style.display = 'block'; const r = t.getBoundingClientRect(); tip.style.left = r.left + 'px'; tip.style.top = (r.bottom + 6) + 'px' })
+</script>
+</body>
+</html>

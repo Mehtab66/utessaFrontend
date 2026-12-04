@@ -18,40 +18,94 @@ export const ROLE_META = {
   MEMBER: { id: 'MEMBER', label: 'Team member', group: 'front' },
 }
 
-/** Permission keys → which nav modules they unlock */
+/*
+ * Built-in defaults only. The real list comes from the server (practice "Roles and permissions"
+ * settings) through setSessionPermissions / setPracticeRolePermissions below; these mirror the
+ * backend PermissionCatalog defaults so the menu is right before the server answers.
+ */
+const CRM_PAGES = ['crmdash', 'calls', 'patients', 'recalls', 'referrals', 'opportunities', 'appointments', 'crmtasks']
+const OPS_ALL = ['creds', 'staff', 'vendors', 'docvault', 'resources', 'training', 'inventory']
+const MKT_ALL = ['leads', 'cms', 'email', 'social', 'agents']
+const ALWAYS = ['dash', 'inbox']
+const OWNER_ADMIN_ONLY = ['settings', 'billing', 'team', 'access', 'setup', 'voip', 'mail', 'mobile', 'brand']
+const EVERYTHING = [...CRM_PAGES, ...OPS_ALL, ...MKT_ALL, 'timeclock', 'tcadmin', 'crmadmin']
+const BASIC = ['resources', 'training', 'inventory', 'timeclock']
 const PERMS = {
-  OWNER: [
-    'dash', 'inbox',
-    'creds', 'staff', 'vendors', 'docvault', 'resources', 'training', 'timeclock', 'tcadmin', 'inventory',
-    'patients', 'noshows', 'crmadmin',
-    'leads', 'cms', 'email', 'social', 'agents',
-    'setup', 'voip', 'mail', 'mobile', 'brand', 'access',
-  ],
-  ADMIN: [
-    'dash', 'inbox',
-    'creds', 'staff', 'vendors', 'docvault', 'resources', 'training', 'timeclock', 'tcadmin', 'inventory',
-    'patients', 'noshows', 'crmadmin',
-    'leads', 'cms', 'email', 'social', 'agents',
-    'setup', 'voip', 'mail', 'mobile', 'brand', 'access',
-  ],
-  MANAGER: [
-    'dash', 'inbox',
-    'creds', 'staff', 'vendors', 'docvault', 'resources', 'training', 'timeclock', 'tcadmin', 'inventory',
-    'patients', 'noshows', 'crmadmin',
-    'leads', 'cms', 'email', 'social', 'agents',
-  ],
-  FRONT: ['dash', 'inbox', 'patients', 'noshows', 'resources', 'training', 'inventory', 'timeclock'],
-  CLINICAL: ['dash', 'inbox', 'patients', 'resources', 'training', 'inventory', 'timeclock'],
-  PROVIDER: ['dash', 'inbox', 'patients', 'resources', 'training', 'inventory', 'timeclock'],
-  BILLING: ['dash', 'inbox', 'resources', 'training', 'inventory', 'timeclock'],
-  OUTREACH: ['dash', 'inbox', 'leads', 'cms', 'email', 'social', 'agents', 'resources', 'training', 'inventory', 'timeclock'],
-  HR: ['dash', 'inbox', 'creds', 'staff', 'docvault', 'resources', 'training', 'inventory', 'timeclock', 'tcadmin'],
-  MEMBER: ['dash', 'inbox', 'resources', 'training', 'inventory', 'timeclock'],
+  OWNER: [...ALWAYS, ...EVERYTHING, ...OWNER_ADMIN_ONLY],
+  ADMIN: [...ALWAYS, ...EVERYTHING, ...OWNER_ADMIN_ONLY],
+  MANAGER: [...ALWAYS, ...CRM_PAGES, ...OPS_ALL, ...MKT_ALL, 'timeclock', 'tcadmin', 'crmadmin'],
+  FRONT: [...ALWAYS, ...CRM_PAGES, ...BASIC],
+  CLINICAL: [...ALWAYS, ...CRM_PAGES, ...BASIC],
+  PROVIDER: [...ALWAYS, ...CRM_PAGES, ...BASIC],
+  BILLING: [...ALWAYS, ...BASIC],
+  OUTREACH: [...ALWAYS, ...MKT_ALL, ...BASIC],
+  HR: [...ALWAYS, 'creds', 'staff', 'docvault', ...BASIC, 'tcadmin'],
+  MEMBER: [...ALWAYS, ...BASIC],
+}
+
+/* Practice settings from the server: the signed-in role's list, and (for owner/admin screens) every role's. */
+let sessionPerms = null
+let practicePerms = null
+
+/** Called by AuthContext with /auth/me: what the signed-in person's role may use. */
+export function setSessionPermissions(role, permissions) {
+  sessionPerms = role && Array.isArray(permissions) && permissions.length ? { role: normalizeRole(role), set: new Set(permissions) } : null
+}
+
+/* The practice's role list (built-in roles and roles it added), from /team/roles. */
+let practiceRoles = null
+
+/** Default icon of each built-in role (the practice can change it in Customize roles). */
+export const ROLE_ICON = {
+  OWNER: 'shield', ADMIN: 'settings', MANAGER: 'building', FRONT: 'phone', CLINICAL: 'heartUser',
+  PROVIDER: 'stethoscope', BILLING: 'creditCard', OUTREACH: 'megaphone', HR: 'users', MEMBER: 'user',
+}
+
+/** Called by the Team page with /team/roles: every role in this practice, its name, icon and pages. */
+export function setPracticeRolePermissions(rows) {
+  if (!Array.isArray(rows)) { practicePerms = null; practiceRoles = null; return }
+  practicePerms = Object.fromEntries(rows.map((r) => {
+    const extra = r.role === 'OWNER' || r.role === 'ADMIN' ? OWNER_ADMIN_ONLY : []
+    return [r.role, new Set([...ALWAYS, ...r.permissions, ...extra])]
+  }))
+  practiceRoles = rows.map((r) => ({
+    key: r.role, name: r.label, icon: r.icon || ROLE_ICON[r.role] || 'user', builtIn: r.builtIn !== false,
+    hidden: !!r.hidden, locked: !!r.locked,
+  }))
+}
+
+/** The practice's roles in its order (built-in defaults until the server answers). */
+export function practiceRoleList() {
+  return practiceRoles || Object.keys(ROLE_META).map((k) => ({
+    key: k, name: k === 'OWNER' ? 'Owner' : ROLE_META[k].label, icon: ROLE_ICON[k], builtIn: true, hidden: false, locked: k === 'OWNER',
+  }))
+}
+
+/** Roles an owner or admin can give out now: every role except owner and hidden ones. */
+export function assignableRoles() {
+  return practiceRoleList().filter((r) => !r.locked && !r.hidden)
+}
+
+function findPracticeRole(key) {
+  if (!practiceRoles || key == null) return null
+  const k = String(key)
+  return practiceRoles.find((r) => r.key === k) || practiceRoles.find((r) => r.key.toUpperCase() === k.toUpperCase()) || null
+}
+
+export function roleIcon(role) {
+  return findPracticeRole(role)?.icon || ROLE_ICON[normalizeRole(role)] || 'user'
 }
 
 const FEATURE_SERVICE = {
   dash: null,
   inbox: null,
+  crmdash: 'crm',
+  calls: 'crm',
+  recalls: 'crm',
+  referrals: 'crm',
+  opportunities: 'crm',
+  appointments: 'crm',
+  crmtasks: 'crm',
   creds: 'ops',
   staff: 'ops',
   vendors: 'ops',
@@ -75,6 +129,7 @@ const FEATURE_SERVICE = {
   mobile: null,
   brand: null,
   access: null,
+  team: null,
 }
 
 function normalizeEnabledServices(enabledServices) {
@@ -162,6 +217,23 @@ export function isModuleEnabled(enabledServices, moduleId) {
   return enabledModuleIds(enabledServices).includes(moduleId)
 }
 
+/** Can this role invite people, change roles and remove access? Mirrors backend RoleGuard "team". */
+export function canManageTeam(role) {
+  return permissionsFor(role).has('team')
+}
+
+/** Roles an owner or admin can hand out (nobody can give away the owner role). */
+export const ASSIGNABLE_ROLES = Object.keys(ROLE_META).filter((r) => r !== 'OWNER')
+
+/**
+ * Strict role-based access for a page: the role must hold the permission AND the practice must
+ * have the module turned on. A module id (crm/ops/mkt/tc) used as a permission only checks the module.
+ */
+export function canOpen(role, enabledServices, perm) {
+  if (MODULE_BY_ID[perm]) return isModuleEnabled(enabledServices, perm)
+  return permissionsFor(role).has(perm) && serviceAllowed(enabledServices, perm)
+}
+
 /** Can this role turn modules on/off? Mirrors backend RoleGuard "settings". */
 export function canManageModules(role) {
   return ['OWNER', 'ADMIN'].includes(normalizeRole(role))
@@ -186,19 +258,19 @@ export const NAV_SECTIONS = [
   {
     title: 'CRM',
     items: [
-      { id: 'crm-dashboard', label: 'Dashboard', to: '/app/crm', perm: 'patients', service: 'crm' },
-      { id: 'crm-call-desk', label: 'Calls', to: '/app/crm/call-desk', perm: 'patients', service: 'crm' },
-      { id: 'crm-phone', label: 'Phone', to: '/app/crm/phone', perm: 'patients', service: 'crm' },
+      { id: 'crm-dashboard', label: 'Dashboard', to: '/app/crm', perm: 'crmdash', service: 'crm' },
+      { id: 'crm-call-desk', label: 'Calls', to: '/app/crm/call-desk', perm: 'calls', service: 'crm' },
+      { id: 'crm-phone', label: 'Phone', to: '/app/crm/phone', perm: 'calls', service: 'crm' },
       { id: 'crm-leads', label: 'Patient leads', to: '/app/crm/leads', perm: 'patients', service: 'crm' },
       { id: 'crm-patients', label: 'Patients', to: '/app/crm/patients', perm: 'patients', service: 'crm' },
-      { id: 'crm-recalls', label: 'No-shows & cancellations', to: '/app/crm/recalls', perm: 'patients', service: 'crm' },
-      { id: 'crm-referrals', label: 'Referrals', to: '/app/crm/referrals', perm: 'patients', service: 'crm' },
-      { id: 'crm-opportunities', label: 'Opportunities', to: '/app/crm/opportunities', perm: 'patients', service: 'crm' },
-      { id: 'crm-appointments', label: 'Appointments', to: '/app/crm/appointments', perm: 'patients', service: 'crm' },
-      { id: 'crm-tasks', label: 'Tasks', to: '/app/crm/tasks', perm: 'patients', service: 'crm' },
-      { id: 'crm-call-analytics', label: 'Call analytics', to: '/app/crm/call-analytics', perm: 'patients', service: 'crm' },
-      { id: 'crm-targets', label: 'Targets & quotas', to: '/app/crm/targets-quotas', perm: 'patients', service: 'crm' },
-      { id: 'crm-integrations', label: 'Integrations', to: '/app/crm/integrations', perm: 'patients', service: 'crm' },
+      { id: 'crm-recalls', label: 'No-shows & cancellations', to: '/app/crm/recalls', perm: 'recalls', service: 'crm' },
+      { id: 'crm-referrals', label: 'Referrals', to: '/app/crm/referrals', perm: 'referrals', service: 'crm' },
+      { id: 'crm-opportunities', label: 'Opportunities', to: '/app/crm/opportunities', perm: 'opportunities', service: 'crm' },
+      { id: 'crm-appointments', label: 'Appointments', to: '/app/crm/appointments', perm: 'appointments', service: 'crm' },
+      { id: 'crm-tasks', label: 'Tasks', to: '/app/crm/tasks', perm: 'crmtasks', service: 'crm' },
+      { id: 'crm-call-analytics', label: 'Call analytics', to: '/app/crm/call-analytics', perm: 'calls', service: 'crm' },
+      { id: 'crm-targets', label: 'Targets & quotas', to: '/app/crm/targets-quotas', perm: 'crmdash', service: 'crm' },
+      { id: 'crm-integrations', label: 'Integrations', to: '/app/crm/integrations', perm: 'calls', service: 'crm' },
     ],
   },
   {
@@ -246,16 +318,23 @@ export const NAV_SECTIONS = [
 ]
 
 export function normalizeRole(role) {
+  const custom = findPracticeRole(role)
+  if (custom && !custom.builtIn) return custom.key
   const key = String(role || 'MEMBER').toUpperCase()
   return ROLE_META[key] ? key : 'MEMBER'
 }
 
 export function roleLabel(role) {
+  const r = findPracticeRole(role)
+  if (r) return r.name
   return ROLE_META[normalizeRole(role)]?.label || 'Team member'
 }
 
 export function permissionsFor(role) {
-  return new Set(PERMS[normalizeRole(role)] || PERMS.MEMBER)
+  const r = normalizeRole(role)
+  if (sessionPerms && sessionPerms.role === r) return sessionPerms.set
+  if (practicePerms && practicePerms[r]) return practicePerms[r]
+  return new Set(PERMS[r] || PERMS.MEMBER)
 }
 
 export function navForRole(role, enabledServices = []) {

@@ -151,7 +151,13 @@ export default function LoginPage() {
         />
       </aside>
 
-      <style>{`
+      <style>{AUTH_STYLES}</style>
+    </div>
+  )
+}
+
+/** Shared look of the sign-in style pages (also used by the invite accept page). */
+export const AUTH_STYLES = `
         .auth-shell {
           display: grid;
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -238,7 +244,7 @@ export default function LoginPage() {
           height: 52px;
           padding: 0 14px 0 46px;
           border: 1px solid #DCE8FA;
-          border-radius: 10px;
+          border-radius: 5px;
           background: #EEF4FD;
           color: #11143A;
           font-family: var(--font-sans);
@@ -310,7 +316,7 @@ export default function LoginPage() {
           height: 52px;
           margin-top: 14px;
           border: 0;
-          border-radius: 8px;
+          border-radius: 5px;
           background: #1B1F4B;
           color: white;
           font-family: var(--font-sans);
@@ -342,7 +348,7 @@ export default function LoginPage() {
           flex-direction: column;
           justify-content: flex-end;
           overflow: hidden;
-          border-radius: 24px;
+          border-radius: 5px;
           min-height: 560px;
           background: #11143A;
           box-shadow:
@@ -436,7 +442,4 @@ export default function LoginPage() {
             min-height: 420px;
           }
         }
-      `}</style>
-    </div>
-  )
-}
+      `

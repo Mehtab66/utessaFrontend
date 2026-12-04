@@ -32,7 +32,7 @@ const DEFAULT_WIDGETS = WIDGETS.map((w) => w.id)
 const MODULE_KPIS = {
   crm: [
     { key: 'leads', field: 'activePatientLeads', label: 'Open patient leads', to: '/app/crm/leads', perm: 'patients' },
-    { key: 'followups', field: 'openLeadFollowUps', label: 'Leads awaiting contact', to: '/app/crm/tasks', perm: 'patients' },
+    { key: 'followups', field: 'openLeadFollowUps', label: 'Leads awaiting contact', to: '/app/crm/tasks', perm: 'crmtasks' },
   ],
   ops: [
     { key: 'providers', field: 'providerCount', label: 'Providers registered', to: '/app/providers', perm: 'creds' },
@@ -43,7 +43,7 @@ const MODULE_KPIS = {
 }
 
 const ACTIONS = [
-  { to: '/app/crm/call-desk', label: 'Take a patient call', icon: 'phoneIn', module: 'crm', perm: 'patients' },
+  { to: '/app/crm/call-desk', label: 'Take a patient call', icon: 'phoneIn', module: 'crm', perm: 'calls' },
   { to: '/app/crm/leads?new=1', label: 'Add a patient lead', icon: 'userPlus', module: 'crm', perm: 'patients' },
   { to: '/app/providers', label: 'Register a provider', icon: 'stethoscope', module: 'ops', perm: 'creds' },
   { to: '/app/staff', label: 'Add staff member', icon: 'userPlus', module: 'ops', perm: 'staff' },
@@ -122,7 +122,7 @@ export default function HomePage() {
   return (
     <div className="mx-auto w-full max-w-[1180px] pb-6">
       {!user?.emailVerified && (
-        <div className="mb-5 rounded-[16px] border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-700">
+        <div className="mb-5 rounded-[5px] border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-700">
           <b>Verify your email</b> to unlock patient-information features for this practice.
         </div>
       )}
@@ -156,7 +156,7 @@ export default function HomePage() {
       </div>
 
       {editing && (
-        <div className="mb-6 flex items-center gap-3 rounded-[16px] border border-dashed border-brand-200 bg-mist-25 px-4 py-3 text-[13px] text-mist-600">
+        <div className="mb-6 flex items-center gap-3 rounded-[5px] border border-dashed border-brand-200 bg-mist-25 px-4 py-3 text-[13px] text-mist-600">
           <Icon name="info" className="h-4 w-4 shrink-0 text-brand-700" />
           Use the eye button on each card to show or hide it. Hidden cards are dimmed while you edit and disappear when you are done.
         </div>
@@ -172,7 +172,7 @@ export default function HomePage() {
           <Widget key={m.id} {...wprops('overview')} icon={m.icon} title={`${m.name} overview`} right={<Link to={m.home} className="text-[14px] text-mist-600 no-underline hover:text-ink-950">Open {m.name} →</Link>}>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
               {kpis.map((k) => (
-                <Link key={k.key} to={k.to} className="group rounded-[16px] border border-mist-200 bg-white p-4 no-underline transition hover:border-brand-200">
+                <Link key={k.key} to={k.to} className="group rounded-[5px] border border-mist-200 bg-white p-4 no-underline transition hover:border-brand-200">
                   <div className="font-mono text-[28px] font-semibold tracking-[-0.04em] text-ink-950">
                     {loading && summary == null ? '—' : (summary?.[k.field] ?? 0)}
                   </div>
@@ -192,7 +192,7 @@ export default function HomePage() {
                 <MiniStat label="Due today" value={ws?.dueToday} />
                 <MiniStat label="Overdue" value={ws?.overdue} danger={ws?.overdue > 0} />
               </div>
-              <div className="rounded-[16px] border border-mist-200">
+              <div className="rounded-[5px] border border-mist-200">
                 {(ws?.myTasks || []).length ? (
                   <ul className="m-0 list-none p-0">
                     {ws.myTasks.map((t) => (
@@ -224,7 +224,7 @@ export default function HomePage() {
                 {ws.upcomingEvents.map((e) => {
                   const d = new Date(e.startsAt)
                   return (
-                    <li key={e.id} className="flex items-center gap-3 rounded-[16px] border border-mist-200 p-3">
+                    <li key={e.id} className="flex items-center gap-3 rounded-[5px] border border-mist-200 p-3">
                       <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-mist-50 leading-none">
                         <span className="text-[12px] font-semibold text-danger-600">{d.toLocaleDateString([], { month: 'short' })}</span>
                         <span className="text-[17px] font-bold text-ink-950">{d.getDate()}</span>
@@ -238,7 +238,7 @@ export default function HomePage() {
                 })}
               </ul>
             ) : (
-              <div className="overflow-hidden rounded-[16px] border border-mist-200">
+              <div className="overflow-hidden rounded-[5px] border border-mist-200">
                 <div className="grid md:grid-cols-[1fr_300px]">
                   <Promo
                     title="Keep the whole practice in sync"
@@ -277,7 +277,7 @@ export default function HomePage() {
             <Widget {...wprops('actions')} icon="sparkles" title="Quick actions">
               <div className="grid gap-2 sm:grid-cols-2">
                 {actions.map((a) => (
-                  <Link key={a.label} to={a.to} className="group flex items-center gap-3 rounded-[14px] border border-mist-200 px-3 py-2.5 text-sm font-semibold text-ink-950 no-underline transition hover:border-brand-200 hover:bg-mist-25">
+                  <Link key={a.label} to={a.to} className="group flex items-center gap-3 rounded-[5px] border border-mist-200 px-3 py-2.5 text-sm font-semibold text-ink-950 no-underline transition hover:border-brand-200 hover:bg-mist-25">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
                       <Icon name={a.icon} className="h-4 w-4" />
                     </span>
@@ -296,7 +296,7 @@ export default function HomePage() {
             {(ws?.announcements || []).length ? (
               <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-3">
                 {ws.announcements.map((a) => (
-                  <li key={a.id} className={`rounded-[16px] border p-4 ${a.category === 'URGENT' ? 'border-danger-200 bg-danger-50' : 'border-mist-200'}`}>
+                  <li key={a.id} className={`rounded-[5px] border p-4 ${a.category === 'URGENT' ? 'border-danger-200 bg-danger-50' : 'border-mist-200'}`}>
                     <p className="m-0 flex items-center gap-1.5 text-[12px] font-semibold text-mist-500">
                       {a.pinned && <Icon name="pin" className="h-3 w-3 text-brand-700" />}{a.category.toLowerCase()} · {timeAgo(a.createdAt)}
                     </p>
@@ -307,7 +307,7 @@ export default function HomePage() {
                 ))}
               </ul>
             ) : (
-              <div className="rounded-[16px] border border-mist-200">
+              <div className="rounded-[5px] border border-mist-200">
                 <Promo title="Share updates with everyone" text="Post schedule changes, policy reminders and team wins. Everyone sees them here and on the Team board." cta="Post an update" to="/app/board?new=1" />
               </div>
             )}
@@ -319,7 +319,7 @@ export default function HomePage() {
           <Widget {...wprops('discover')} icon="apps" title="Discover modules" right={<Link to="/app/modules" className="text-[14px] text-mist-600 no-underline hover:text-ink-950">Apps & modules →</Link>}>
             <div className="grid gap-3 md:grid-cols-3">
               {otherModules.map((m) => (
-                <Link key={m.id} to="/app/modules" className="flex items-start gap-3 rounded-[16px] border border-mist-200 p-4 no-underline transition hover:border-brand-200">
+                <Link key={m.id} to="/app/modules" className="flex items-start gap-3 rounded-[5px] border border-mist-200 p-4 no-underline transition hover:border-brand-200">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: `${m.accent}1F`, color: m.accent }}>
                     <Icon name={m.icon} className="h-[18px] w-[18px]" />
                   </span>
@@ -334,7 +334,7 @@ export default function HomePage() {
         )}
 
         {!editing && !shown.length && (
-          <div className="rounded-[20px] border border-dashed border-mist-200 px-6 py-14 text-center">
+          <div className="rounded-[5px] border border-dashed border-mist-200 px-6 py-14 text-center">
             <p className="m-0 text-[15px] font-semibold text-ink-950">Your Home is empty</p>
             <p className="m-0 mt-1 text-sm text-mist-500">Click <b>Edit dashboard</b> to bring cards back.</p>
           </div>
@@ -347,7 +347,7 @@ export default function HomePage() {
 /* Card frame used by every widget. In edit mode it shows a show/hide control and dims when hidden. */
 function Widget({ icon, title, right, children, editing, visible = true, onToggle }) {
   return (
-    <section className={`relative rounded-[20px] border bg-white p-5 transition md:p-6 ${editing ? (visible ? 'border-brand-200 ring-2 ring-brand-200/25' : 'border-dashed border-mist-200 opacity-50') : 'border-mist-200'}`}>
+    <section className={`relative rounded-[5px] border bg-white p-5 transition md:p-6 ${editing ? (visible ? 'border-brand-200 ring-2 ring-brand-200/25' : 'border-dashed border-mist-200 opacity-50') : 'border-mist-200'}`}>
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="m-0 flex items-center gap-2.5 text-[19px] font-semibold text-ink-950">
           <Icon name={icon} className="h-5 w-5 text-mist-600" />
@@ -381,7 +381,7 @@ function EyeIcon({ off }) {
 
 function MiniStat({ label, value, danger }) {
   return (
-    <Link to="/app/my-work" className="rounded-[14px] border border-mist-200 bg-mist-25 px-4 py-3 no-underline transition hover:border-brand-200">
+    <Link to="/app/my-work" className="rounded-[5px] border border-mist-200 bg-mist-25 px-4 py-3 no-underline transition hover:border-brand-200">
       <span className={`block font-mono text-[24px] font-semibold leading-none ${danger ? 'text-danger-600' : 'text-ink-950'}`}>{value ?? '—'}</span>
       <span className="mt-1 block text-[12.5px] text-mist-500">{label}</span>
     </Link>

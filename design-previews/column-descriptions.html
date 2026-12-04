@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Column descriptions – demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{
+    --brand-50:#EDFBFC;--brand-400:#3CC1C8;--brand-600:#1E8E94;--brand-700:#187279;
+    --ink-950:#11143A;--navy:#1B1F4B;
+    --mist-25:#FAFBFE;--mist-50:#F4F5FA;--mist-100:#ECEEF6;--mist-200:#DEE1EE;--mist-300:#C6CADF;--mist-500:#727799;--mist-600:#5A5F85;--mist-700:#464A6E;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Figtree,"Segoe UI",system-ui,sans-serif;background:var(--mist-50);color:var(--navy);font-size:14px}
+  main{max-width:1180px;margin:0 auto;padding:26px 28px 80px}
+  h1{margin:0;font-weight:600;font-size:22px;color:var(--ink-950)}
+  .sub{margin:4px 0 18px;color:var(--mist-600);font-size:13.5px}
+  .note{border:1px dashed var(--mist-300);background:#fff;border-radius:5px;padding:10px 14px;font-size:12.5px;color:var(--mist-700);margin-bottom:20px;line-height:1.55}
+  .note b{color:var(--ink-950)}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-bottom:34px}
+  .cap{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--mist-500);margin:0 0 8px}
+  .cap b{color:var(--ink-950)}
+
+  /* the + list, same as the app */
+  .pop{width:380px;background:#fff;border:1px solid var(--mist-200);border-radius:5px;box-shadow:0 12px 32px -12px rgba(17,20,58,.28);overflow:hidden}
+  .tabs{display:flex;border-bottom:1px solid var(--mist-200);padding:0 8px}
+  .tabs span{flex:1;text-align:center;padding:12px 8px 10px;font-size:13px;color:var(--mist-600);font-weight:500;position:relative}
+  .tabs span.on{color:var(--ink-950);font-weight:600}
+  .tabs span.on:after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;background:var(--brand-600)}
+  .srch{padding:8px;border-bottom:1px solid var(--mist-200)}
+  .srch div{height:32px;border:1px solid var(--mist-200);border-radius:5px;padding:0 10px;font-size:13px;color:var(--mist-500);display:flex;align-items:center}
+  .list{max-height:470px;overflow:auto;padding:4px 0}
+  .list .lc{margin:0;padding:6px 12px 4px;font-size:12px;color:var(--mist-600)}
+  .row{display:flex;align-items:center;gap:10px;padding:6px 12px}
+  .row.locked{opacity:.6}
+  .cb{width:18px;height:18px;border-radius:4px;border:1.5px solid var(--mist-300);flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  .cb.on{background:var(--brand-600);border-color:var(--brand-600)}
+  .cb.on:after{content:"";width:9px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+  .ic{width:30px;height:30px;border-radius:5px;border:1px solid var(--mist-200);background:var(--mist-25);color:var(--mist-600);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .ic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .tx b{display:block;font-size:13px;font-weight:600;color:var(--ink-950)}
+  .tx span{display:block;font-size:11.5px;color:var(--mist-500)}
+  .tx span.new{color:var(--brand-700)}
+
+  /* review list */
+  h2{font-size:16px;font-weight:600;color:var(--ink-950);margin:0 0 4px}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  .card{background:#fff;border:1px solid var(--mist-200);border-radius:5px;overflow:hidden}
+  .card h3{margin:0;padding:10px 14px;font-size:13.5px;font-weight:600;color:var(--ink-950);background:var(--mist-25);border-bottom:1px solid var(--mist-200)}
+  .card table{width:100%;border-collapse:collapse}
+  .card td{padding:7px 14px;border-bottom:1px solid var(--mist-100);font-size:13px;vertical-align:top}
+  .card td:first-child{width:38%;font-weight:600;color:var(--ink-950);white-space:nowrap}
+  .card td:last-child{color:var(--mist-600)}
+  .card tr:last-child td{border-bottom:0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Descriptions for the existing columns</h1>
+  <p class="sub">Demo · Patient leads, the “+” list at the end of the column titles</p>
+
+  <div class="note">
+    <b>What changes:</b> every column that was already in a table gets the same one-line grey description the new columns have, and the right small icon
+    (person, date, status, number…) instead of the plain “T” on all of them. <b>Rules for the wording:</b> plain words, one short line, says what is
+    in the column, not how to use it. Nothing else changes: same list, same tabs, same checkboxes.
+  </div>
+
+  <div class="pair">
+    <div>
+      <p class="cap"><b>Now</b> · existing columns show only a name</p>
+      <div class="pop" id="before"></div>
+    </div>
+    <div>
+      <p class="cap"><b>After</b> · every column has a description and the right icon</p>
+      <div class="pop" id="after"></div>
+    </div>
+  </div>
+
+  <h2>Sample wording for other tables</h2>
+  <p class="sub">Every table gets the same treatment. A few examples so you can check the tone:</p>
+  <div class="grid" id="samples"></div>
+</main>
+
+<script>
+const ICONS = {
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+  number: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
+  date: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  status: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h6"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+}
+const icon = (t) => `<span class="ic"><svg viewBox="0 0 24 24">${ICONS[t] || ICONS.text}</svg></span>`
+
+// [label, type, description, shown, locked, isExisting]
+const LEADS = [
+  ['Lead', 'person', 'Name and phone, links to the record', 1, 1, 1],
+  ['Status', 'status', 'Where the lead is in the pipeline', 1, 0, 1],
+  ['Priority', 'status', 'High, normal or low', 1, 0, 1],
+  ['Source', 'status', 'How the lead found the practice', 1, 0, 1],
+  ['Interest', 'text', 'Service the lead asked about', 1, 0, 1],
+  ['Insurance', 'text', 'Insurance payer, with a tick when checked', 1, 0, 1],
+  ['Owner', 'person', 'Team member who follows up', 1, 0, 1],
+  ['Next follow-up', 'date', 'Next call date, red when overdue', 1, 0, 1],
+  ['Last contact', 'date', 'When someone last reached them', 1, 0, 1],
+  ['Created', 'date', 'Date the lead was added', 1, 0, 1],
+  ['MRN', 'number', 'Medical record number', 0, 0, 0],
+  ['DOB', 'date', 'Date of birth', 0, 0, 0],
+  ['Source detail', 'text', 'More about the source', 0, 0, 0],
+  ['Campaign', 'text', 'Marketing campaign', 0, 0, 0],
+]
+
+function pop(el, after) {
+  el.innerHTML = `
+    <div class="tabs"><span class="on">Lead details</span><span>Contact &amp; insurance</span></div>
+    <div class="srch"><div>Search columns…</div></div>
+    <div class="list">
+      <p class="lc">Status, source, owner and follow-up</p>
+      ${LEADS.map(([label, type, desc, shown, locked, existing]) => {
+        const showDesc = after || !existing
+        return `<div class="row${locked ? ' locked' : ''}">
+          <span class="cb${shown ? ' on' : ''}"></span>
+          ${icon(after || !existing ? type : 'text')}
+          <span class="tx"><b>${label}</b>${showDesc ? `<span class="${after && existing ? 'new' : ''}">${desc}</span>` : ''}</span>
+        </div>`
+      }).join('')}
+    </div>`
+}
+pop(document.getElementById('before'), false)
+pop(document.getElementById('after'), true)
+
+const SAMPLES = {
+  'Appointments': [
+    ['When', 'Date and start time'], ['Patient', 'Patient or lead, links to the record'], ['Type', 'New patient, follow-up and so on'],
+    ['Mode', 'In person or telehealth'], ['Provider', 'Provider seeing the patient'], ['Status', 'Booked, confirmed, showed, no-show…'], ['EHR', 'Sync status with the EHR'],
+  ],
+  'Opportunities': [
+    ['Opportunity', 'Name, links to the opportunity'], ['Patient / lead', 'Who it is for'], ['Service line', 'Service being sold'], ['Stage', 'Step in the pipeline'],
+    ['Value', 'Expected revenue'], ['Prob.', 'Chance it is won'], ['Decision', 'Expected close date'], ['Owner', 'Team member who owns it'],
+  ],
+  'Inventory · Supplies': [
+    ['Item', 'Name, SKU and maker'], ['Category', 'Kind of supply'], ['Location', 'Where it is stored'], ['On hand', 'Count now, flagged when low'],
+    ['Reorder / par', 'Reorder level and target level'], ['Unit price', 'Price per unit'], ['Vendor', 'Usual vendor'], ['Lot expires', 'Turns amber 60 days before, red when expired'],
+  ],
+  'Payroll export': [
+    ['Employee', 'Name and role'], ['Regular', 'Regular hours, in decimal'], ['Overtime', 'Overtime hours, in decimal'], ['Time off', 'Paid time off, in decimal'],
+    ['Total paid', 'Regular + overtime + time off'], ['Shifts', 'Number of shifts worked'], ['Timesheet', 'Approved, waiting or not sent'],
+  ],
+}
+document.getElementById('samples').innerHTML = Object.entries(SAMPLES).map(([name, rows]) => `
+  <div class="card"><h3>${name}</h3><table>${rows.map(([l, d]) => `<tr><td>${l}</td><td>${d}</td></tr>`).join('')}</table></div>`).join('')
+</script>
+</body>
+</html>

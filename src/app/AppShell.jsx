@@ -355,7 +355,7 @@ export default function AppShell() {
     /* RingCentral browser phone: calls ring anywhere in the app for CRM users */
     <RingCentralPhoneProvider enabled={canSearchCrm}>
     {/* Page shell — gray canvas */}
-    <div className="flex h-screen flex-col overflow-hidden bg-mist-50 text-ink-950">
+    <div className="flex h-screen flex-col overflow-hidden bg-canvas text-ink-950">
       {welcomeLoader && <DashboardLoader modules={enabledIds} onDone={finishWelcomeLoader} />}
       {!welcomeLoader && addLoader && (
         <DashboardLoader key={addLoader.modules.join(',')} mode="add" modules={addLoader.modules} existing={addLoader.existing} onDone={finishAddLoader} />
@@ -528,10 +528,10 @@ export default function AppShell() {
               <div className="menu-panel absolute right-0 top-12 z-50 w-60" role="menu">
                 <div className="border-b border-mist-100 px-4 py-3">
                   <p className="text-sm font-semibold text-ink-950">{user.fullName}</p>
-                  <p className="text-xs text-mist-500">{roleLabel(user.role)}</p>
+                  <p className="text-xs text-mist-500">{user.roleName || roleLabel(user.role)}</p>
                 </div>
                 <ul className="py-1">
-                  {[{ label: 'Team', icon: 'users', to: '/app/team' }, { label: 'Apps & modules', icon: 'apps', to: '/app/modules' }, { label: 'Billing', icon: 'creditCard', to: '/app/billing' }, { label: 'Settings', icon: 'settings', to: '/app/setup' }].map(item => (
+                  {[{ label: 'My profile', icon: 'user', to: '/app/profile' }, { label: 'Team', icon: 'users', to: '/app/team' }, { label: 'Apps & modules', icon: 'apps', to: '/app/modules' }, { label: 'Billing', icon: 'creditCard', to: '/app/billing' }, { label: 'Settings', icon: 'settings', to: '/app/setup' }].map(item => (
                     <li key={item.label} className="px-1.5">
                       <button type="button" role="menuitem" onClick={() => { setProfileOpen(false); navigate(item.to) }} className="menu-item">
                         <UiIcon name={item.icon} />
@@ -706,7 +706,7 @@ export default function AppShell() {
         )}
 
         {/* Page card — scrollable */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-mist-200 bg-white shadow-[var(--shadow-card)]">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-mist-200 bg-[#F8F9FC] shadow-[var(--shadow-card)]">
           <main className="min-w-0 flex-1 overflow-y-auto px-5 py-5">
             <Outlet />
           </main>
@@ -882,7 +882,7 @@ function RailItem({ label, accent = '#1E8E94', active, badge, onClick, children 
         className={`absolute -left-1.5 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-[var(--rail-accent)] transition-opacity ${active ? 'opacity-100' : 'opacity-0'}`}
       />
       <span
-        className={`flex h-[38px] w-[38px] items-center justify-center rounded-[11px] transition-all duration-150 ${
+        className={`flex h-[38px] w-[38px] items-center justify-center rounded-[5px] transition-all duration-150 ${
           active
             ? 'bg-[var(--rail-accent)] text-white shadow-[0_6px_14px_-6px_var(--rail-accent)]'
             : 'text-mist-600 group-hover:bg-[color-mix(in_srgb,var(--rail-accent)_12%,white)] group-hover:text-[var(--rail-accent)]'

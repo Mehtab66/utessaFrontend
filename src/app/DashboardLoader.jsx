@@ -87,15 +87,15 @@ function ModuleNav({ groups, id }) {
   return (
     <div className="db-card db-nav" data-mod={id} data-fly="" data-from="left">
       <P className="db-nav-head">
-        <div className="db-row"><Sk w="24px" h="24px" r="8px" /><div className="db-stack"><Sk w="50%" h="8px" /><Sk w="75%" h="6px" /></div></div>
+        <div className="db-row"><Sk w="24px" h="24px" r="5px" /><div className="db-stack"><Sk w="50%" h="8px" /><Sk w="75%" h="6px" /></div></div>
       </P>
-      <P><Sk w="100%" h="22px" r="7px" /></P>
+      <P><Sk w="100%" h="22px" r="5px" /></P>
       {groups.map((count, g) => (
         <div key={g} className="db-nav-group">
           <P className="db-nav-title"><Sk w={`${40 + g * 8}%`} h="8px" /></P>
           {Array.from({ length: count }, (_, i) => (
             <P key={i} className={`db-nav-item ${g === 0 && i === 1 ? 'is-on' : ''}`}>
-              <div className="db-row" style={{ height: '100%' }}><Sk w="12px" h="12px" r="4px" /><Sk w={`${45 + ((n++ * 17) % 35)}%`} h="6px" /></div>
+              <div className="db-row" style={{ height: '100%' }}><Sk w="12px" h="12px" r="5px" /><Sk w={`${45 + ((n++ * 17) % 35)}%`} h="6px" /></div>
             </P>
           ))}
         </div>
@@ -107,7 +107,7 @@ function ModuleNav({ groups, id }) {
 const ROW_W = [[62, 44], [78, 50], [55, 38], [70, 46], [48, 40], [66, 52]]
 function Cell({ kind, r }) {
   const [a, b] = ROW_W[r % ROW_W.length]
-  if (kind === 'chk') return <Sk w="12px" h="12px" r="4px" />
+  if (kind === 'chk') return <Sk w="12px" h="12px" r="5px" />
   if (kind === 'lead') return <><Sk w="20px" h="20px" r="50%" /><div className="db-stack"><Sk w={`${a}%`} h="8px" /><Sk w={`${b}%`} h="6px" /></div></>
   if (kind === 'tone') return <><Sk w="7px" h="7px" r="50%" /><Sk w={`${a}%`} h="7px" /></>
   if (kind === 'owner') return <Sk w={`${b + 30}%`} h="7px" />
@@ -120,27 +120,27 @@ function LeadsPage() {
       <div className="db-hrow"><P><Sk w="140px" h="8px" /></P></div>
       <div className="db-hrow">
         <P>
-          <div className="db-row"><Sk w="130px" h="15px" /><Sk w="46px" h="15px" r="7px" /></div>
+          <div className="db-row"><Sk w="130px" h="15px" /><Sk w="46px" h="15px" r="5px" /></div>
           <Sk w="220px" h="6px" style={{ marginTop: 8, maxWidth: '100%' }} />
         </P>
         <div className="db-row">
-          <P from="right" className="db-hide-sm"><Sk w="58px" h="24px" r="8px" /></P>
-          <P from="right" className="db-hide-sm"><Sk w="66px" h="24px" r="8px" /></P>
-          <P from="right"><Sk w="74px" h="24px" r="8px" /></P>
+          <P from="right" className="db-hide-sm"><Sk w="58px" h="24px" r="5px" /></P>
+          <P from="right" className="db-hide-sm"><Sk w="66px" h="24px" r="5px" /></P>
+          <P from="right"><Sk w="74px" h="24px" r="5px" /></P>
         </div>
       </div>
       <div className="db-frow">
-        <P style={{ flex: '0 1 150px', minWidth: 50 }}><Sk w="100%" h="24px" r="8px" /></P>
+        <P style={{ flex: '0 1 150px', minWidth: 50 }}><Sk w="100%" h="24px" r="5px" /></P>
         {[76, 52, 48, 50, 54].map((w, i) => (
-          <P key={i} from="top" className={i ? 'db-hide-sm' : ''}><Sk w={`${w}px`} h="24px" r="8px" /></P>
+          <P key={i} from="top" className={i ? 'db-hide-sm' : ''}><Sk w={`${w}px`} h="24px" r="5px" /></P>
         ))}
         <span className="db-grow" />
-        <P from="right" className="db-hide-sm"><Sk w="64px" h="24px" r="8px" /></P>
+        <P from="right" className="db-hide-sm"><Sk w="64px" h="24px" r="5px" /></P>
       </div>
       <div className="db-table">
         {LEAD_COLS.map((c, i) => (
           <div key={i} className={`db-col ${c.sm ? 'db-hide-sm' : ''}`} data-col={i} data-fly="" style={{ flex: c.flex }}>
-            <div className="db-th">{c.label ? <Sk w={`${30 + ((i * 13) % 30)}%`} h="7px" /> : <Sk w="12px" h="12px" r="4px" />}</div>
+            <div className="db-th">{c.label ? <Sk w={`${30 + ((i * 13) % 30)}%`} h="7px" /> : <Sk w="12px" h="12px" r="5px" />}</div>
             {[0, 1, 2, 3, 4, 5].map((r) => (
               <div key={r} className={`db-td ${c.cell === 'tone' ? 'is-tone' : ''}`}><Cell kind={c.cell} r={r + i} /></div>
             ))}
@@ -156,7 +156,7 @@ function Block({ type, span, n }) {
   const Q = (props) => <Sk fly className="db-q" {...props} />
   const QRow = ({ children, className = 'db-row' }) => <div className={`${className} db-q`} data-fly="">{children}</div>
   let inner = null
-  if (type === 'kpi') inner = <><QRow><Sk w="18px" h="18px" r="6px" /><Sk w="55%" h="7px" /></QRow><Q w="70%" h="16px" style={{ marginTop: 12 }} /><Q w="42%" h="6px" style={{ marginTop: 8 }} /></>
+  if (type === 'kpi') inner = <><QRow><Sk w="18px" h="18px" r="5px" /><Sk w="55%" h="7px" /></QRow><Q w="70%" h="16px" style={{ marginTop: 12 }} /><Q w="42%" h="6px" style={{ marginTop: 8 }} /></>
   if (type === 'bars') inner = <><Q w="34%" h="8px" /><div className="db-bars">{BAR_SETS[n % 2].map((h, i) => <Q key={i} w="auto" h={`${h}%`} />)}</div></>
   if (type === 'list') inner = <><Q w="55%" h="8px" /><div className="db-list">{[70, 58, 76, 50].map((w, i) => <QRow key={i}><Sk w="18px" h="18px" r="50%" /><Sk w={`${w}%`} h="7px" /></QRow>)}</div></>
   if (type === 'table') inner = <><Q w="30%" h="8px" style={{ marginBottom: 8 }} />{[0, 1, 2, 3, 4].map((i) => <QRow key={i} className="db-tr"><Sk w="80%" h="7px" /><Sk w="65%" h="7px" /><Sk w="55%" h="7px" /></QRow>)}</>
@@ -167,7 +167,7 @@ function Block({ type, span, n }) {
           <circle cx="50" cy="50" r="36" fill="none" stroke="#ECEEF6" strokeWidth="14" />
           <circle cx="50" cy="50" r="36" fill="none" stroke="#DEE1EE" strokeWidth="14" strokeDasharray="120 226" transform="rotate(-90 50 50)" strokeLinecap="round" />
         </svg>
-        <div className="db-stack" style={{ gap: 10 }}>{[70, 55, 62].map((w, i) => <QRow key={i}><Sk w="10px" h="10px" r="3px" /><Sk w={`${w}%`} h="7px" /></QRow>)}</div>
+        <div className="db-stack" style={{ gap: 10 }}>{[70, 55, 62].map((w, i) => <QRow key={i}><Sk w="10px" h="10px" r="5px" /><Sk w={`${w}%`} h="7px" /></QRow>)}</div>
       </div></>
   )
   if (type === 'area') inner = (
@@ -187,8 +187,8 @@ function GridPage({ id, layout }) {
       <div className="db-hrow">
         <P><Sk w="130px" h="15px" /><Sk w="200px" h="6px" style={{ marginTop: 8, maxWidth: '100%' }} /></P>
         <div className="db-row">
-          <P from="right" className="db-hide-sm"><Sk w="66px" h="24px" r="8px" /></P>
-          <P from="right"><Sk w="76px" h="24px" r="8px" /></P>
+          <P from="right" className="db-hide-sm"><Sk w="66px" h="24px" r="5px" /></P>
+          <P from="right"><Sk w="76px" h="24px" r="5px" /></P>
         </div>
       </div>
       <div className="db-grid">{layout.map(([t, s], n) => <Block key={n} type={t} span={s} n={n} />)}</div>
@@ -414,18 +414,18 @@ export default function DashboardLoader({ onDone, modules = [], existing = [], m
         <div className="db-frame">
           <div className="db-card db-tb" data-fly="" data-from="top">
             <P from="top"><div className="db-row"><LogoMark size={20} /><Sk w="56px" h="12px" /></div></P>
-            <P from="top" className="db-hide-sm"><Sk w="72px" h="24px" r="8px" /></P>
-            <P from="top" className="db-hide-sm"><Sk w="96px" h="24px" r="8px" /></P>
-            <P from="top" className="db-hide-sm"><Sk w="min(150px, 14vw)" h="24px" r="8px" /></P>
+            <P from="top" className="db-hide-sm"><Sk w="72px" h="24px" r="5px" /></P>
+            <P from="top" className="db-hide-sm"><Sk w="96px" h="24px" r="5px" /></P>
+            <P from="top" className="db-hide-sm"><Sk w="min(150px, 14vw)" h="24px" r="5px" /></P>
             <span className="db-grow" />
-            <P from="top" className="db-hide-sm"><Sk w="52px" h="24px" r="8px" /></P>
-            <P from="top" className="db-hide-sm"><Sk w="64px" h="24px" r="8px" /></P>
+            <P from="top" className="db-hide-sm"><Sk w="52px" h="24px" r="5px" /></P>
+            <P from="top" className="db-hide-sm"><Sk w="64px" h="24px" r="5px" /></P>
             <P from="top" className="db-hide-sm"><div className="db-row">{[0, 1, 2, 3].map((i) => <Sk key={i} w="14px" h="14px" r="5px" />)}</div></P>
             <P from="top"><Sk w="26px" h="26px" r="50%" /></P>
           </div>
           <div className="db-body">
             <div className="db-rail">
-              <P><Sk w="18px" h="18px" r="6px" /></P>
+              <P><Sk w="18px" h="18px" r="5px" /></P>
               <div className="db-mods">
                 {already.map((key) => {
                   const { Icon } = BUILD[key]
@@ -437,7 +437,7 @@ export default function DashboardLoader({ onDone, modules = [], existing = [], m
                 })}
               </div>
               <P className="db-divider" />
-              {[0, 1, 2].map((i) => <P key={i}><Sk w="18px" h="18px" r="6px" /></P>)}
+              {[0, 1, 2].map((i) => <P key={i}><Sk w="18px" h="18px" r="5px" /></P>)}
             </div>
             <div className="db-slot db-slot-nav">
               {mods.map((key) => <ModuleNav key={key} id={key} groups={BUILD[key].nav} />)}

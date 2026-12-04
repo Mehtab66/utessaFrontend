@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '../api/client'
 import { commitPracticeScope } from './practiceSession'
+import { setSessionPermissions } from '../security/roles'
 
 const AuthContext = createContext(null)
 
@@ -12,6 +13,7 @@ export function AuthProvider({ children }) {
     try {
       const me = await api('/api/v1/auth/me')
       commitPracticeScope(me)
+      setSessionPermissions(me?.role, me?.permissions)
       setUser(me)
       return me
     } catch {
@@ -35,6 +37,7 @@ export function AuthProvider({ children }) {
 
   const setSessionUser = useCallback((me) => {
     commitPracticeScope(me)
+    setSessionPermissions(me?.role, me?.permissions)
     setUser(me)
   }, [])
 
@@ -45,6 +48,7 @@ export function AuthProvider({ children }) {
       /* still clear local session */
     }
     commitPracticeScope(null)
+    setSessionPermissions(null)
     setUser(null)
   }, [])
 

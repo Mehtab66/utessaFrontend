@@ -1,10 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Button, ConfirmModal, DataTable, Field, FilterSelect, FormModal, Kpi, Modal, PageHeader, Pill, SearchInput,
-  Segmented, Toolbar, fmtDate, useToast,
+  Alert, Button, ConfirmModal, DataTable, Field, FilterSelect, FormModal, Modal, PageHeader, Pill, SearchInput,
+  Segmented, Toolbar, bulkResult, deleteAction, fmtDate, useToast,
 } from '../crm/ui'
 import { ops } from './opsApi'
-import { DueCell, HistoryList, LinkButton, personName, personOptions, today } from './opsShared'
+import { DueCell, HistoryList, personName, personOptions, searchHit, today } from './opsShared'
+
+/** Small icon and one-line description for each column in the + list. */
+const ENROLL_COLUMN_INFO = {
+  provider: ['person', 'Provider being enrolled'],
+  payer: ['text', 'Insurance payer'],
+  status: ['status', 'Where the enrollment is now'],
+  submittedOn: ['date', 'Date the application was sent'],
+  followUpOn: ['date', 'Next follow-up, red when overdue'],
+  effectiveOn: ['date', 'Date the provider can bill the payer'],
+  recredDue: ['date', 'Next re-credentialing date'],
+  ownerName: ['person', 'Who is working it'],
+}
 
 export const ENROLL_TONE = {
   'Not started': 'gray',
@@ -111,6 +123,12 @@ export function EnrollmentModal({ open, record, providers, payers, statuses, onC
   )
 }
 
+const ENROLL_DEFAULT_COLUMNS = ['provider', 'payer', 'status', 'submittedOn', 'followUpOn', 'effectiveOn', 'recredDue', 'ownerName', 'actions']
+const ENROLL_COLUMN_TABS = [
+  { key: 'details', label: 'Enrollment details', caption: 'Provider, payer, status and dates' },
+  { key: 'more', label: 'Application', caption: 'How it was submitted, IDs and the latest update' },
+]
+
 export default function InsuranceCredentialingPage() {
   const [view, setView] = useState('matrix')
   const [providers, setProviders] = useState([])
@@ -150,26 +168,36 @@ export default function InsuranceCredentialingPage() {
   const owners = useMemo(() => [...new Set(rows.map((r) => r.ownerName).filter(Boolean))].sort(), [rows])
   const now = today()
 
-  const approvedDays = rows.filter((r) => r.status === 'Approved' && r.submittedOn && r.effectiveOn)
-    .map((r) => (new Date(r.effectiveOn) - new Date(r.submittedOn)) / 86400000)
-  const avg = approvedDays.length ? Math.round(approvedDays.reduce((a, b) => a + b, 0) / approvedDays.length) : null
+  /* Search: every detail of an enrollment, its payer and its history, and every date (as shown or as written) */
+  const enrollHit = (r) => {
+    const m = provById[r.staffId]
+    const p = payerById[r.payerId]
+    return searchHit(q, [
+      personName(m), m?.specialty, p?.name, p?.shortName, p?.payerType, r.status, r.enrollmentType, r.products, r.reference,
+      r.providerPin, r.groupInfo, r.ownerName, r.notes, ...(r.history || []).flatMap((h) => [h.status, h.note]),
+    ], [r.submittedOn, r.followUpOn, r.effectiveOn, r.recredDue])
+  }
 
   const list = rows.filter((r) => {
     const m = provById[r.staffId]
     if (!m) return false
-    if (q && !`${personName(m)} ${payerById[r.payerId]?.name || ''} ${r.reference || ''}`.toLowerCase().includes(q.toLowerCase())) return false
+    if (!enrollHit(r)) return false
     if (fPayer !== 'ALL' && r.payerId !== fPayer) return false
     if (fStatus !== 'ALL' && r.status !== fStatus) return false
     if (fOwner !== 'ALL' && (r.ownerName || '') !== fOwner) return false
     return true
   }).map((r) => ({ ...r, provider: personName(provById[r.staffId]), payer: payerById[r.payerId]?.shortName || '' }))
 
-  const matrixProviders = providers.filter((m) => !q || personName(m).toLowerCase().includes(q.toLowerCase()))
-  const activePayers = payers.filter((p) => p.active && (fPayer === 'ALL' || p.id === fPayer))
+  // Grid: a provider shows when their own name / specialty matches, or any of their enrollments does
+  const matrixProviders = providers.filter((m) => searchHit(q, [personName(m), m.specialty]) || rows.some((r) => r.staffId === m.id && enrollHit(r)))
+  const payerList = payers.filter((p) => searchHit(q, [p.name, p.shortName, p.payerType, p.method, p.notes, p.typicalDays && `${p.typicalDays} days`, p.recredMonths && `${p.recredMonths} months`]))
+  // Matrix columns: active payers marked "Show in matrix"; picking one payer in the filter shows it either way
+  const activePayers = payers.filter((p) => p.active && (fPayer === 'ALL' ? p.showInMatrix !== false : p.id === fPayer))
+  const hiddenPayers = payers.filter((p) => p.active && p.showInMatrix === false)
   const cell = (m, p) => rows.find((r) => r.staffId === m.id && r.payerId === p.id)
 
   const listColumns = [
-    { key: 'provider', label: 'Provider', render: (r) => <b className="font-semibold">{r.provider}</b> },
+    { key: 'provider', label: 'Provider', locked: true, render: (r) => <b className="font-semibold">{r.provider}</b> },
     { key: 'payer', label: 'Payer' },
     { key: 'status', label: 'Status', render: (r) => <Pill tone={ENROLL_TONE[r.status]} dot>{r.status}</Pill> },
     { key: 'submittedOn', label: 'Submitted', render: (r) => fmtDate(r.submittedOn) },
@@ -177,15 +205,30 @@ export default function InsuranceCredentialingPage() {
     { key: 'effectiveOn', label: 'Effective', render: (r) => fmtDate(r.effectiveOn) },
     { key: 'recredDue', label: 'Re-credentialing', render: (r) => <DueCell date={r.recredDue} /> },
     { key: 'ownerName', label: 'Assigned to' },
-    {
-      key: 'actions', label: '', sortable: false,
-      render: (r) => (
-        <span className="flex justify-end gap-1">
-          <LinkButton onClick={() => setEditing(r)}>Open</LinkButton>
-          <LinkButton tone="danger" onClick={() => setConfirm(r)}>Delete</LinkButton>
-        </span>
-      ),
-    },
+    // Extra columns owners and admins can add with the + at the end of the column titles
+    { key: 'specialty', label: 'Specialty', desc: 'Provider’s specialty', render: (r) => provById[r.staffId]?.specialty },
+    { key: 'payerName', label: 'Payer full name', desc: 'Full name of the payer', render: (r) => payerById[r.payerId]?.name },
+    { key: 'payerType', label: 'Payer type', desc: 'Medicare, Medicaid, commercial…', type: 'status', render: (r) => payerById[r.payerId]?.payerType },
+    { key: 'enrollmentType', label: 'Enrollment type', desc: 'Individual, group or reassignment', tab: 'more' },
+    { key: 'products', label: 'Products', desc: 'Lines of business', tab: 'more' },
+    { key: 'method', label: 'How submitted', desc: 'Portal, CAQH or paper', tab: 'more' },
+    { key: 'groupInfo', label: 'Group', desc: 'Group name, TIN and group NPI', tab: 'more' },
+    { key: 'reference', label: 'Reference #', desc: 'Application or reference number', type: 'number', tab: 'more' },
+    { key: 'providerPin', label: 'Provider ID / PIN', desc: 'ID the payer gave the provider', type: 'number', tab: 'more' },
+    { key: 'lastNote', label: 'Last update', desc: 'Latest history note', tab: 'more', render: (r) => r.history?.[r.history.length - 1]?.note },
+  ]
+  const done = (verb) => (r) => { showToast(bulkResult(verb, r), r.failed ? 'error' : undefined); load() }
+  const enrollActions = (sel) => [
+    sel.length === 1 && { label: 'Open', tone: 'primary', onClick: () => setEditing(sel[0]) },
+    deleteAction(sel, { one: 'enrollment', many: 'enrollments', message: 'This removes the enrollment records and their history.', remove: (r) => ops.enrollments.remove(r.id), after: done('deleted') }),
+  ]
+  const payerActions = (sel) => [
+    sel.length === 1 && { label: 'Edit', tone: 'primary', onClick: () => setPayerForm(sel[0]) },
+    deleteAction(sel, {
+      one: sel[0].name, many: 'payers',
+      message: sel.length === 1 ? 'This also removes every enrollment record with this payer.' : 'This also removes every enrollment record with these payers.',
+      remove: (p) => ops.payers.remove(p.id), after: done('deleted'),
+    }),
   ]
 
   const payerColumns = [
@@ -197,7 +240,7 @@ export default function InsuranceCredentialingPage() {
     { key: 'recredMonths', label: 'Re-credential every', render: (p) => (p.recredMonths ? `${p.recredMonths} months` : '—') },
     { key: 'enrolled', label: 'Approved providers', render: (p) => rows.filter((r) => r.payerId === p.id && r.status === 'Approved').length },
     { key: 'active', label: 'Active', render: (p) => (p.active ? 'Yes' : 'No') },
-    { key: 'actions', label: '', sortable: false, render: (p) => <span className="flex justify-end"><LinkButton onClick={() => setPayerForm(p)}>Edit</LinkButton></span> },
+    { key: 'showInMatrix', label: 'In matrix', render: (p) => (!p.active ? '—' : p.showInMatrix !== false ? 'Yes' : 'No') },
   ]
 
   return (
@@ -213,27 +256,19 @@ export default function InsuranceCredentialingPage() {
         }
       />
       <Alert>{error}</Alert>
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Kpi label="Active enrollments" value={rows.filter((r) => r.status === 'Approved').length} hint={`${providers.length} providers`} />
-        <Kpi label="In process" value={rows.filter((r) => OPEN.includes(r.status)).length} hint="Applications open" tone="blue" onClick={() => { setView('list'); setFStatus('In process') }} />
-        <Kpi label="Payer asked for info" value={rows.filter((r) => r.status === 'Additional info requested').length} hint="Respond to keep it moving" tone="red" onClick={() => { setView('list'); setFStatus('Additional info requested') }} />
-        <Kpi label="Average to approval" value={avg == null ? '—' : `${avg}d`} hint="Submitted to effective" tone="gray" />
-        <Kpi label="Re-credentialing ≤ 90d" value={rows.filter((r) => r.recredDue && (new Date(r.recredDue) - new Date(now)) / 86400000 <= 90).length} hint="Start early" tone="amber" />
-        <Kpi label="Follow-ups overdue" value={rows.filter((r) => r.followUpOn && r.followUpOn < now && r.status !== 'Approved').length} hint="Call the payer" tone="red" />
-      </div>
       <Toolbar right={<Segmented value={view} onChange={setView} options={[{ value: 'matrix', label: 'By provider and payer' }, { value: 'list', label: 'Enrollment list' }, { value: 'payers', label: 'Payers' }]} />}>
+        <SearchInput value={q} onChange={setQ} placeholder={view === 'payers' ? 'Search payer, type or how to enroll…' : 'Search provider, payer, status, reference, date…'} />
         {view !== 'payers' && (
           <>
-            <SearchInput value={q} onChange={setQ} placeholder="Search provider, payer or reference…" />
-            <FilterSelect label="Payer" value={fPayer} onChange={setFPayer} allLabel="Any payer" options={payers.map((p) => ({ value: p.id, label: p.shortName }))} />
-            {view === 'list' && <FilterSelect label="Status" value={fStatus} onChange={setFStatus} allLabel="Any status" options={statuses.map((s) => ({ value: s, label: s }))} />}
-            {view === 'list' && owners.length > 0 && <FilterSelect label="Assigned to" value={fOwner} onChange={setFOwner} allLabel="Anyone" options={owners.map((o) => ({ value: o, label: o }))} />}
+            <FilterSelect label="Payer" value={fPayer} onChange={setFPayer} allLabel="Any payer" allCount={rows.length} options={payers.map((p) => ({ value: p.id, label: p.shortName, count: rows.filter((r) => r.payerId === p.id).length }))} />
+            {view === 'list' && <FilterSelect label="Status" value={fStatus} onChange={setFStatus} allLabel="Any status" allCount={rows.length} options={statuses.map((s) => ({ value: s, label: s, count: rows.filter((r) => r.status === s).length }))} />}
+            {view === 'list' && owners.length > 0 && <FilterSelect label="Assigned to" value={fOwner} onChange={setFOwner} allLabel="Anyone" allCount={rows.length} options={owners.map((o) => ({ value: o, label: o, count: rows.filter((r) => (r.ownerName || '') === o).length }))} />}
           </>
         )}
       </Toolbar>
 
       {view === 'matrix' && (
-        <div className="overflow-hidden rounded-[12px] border border-mist-200 bg-white">
+        <div className="overflow-hidden rounded-[5px] border border-mist-200 bg-white">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left">
               <thead>
@@ -246,7 +281,7 @@ export default function InsuranceCredentialingPage() {
               </thead>
               <tbody>
                 {!loading && matrixProviders.length === 0 && (
-                  <tr><td colSpan={activePayers.length + 1} className="px-3 py-10 text-center text-sm text-mist-700">No providers yet. Register providers on the Providers page.</td></tr>
+                  <tr><td colSpan={activePayers.length + 1} className="px-3 py-10 text-center text-sm text-mist-700">{providers.length ? 'No providers match this search.' : 'No providers yet. Register providers on the Providers page.'}</td></tr>
                 )}
                 {matrixProviders.map((m) => (
                   <tr key={m.id} className="hover:bg-mist-25">
@@ -271,11 +306,19 @@ export default function InsuranceCredentialingPage() {
               </tbody>
             </table>
           </div>
-          <p className="m-0 border-t border-mist-200 px-3 py-2 text-[12px] text-mist-600">✓ approved · … in process · ! payer asked for information · ✕ denied or terminated · + start an enrollment</p>
+          <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-mist-200 px-3 py-2 text-[12px] text-mist-600">
+            <span>✓ approved · … in process · ! payer asked for information · ✕ denied or terminated · + start an enrollment</span>
+            {fPayer === 'ALL' && hiddenPayers.length > 0 && (
+              <span>
+                {hiddenPayers.length} hidden: {hiddenPayers.map((p) => p.shortName).join(', ')} ·{' '}
+                <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setView('payers')}>Manage in Payers</button>
+              </span>
+            )}
+          </div>
         </div>
       )}
-      {view === 'list' && <DataTable columns={listColumns} rows={list} loading={loading} empty="No enrollments match. Start one with “Start enrollment”." />}
-      {view === 'payers' && <DataTable columns={payerColumns} rows={payers} loading={loading} empty="No payers yet." />}
+      {view === 'list' && <DataTable columns={listColumns} actions={enrollActions} tableKey="payers" columnInfo={ENROLL_COLUMN_INFO} defaultColumns={ENROLL_DEFAULT_COLUMNS} columnTabs={ENROLL_COLUMN_TABS} rows={list} loading={loading} empty={rows.length ? 'No enrollments match this search or these filters.' : 'No enrollments yet. Start one with “Start enrollment”.'} />}
+      {view === 'payers' && <DataTable columns={payerColumns} actions={payerActions} rows={payerList} loading={loading} empty={payers.length ? 'No payers match this search.' : 'No payers yet.'} />}
 
       <EnrollmentModal
         open={Boolean(editing)}
@@ -292,7 +335,7 @@ export default function InsuranceCredentialingPage() {
         open={Boolean(payerForm)}
         title={payerForm?.id ? 'Edit payer' : 'Add a payer'}
         size="md"
-        initial={payerForm?.id ? payerForm : { active: true, recredMonths: 36, typicalDays: 60 }}
+        initial={payerForm?.id ? { ...payerForm, showInMatrix: payerForm.showInMatrix !== false } : { active: true, showInMatrix: true, recredMonths: 36, typicalDays: 60 }}
         sections={[{
           fields: [
             { name: 'name', label: 'Payer name *', required: true, span: 2 },
@@ -301,7 +344,8 @@ export default function InsuranceCredentialingPage() {
             { name: 'method', label: 'How to enroll', span: 2, placeholder: 'e.g. Availity + CAQH ProView' },
             { name: 'typicalDays', label: 'Typical days to approval', type: 'number' },
             { name: 'recredMonths', label: 'Re-credential every (months)', type: 'number' },
-            { name: 'active', label: 'Active payer', type: 'checkbox' },
+            { name: 'active', label: 'Active payer', type: 'checkbox', hint: 'Can be used for new enrollments' },
+            { name: 'showInMatrix', label: 'Show in matrix', type: 'checkbox', hint: 'Gives this payer a column in the matrix', disabled: (v) => !v.active },
           ],
         }]}
         extraFooter={payerForm?.id ? <Button variant="danger" className="mr-auto" onClick={() => { setConfirm({ payer: payerForm }); setPayerForm(null) }}>Delete</Button> : null}

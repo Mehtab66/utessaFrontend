@@ -87,6 +87,17 @@ export function addDays(date, n) {
    Status pills
    ═══════════════════════════════════════════════════════════════════════ */
 
+/**
+ * Does any of these values contain the search text (ignoring case)? Dates ("2026-11-18") are matched as written
+ * and as shown on screen ("Wed, Nov 18"). An empty search matches everything.
+ */
+export function matchSearch(query, values = [], dates = []) {
+  const needle = String(query || '').trim().toLowerCase()
+  if (!needle) return true
+  return [...values, ...dates.filter(Boolean).flatMap((d) => [d, fmtDay(d)])]
+    .some((x) => x != null && x !== '' && String(x).toLowerCase().includes(needle))
+}
+
 export const SHEET_STATUS = {
   OPEN: { label: 'Not submitted', tone: 'gray' },
   SUBMITTED: { label: 'Waiting for approval', tone: 'blue' },

@@ -1,11 +1,47 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Button, ConfirmModal, DataTable, FilterSelect, FormModal, Kpi, Modal, PageHeader, Pill, SearchInput, Tabs, Toolbar,
-  fmtDate, fmtMoney, useToast,
+  Alert, Button, ConfirmModal, DataTable, FilterSelect, FormModal, Modal, PageHeader, Pill, SearchInput, Tabs, Toolbar,
+  bulkResult, deleteAction, fmtDate, fmtMoney, useToast,
 } from '../crm/ui'
 import Icon from '../../shared/ui/Icon'
 import { ops } from './opsApi'
-import { DueCell, HistoryList, LinkButton, daysUntil, personName, personOptions } from './opsShared'
+import { DueCell, HistoryList, daysUntil, personName, personOptions, searchHit } from './opsShared'
+
+/** Small icon and one-line description for each column in the + list. */
+const SUPPLY_COLUMN_INFO = {
+  name: ['text', 'Name, SKU and maker'],
+  category: ['status', 'Kind of supply'],
+  location: ['text', 'Where it is stored'],
+  qty: ['number', 'Count now, flagged when low'],
+  levels: ['number', 'Reorder level and target level'],
+  price: ['number', 'Price per unit'],
+  vendorName: ['person', 'Usual vendor'],
+  expiresOn: ['date', 'Turns amber 60 days before, red when expired'],
+}
+
+/** Small icon and one-line description for each column in the + list. */
+const EQUIPMENT_COLUMN_INFO = {
+  name: ['text', 'Name, asset tag, type and maker'],
+  location: ['text', 'Location and room'],
+  assigned: ['person', 'Person using it'],
+  status: ['status', 'In use, in storage, repair or retired'],
+  serial: ['number', 'Serial number'],
+  warrantyEnds: ['date', 'Warranty end date'],
+  nextPmDue: ['date', 'Next preventive maintenance'],
+  login: ['text', 'Hostname, IP and username'],
+}
+
+/** Small icon and one-line description for each column in the + list. */
+const REQUEST_COLUMN_INFO = {
+  name: ['text', 'Item, quantity and SKU'],
+  requestedByName: ['person', 'Who asked for it'],
+  createdAt: ['date', 'Date it was asked for'],
+  neededBy: ['date', 'Date it is needed'],
+  priority: ['status', 'Urgent or normal'],
+  status: ['status', 'Requested, approved, ordered, received…'],
+  estimate: ['number', 'Estimated cost'],
+  order: ['text', 'Vendor, PO number and ETA'],
+}
 
 const REQ_TONE = { Requested: 'blue', Approved: 'teal', Ordered: 'ink', Received: 'green', Denied: 'red', Cancelled: 'gray' }
 const CATEGORIES = ['Medical supplies', 'Specialty supplies', 'Cleaning & infection control', 'Office supplies', 'Medications', 'Vaccines', 'Lab supplies', 'Other']
@@ -20,6 +56,18 @@ function stockState(i) {
 }
 
 /** Supplies, equipment and device logins. Anyone can request supplies; admins approve, order and receive. */
+const SUPPLY_DEFAULT_COLUMNS = ['name', 'category', 'location', 'qty', 'levels', 'price', 'vendorName', 'expiresOn', 'actions']
+const EQUIPMENT_DEFAULT_COLUMNS = ['name', 'location', 'assigned', 'status', 'serial', 'warrantyEnds', 'nextPmDue', 'login', 'actions']
+const EQUIPMENT_COLUMN_TABS = [
+  { key: 'details', label: 'Equipment details', caption: 'Where it is, who has it, warranty and service' },
+  { key: 'more', label: 'IT details', caption: 'For computers, phones and network devices' },
+]
+const REQUEST_DEFAULT_COLUMNS = ['name', 'requestedByName', 'createdAt', 'neededBy', 'priority', 'status', 'estimate', 'order', 'actions']
+const REQUEST_COLUMN_TABS = [
+  { key: 'details', label: 'Request details', caption: 'Who asked, when it is needed and status' },
+  { key: 'more', label: 'Ordering', caption: 'Reason, vendor, PO and delivery' },
+]
+
 export default function InventoryPage() {
   const [tab, setTab] = useState('supplies')
   const [admin, setAdmin] = useState(false)
@@ -70,14 +118,25 @@ export default function InventoryPage() {
   const low = items.filter((i) => stockState(i))
   const expiringLots = items.filter((i) => i.expiresOn && daysUntil(i.expiresOn) <= 60)
   const openReq = requests.filter((r) => ['Requested', 'Approved', 'Ordered'].includes(r.status))
-  const pmDue = assets.filter((a) => a.nextPmDue && daysUntil(a.nextPmDue) <= 30)
 
-  const shownItems = items.filter((i) => (!q || `${i.name} ${i.sku || ''} ${i.vendorName || ''}`.toLowerCase().includes(q.toLowerCase()))
+  /* Search covers every detail on each tab, dates as shown or as written. Device logins (username, password) are never searched. */
+  const itemHit = (i) => searchHit(q, [
+    i.name, i.sku, i.vendorName, i.category, i.location, i.room, i.unit, i.lot, i.notes, stockState(i)?.label,
+    i.expiresOn && daysUntil(i.expiresOn) < 0 ? 'expired' : null,
+  ], [i.expiresOn])
+  const assetHit = (a) => searchHit(q, [
+    a.name, a.tag, a.serial, a.assetType, a.manufacturer, a.vendorName, a.location, a.room, a.status, a.notes,
+    admin ? personName(peopleById[a.assignedStaffId]) : null, admin ? a.itHost : null, admin ? a.itOs : null,
+    ...(a.service || []).flatMap((s) => [s.kind, s.note, s.by]),
+  ], [a.purchasedOn, a.warrantyEnds, a.lastPmOn, ...(a.service || []).map((s) => s.date)])
+  const reqHit = (r) => searchHit(q, [r.name, r.requestedByName, r.status, r.priority, r.reason, r.poNumber, r.vendorName, r.notes, r.note], [r.neededBy, r.eta, r.createdAt])
+
+  const shownItems = items.filter((i) => itemHit(i)
     && (fCat === 'ALL' || i.category === fCat) && (fLoc === 'ALL' || i.location === fLoc)
     && (fStock === 'ALL' || (fStock === 'low' && stockState(i)) || (fStock === 'exp' && i.expiresOn && daysUntil(i.expiresOn) <= 60)))
-  const shownAssets = assets.filter((a) => (!q || `${a.name} ${a.tag || ''} ${a.serial || ''} ${a.assetType}`.toLowerCase().includes(q.toLowerCase()))
+  const shownAssets = assets.filter((a) => assetHit(a)
     && (fLoc === 'ALL' || a.location === fLoc))
-  const shownReq = requests.filter((r) => (!q || `${r.name} ${r.requestedByName || ''}`.toLowerCase().includes(q.toLowerCase()))
+  const shownReq = requests.filter((r) => reqHit(r)
     && (fReq === 'ALL' || (fReq === 'open' ? ['Requested', 'Approved', 'Ordered'].includes(r.status) : r.status === fReq)))
 
   async function act(fn, msg) {
@@ -91,7 +150,7 @@ export default function InventoryPage() {
   }
 
   const itemColumns = [
-    { key: 'name', label: 'Item', render: (i) => <span className="flex flex-col"><b className="font-semibold">{i.name}</b><span className="text-[12px] text-mist-500">{[i.sku, i.manufacturer].filter(Boolean).join(' · ')}</span></span> },
+    { key: 'name', label: 'Item', locked: true, render: (i) => <span className="flex flex-col"><b className="font-semibold">{i.name}</b><span className="text-[12px] text-mist-500">{[i.sku, i.manufacturer].filter(Boolean).join(' · ')}</span></span> },
     { key: 'category', label: 'Category' },
     { key: 'location', label: 'Location' },
     {
@@ -102,67 +161,86 @@ export default function InventoryPage() {
     { key: 'price', label: 'Unit price', render: (i) => (i.price != null ? `$${Number(i.price).toFixed(2)}` : '—') },
     { key: 'vendorName', label: 'Vendor' },
     { key: 'expiresOn', label: 'Lot expires', render: (i) => (i.expiresOn ? <DueCell date={i.expiresOn} window={60} /> : '—') },
-    {
-      key: 'actions', label: '', sortable: false,
-      render: (i) => (
-        <span className="flex justify-end gap-1">
-          <LinkButton onClick={() => setRequestForm({ itemId: i.id, qty: Math.max(1, (i.parLevel || 0) - i.qty) || 1, __item: i })}>Request</LinkButton>
-          <LinkButton onClick={() => act(() => ops.adjustItem(i.id, -1), `Used 1 ${i.unit || ''}`)} disabled={i.qty <= 0}>Use 1</LinkButton>
-          {admin && <LinkButton onClick={() => setItemForm(i)}>Edit</LinkButton>}
-          {admin && <LinkButton tone="danger" onClick={() => setConfirm({ item: i })}>Delete</LinkButton>}
-        </span>
-      ),
-    },
+    // Extra columns owners and admins can add with the + at the end of the column titles
+    { key: 'sku', label: 'SKU', desc: 'SKU or catalog number', type: 'number' },
+    { key: 'manufacturer', label: 'Manufacturer', desc: 'Who makes it' },
+    { key: 'unit', label: 'Unit', desc: 'Box, case, each…' },
+    { key: 'lot', label: 'Lot #', desc: 'Lot number', type: 'number' },
+    { key: 'stockValue', label: 'Stock value', desc: 'On hand × unit price', type: 'number', align: 'right', sortValue: (i) => (i.qty || 0) * Number(i.price || 0), render: (i) => (i.price != null ? `$${((i.qty || 0) * Number(i.price)).toFixed(2)}` : null) },
+    { key: 'toOrder', label: 'To reach par', desc: 'How many to order to reach par', type: 'number', sortValue: (i) => Math.max(0, (i.parLevel || 0) - (i.qty || 0)), render: (i) => (i.parLevel != null ? `${Math.max(0, i.parLevel - (i.qty || 0))}` : null) },
+    { key: 'notes', label: 'Notes', desc: 'Notes on the item' },
   ]
 
   const assetColumns = [
-    { key: 'name', label: 'Equipment', render: (a) => <span className="flex flex-col"><b className="font-semibold">{a.name}</b><span className="text-[12px] text-mist-500">{[a.tag, a.assetType, a.manufacturer].filter(Boolean).join(' · ')}</span></span> },
+    { key: 'name', label: 'Equipment', locked: true, render: (a) => <span className="flex flex-col"><b className="font-semibold">{a.name}</b><span className="text-[12px] text-mist-500">{[a.tag, a.assetType, a.manufacturer].filter(Boolean).join(' · ')}</span></span> },
     { key: 'location', label: 'Location', render: (a) => [a.location, a.room].filter(Boolean).join(' · ') },
     ...(admin ? [{ key: 'assigned', label: 'Assigned to', render: (a) => personName(peopleById[a.assignedStaffId]) || '—' }] : []),
     { key: 'status', label: 'Status', render: (a) => <Pill tone={a.status === 'In use' ? 'green' : a.status === 'Repair' ? 'amber' : 'gray'}>{a.status}</Pill> },
     { key: 'serial', label: 'Serial #' },
     { key: 'warrantyEnds', label: 'Warranty', render: (a) => (a.warrantyEnds ? <DueCell date={a.warrantyEnds} /> : '—') },
     { key: 'nextPmDue', label: 'Next maintenance', render: (a) => (a.nextPmDue ? <DueCell date={a.nextPmDue} window={30} /> : '—') },
+    // Extra columns owners and admins can add with the + at the end of the column titles
+    { key: 'assetType', label: 'Type', desc: 'Kind of equipment', type: 'status' },
+    { key: 'tag', label: 'Asset tag', desc: 'Practice asset tag', type: 'number' },
+    { key: 'manufacturer', label: 'Manufacturer', desc: 'Who makes it' },
+    { key: 'room', label: 'Room', desc: 'Room it is in' },
+    { key: 'vendorName', label: 'Service vendor', desc: 'Who services it' },
+    { key: 'purchasedOn', label: 'Purchased', desc: 'Purchase date', type: 'date', nowrap: true, render: (a) => (a.purchasedOn ? fmtDate(a.purchasedOn) : null) },
+    { key: 'price', label: 'Price', desc: 'Purchase price', type: 'number', align: 'right', render: (a) => (a.price != null ? fmtMoney(a.price) : null) },
+    { key: 'lastPmOn', label: 'Last maintenance', desc: 'Date of the last maintenance', type: 'date', nowrap: true, render: (a) => (a.lastPmOn ? fmtDate(a.lastPmOn) : null) },
+    { key: 'serviceCount', label: 'Service visits', desc: 'Entries in the service history', type: 'number', sortValue: (a) => (a.service || []).length, render: (a) => `${(a.service || []).length}` },
+    ...(admin ? [{ key: 'itOs', label: 'Operating system', desc: 'For computers and devices', tab: 'more' }, { key: 'itRotatedOn', label: 'Password changed', desc: 'When the device password was last changed', type: 'date', tab: 'more', nowrap: true, render: (a) => (a.itRotatedOn ? fmtDate(a.itRotatedOn) : null) }] : []),
     ...(admin ? [{ key: 'login', label: 'Device login', sortable: false, render: (a) => (a.itUsername || a.hasPassword ? <span className="flex flex-col text-[12.5px]"><span>{a.itHost}{a.itIp ? ` · ${a.itIp}` : ''}</span><span className="text-mist-600">{a.itUsername}{a.hasPassword ? ' · ••••••' : ''}</span></span> : '—') }] : []),
-    {
-      key: 'actions', label: '', sortable: false,
-      render: (a) => (
-        <span className="flex justify-end gap-1">
-          {(a.service || []).length > 0 && <LinkButton onClick={() => setLogOf({ title: `${a.name} · service history`, items: a.service.map((s) => ({ date: s.date, status: s.kind, note: [s.notes, s.cost != null ? fmtMoney(s.cost) : null].filter(Boolean).join(' · '), by: s.by })) })}>History</LinkButton>}
-          {admin && a.hasPassword && <LinkButton onClick={() => act(async () => { const s = await ops.revealPassword(a.id); setSecret({ asset: a, password: s.password }) })}>Show password</LinkButton>}
-          {admin && <LinkButton onClick={() => setServiceForm({ asset: a })}>Log service</LinkButton>}
-          {admin && <LinkButton onClick={() => setAssetForm(a)}>Edit</LinkButton>}
-          {admin && <LinkButton tone="danger" onClick={() => setConfirm({ asset: a })}>Delete</LinkButton>}
-        </span>
-      ),
-    },
   ]
 
+  // Tick rows on the left; the bar above the table shows what you can do with them
+  const done = (verb) => (r) => { showToast(bulkResult(verb, r), r.failed ? 'error' : undefined); load() }
+  const itemActions = (sel) => {
+    const i = sel.length === 1 ? sel[0] : null
+    return [
+      i && { label: 'Request', tone: 'primary', onClick: () => setRequestForm({ itemId: i.id, qty: Math.max(1, (i.parLevel || 0) - i.qty) || 1, __item: i }) },
+      i && { label: 'Use 1', disabled: i.qty <= 0, onClick: () => act(() => ops.adjustItem(i.id, -1), `Used 1 ${i.unit || ''}`) },
+      admin && i && { label: 'Edit', onClick: () => setItemForm(i) },
+      admin && deleteAction(sel, { one: sel[0].name, many: 'supplies', message: 'This cannot be undone.', remove: (x) => ops.items.remove(x.id), after: done('deleted') }),
+    ]
+  }
+  const assetActions = (sel) => {
+    const a = sel.length === 1 ? sel[0] : null
+    return [
+      a && (a.service || []).length > 0 && { label: 'Service history', onClick: () => setLogOf({ title: `${a.name} · service history`, items: a.service.map((s) => ({ date: s.date, status: s.kind, note: [s.notes, s.cost != null ? fmtMoney(s.cost) : null].filter(Boolean).join(' · '), by: s.by })) }) },
+      admin && a?.hasPassword && { label: 'Show password', onClick: () => act(async () => { const s = await ops.revealPassword(a.id); setSecret({ asset: a, password: s.password }) }) },
+      admin && a && { label: 'Log service', onClick: () => setServiceForm({ asset: a }) },
+      admin && a && { label: 'Edit', tone: 'primary', onClick: () => setAssetForm(a) },
+      admin && deleteAction(sel, { one: sel[0].name, many: 'pieces of equipment', message: 'Their service history is deleted too.', remove: (x) => ops.assets.remove(x.id), after: done('deleted') }),
+    ]
+  }
+  const requestActions = (sel) => {
+    const r = sel.length === 1 ? sel[0] : null
+    const st = r?.status
+    return r ? [
+      { label: 'Activity log', onClick: () => setLogOf({ title: `${r.name} · activity`, items: (r.log || []).map((l) => ({ at: l.at, text: l.text })), reason: r.reason }) },
+      admin && st === 'Requested' && { label: 'Approve', tone: 'primary', onClick: () => act(() => ops.requestStatus(r.id, { status: 'Approved' }), 'Approved') },
+      admin && ['Requested', 'Approved'].includes(st) && { label: 'Order', onClick: () => setOrderForm({ request: r, mode: 'Ordered', vendorName: r.vendorName || '', qty: r.qty }) },
+      admin && ['Approved', 'Ordered'].includes(st) && { label: 'Receive', onClick: () => setOrderForm({ request: r, mode: 'Received', receivedQty: r.qty, unitCost: r.unitCost ?? '' }) },
+      admin && st === 'Requested' && { label: 'Deny', tone: 'danger', onClick: () => setOrderForm({ request: r, mode: 'Denied' }) },
+      (r.mine || admin) && ['Requested', 'Approved'].includes(st) && { label: 'Cancel request', tone: 'danger', onClick: () => act(() => ops.requestStatus(r.id, { status: 'Cancelled' }), 'Cancelled') },
+    ] : []
+  }
   const requestColumns = [
-    { key: 'name', label: 'Item', render: (r) => <span className="flex flex-col"><b className="font-semibold">{r.name}</b><span className="text-[12px] text-mist-500">{r.qty} {r.unit || ''}{r.sku ? ` · ${r.sku}` : ''}</span></span> },
+    { key: 'name', label: 'Item', locked: true, render: (r) => <span className="flex flex-col"><b className="font-semibold">{r.name}</b><span className="text-[12px] text-mist-500">{r.qty} {r.unit || ''}{r.sku ? ` · ${r.sku}` : ''}</span></span> },
     { key: 'requestedByName', label: 'Requested by', render: (r) => `${r.requestedByName || '—'}${r.mine ? ' (you)' : ''}` },
     { key: 'createdAt', label: 'Requested', render: (r) => fmtDate(r.createdAt) },
     { key: 'neededBy', label: 'Needed by', render: (r) => fmtDate(r.neededBy) },
     { key: 'priority', label: 'Priority', render: (r) => <Pill tone={r.priority === 'Urgent' ? 'red' : 'gray'}>{r.priority}</Pill> },
     { key: 'status', label: 'Status', render: (r) => <Pill tone={REQ_TONE[r.status]} dot>{r.status}</Pill> },
     { key: 'estimate', label: 'Estimate', render: (r) => (r.estimate != null ? `$${Number(r.estimate).toFixed(2)}` : '—') },
+    // Extra columns owners and admins can add with the + at the end of the column titles
+    { key: 'reason', label: 'Reason', desc: 'Why it is needed', tab: 'more' },
+    { key: 'vendorName', label: 'Vendor', desc: 'Vendor it is ordered from', tab: 'more' },
+    { key: 'poNumber', label: 'PO #', desc: 'Purchase order number', type: 'number', tab: 'more' },
+    { key: 'eta', label: 'ETA', desc: 'Expected delivery', type: 'date', tab: 'more', nowrap: true, render: (r) => (r.eta ? fmtDate(r.eta) : null) },
+    { key: 'unitCost', label: 'Unit cost', desc: 'Cost per unit when received', type: 'number', tab: 'more', render: (r) => (r.unitCost != null ? `$${Number(r.unitCost).toFixed(2)}` : null) },
     { key: 'order', label: 'Order', sortable: false, render: (r) => (r.poNumber || r.vendorName ? <span className="text-[12.5px]">{[r.vendorName, r.poNumber].filter(Boolean).join(' · ')}{r.eta ? <span className="block text-mist-500">ETA {fmtDate(r.eta)}</span> : null}</span> : '—') },
-    {
-      key: 'actions', label: '', sortable: false,
-      render: (r) => {
-        const st = r.status
-        return (
-          <span className="flex justify-end gap-1">
-            <LinkButton onClick={() => setLogOf({ title: `${r.name} · activity`, items: (r.log || []).map((l) => ({ at: l.at, text: l.text })), reason: r.reason })}>Log</LinkButton>
-            {admin && st === 'Requested' && <LinkButton onClick={() => act(() => ops.requestStatus(r.id, { status: 'Approved' }), 'Approved')}>Approve</LinkButton>}
-            {admin && ['Requested', 'Approved'].includes(st) && <LinkButton onClick={() => setOrderForm({ request: r, mode: 'Ordered', vendorName: r.vendorName || '', qty: r.qty })}>Order</LinkButton>}
-            {admin && ['Approved', 'Ordered'].includes(st) && <LinkButton onClick={() => setOrderForm({ request: r, mode: 'Received', receivedQty: r.qty, unitCost: r.unitCost ?? '' })}>Receive</LinkButton>}
-            {admin && st === 'Requested' && <LinkButton tone="danger" onClick={() => setOrderForm({ request: r, mode: 'Denied' })}>Deny</LinkButton>}
-            {(r.mine || admin) && ['Requested', 'Approved'].includes(st) && <LinkButton tone="danger" onClick={() => act(() => ops.requestStatus(r.id, { status: 'Cancelled' }), 'Cancelled')}>Cancel</LinkButton>}
-          </span>
-        )
-      },
-    },
   ]
 
   const tabs = [
@@ -187,24 +265,17 @@ export default function InventoryPage() {
         }
       />
       <Alert>{error}</Alert>
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <Kpi label="Low or out of stock" value={low.length} hint="At or below reorder level" tone="amber" onClick={() => { setTab('supplies'); setFStock('low') }} />
-        <Kpi label="Lots expiring ≤ 60d" value={expiringLots.length} hint="Use first or replace" tone="red" onClick={() => { setTab('supplies'); setFStock('exp') }} />
-        <Kpi label={admin ? 'Open requests' : 'My open requests'} value={openReq.length} hint={`${requests.filter((r) => r.status === 'Requested').length} waiting for approval`} tone="blue" onClick={() => { setTab('requests'); setFReq('open') }} />
-        <Kpi label="Maintenance due ≤ 30d" value={pmDue.length} hint="Preventive maintenance" tone="ink" onClick={() => setTab('equipment')} />
-        <Kpi label="Equipment tracked" value={assets.length} hint={admin ? fmtMoney(assets.reduce((s, a) => s + Number(a.price || 0), 0)) : 'In the practice'} tone="gray" onClick={() => setTab('equipment')} />
-      </div>
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       <Toolbar>
-        <SearchInput value={q} onChange={setQ} placeholder="Search…" />
-        {tab !== 'requests' && locations.length > 0 && <FilterSelect label="Location" value={fLoc} onChange={setFLoc} allLabel="All locations" options={locations.map((l) => ({ value: l, label: l }))} />}
-        {tab === 'supplies' && <FilterSelect label="Category" value={fCat} onChange={setFCat} allLabel="Any category" options={CATEGORIES.map((c) => ({ value: c, label: c }))} />}
-        {tab === 'supplies' && <FilterSelect label="Stock" value={fStock} onChange={setFStock} allLabel="All items" options={[{ value: 'low', label: 'Low or out' }, { value: 'exp', label: 'Lot expiring ≤ 60d' }]} />}
-        {tab === 'requests' && <FilterSelect label="Status" value={fReq} onChange={setFReq} allLabel="All" options={[{ value: 'open', label: 'Open' }, ...Object.keys(REQ_TONE).map((s) => ({ value: s, label: s }))]} />}
+        <SearchInput value={q} onChange={setQ} placeholder={tab === 'supplies' ? 'Search item, SKU, vendor, lot, location…' : tab === 'equipment' ? 'Search equipment, tag, serial, service…' : 'Search item, requester, status, PO…'} />
+        {tab !== 'requests' && locations.length > 0 && <FilterSelect label="Location" value={fLoc} onChange={setFLoc} allLabel="All locations" allCount={(tab === 'supplies' ? items : assets).length} options={locations.map((l) => ({ value: l, label: l, count: (tab === 'supplies' ? items : assets).filter((x) => x.location === l).length }))} />}
+        {tab === 'supplies' && <FilterSelect label="Category" value={fCat} onChange={setFCat} allLabel="Any category" allCount={items.length} options={CATEGORIES.map((c) => ({ value: c, label: c, count: items.filter((i) => i.category === c).length }))} />}
+        {tab === 'supplies' && <FilterSelect label="Stock" value={fStock} onChange={setFStock} allLabel="All items" allCount={items.length} options={[{ value: 'low', label: 'Low or out', count: low.length }, { value: 'exp', label: 'Lot expiring ≤ 60d', count: expiringLots.length }]} />}
+        {tab === 'requests' && <FilterSelect label="Status" value={fReq} onChange={setFReq} allLabel="All" allCount={requests.length} options={[{ value: 'open', label: 'Open', count: openReq.length }, ...Object.keys(REQ_TONE).map((s) => ({ value: s, label: s, count: requests.filter((r) => r.status === s).length }))]} />}
       </Toolbar>
-      {tab === 'supplies' && <DataTable columns={itemColumns} rows={shownItems} loading={loading} empty={admin ? 'No supplies yet. Add the items you stock, with reorder and par levels.' : 'No supplies have been added yet.'} />}
-      {tab === 'equipment' && <DataTable columns={assetColumns} rows={shownAssets} loading={loading} empty={admin ? 'No equipment yet. Add exam tables, EKG machines, computers and other devices.' : 'No equipment has been added yet.'} />}
-      {tab === 'requests' && <DataTable columns={requestColumns} rows={shownReq} loading={loading} empty="No requests here." />}
+      {tab === 'supplies' && <DataTable columns={itemColumns} actions={itemActions} tableKey="inventory-supplies" columnInfo={SUPPLY_COLUMN_INFO} defaultColumns={SUPPLY_DEFAULT_COLUMNS} columnTabs={[{ key: 'details', label: 'Supply details', caption: 'Stock, levels, price and vendor' }]} rows={shownItems} loading={loading} empty={items.length ? 'No supplies match this search or these filters.' : admin ?'No supplies yet. Add the items you stock, with reorder and par levels.' : 'No supplies have been added yet.'} />}
+      {tab === 'equipment' && <DataTable columns={assetColumns} actions={assetActions} tableKey="inventory-equipment" columnInfo={EQUIPMENT_COLUMN_INFO} defaultColumns={EQUIPMENT_DEFAULT_COLUMNS} columnTabs={EQUIPMENT_COLUMN_TABS} rows={shownAssets} loading={loading} empty={assets.length ? 'No equipment matches this search or these filters.' : admin ?'No equipment yet. Add exam tables, EKG machines, computers and other devices.' : 'No equipment has been added yet.'} />}
+      {tab === 'requests' && <DataTable columns={requestColumns} actions={requestActions} tableKey="inventory-requests" columnInfo={REQUEST_COLUMN_INFO} defaultColumns={REQUEST_DEFAULT_COLUMNS} columnTabs={REQUEST_COLUMN_TABS} rows={shownReq} loading={loading} empty={requests.length ? 'No requests match this search or this filter.' : 'No requests here.'} />}
 
       <FormModal
         open={Boolean(itemForm)}

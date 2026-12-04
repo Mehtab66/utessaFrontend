@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, Avatar, DataTable, Kpi, PageHeader, Pill, SearchInput, Toolbar } from '../crm/ui'
+import { Alert, Avatar, DataTable, FilterSelect, PageHeader, Pill, SearchInput, Toolbar } from '../crm/ui'
 import { roleLabel } from '../../shared/security/roles'
 import { tc } from './timeclockApi'
-import { STATE, fmtClock, fmtMins } from './tcShared'
+import { STATE, fmtClock, fmtMins, matchSearch } from './tcShared'
 
 /** Live board: who's working, on break or out, with today's and this week's hours. Refreshes every 30 s. */
 export default function TeamNowPage() {
@@ -12,6 +12,7 @@ export default function TeamNowPage() {
   const [tz, setTz] = useState(undefined)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
+  const [fState, setFState] = useState('ALL')
 
   const load = useCallback(async () => {
     try {
@@ -37,19 +38,21 @@ export default function TeamNowPage() {
 
   const order = { IN: 0, BREAK: 1, OUT: 2 }
   const visible = useMemo(() => (rows || [])
-    .filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name)), [rows, q]) // eslint-disable-line react-hooks/exhaustive-deps
+    .filter((r) => matchSearch(q, [r.name, (r.roleName || roleLabel(r.role)), STATE[r.state]?.label, r.timeOffToday, r.longShift ? 'missed clock-out' : null]))
+    .filter((r) => fState === 'ALL' || (fState === 'off' ? r.timeOffToday : fState === 'long' ? r.longShift : r.state === fState))
+    .sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name)), [rows, q, fState]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const columns = [
     {
       key: 'name',
       label: 'Person',
+      locked: true,
       render: (r) => (
         <span className="flex items-center gap-2.5">
           <Avatar name={r.name} size="sm" />
           <span>
             <span className="block font-semibold">{r.name}</span>
-            <span className="block text-[12px] text-mist-500">{roleLabel(r.role)}</span>
+            <span className="block text-[12px] text-mist-500">{(r.roleName || roleLabel(r.role))}</span>
           </span>
         </span>
       ),
@@ -80,20 +83,28 @@ export default function TeamNowPage() {
     <div>
       <PageHeader title="Who's working" subtitle="Updates every 30 seconds. Click someone to open their timesheet." />
       <Alert>{error}</Alert>
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Kpi label="Working now" value={counts.IN} tone="teal" />
-        <Kpi label="On break" value={counts.BREAK} tone="amber" />
-        <Kpi label="Off today" value={counts.off} tone="ink" hint="Approved time off" />
-        <Kpi label="Possible missed clock-outs" value={counts.long} tone={counts.long ? 'red' : 'gray'} hint={counts.long ? 'Open for over 12 hours' : 'None'} />
-      </div>
       <Toolbar>
-        <SearchInput value={q} onChange={setQ} placeholder="Search people" />
+        <SearchInput value={q} onChange={setQ} placeholder="Search name, role, status…" />
+        <FilterSelect
+          label="Status"
+          value={fState}
+          onChange={setFState}
+          allLabel="Everyone"
+          allCount={(rows || []).length}
+          options={[
+            { value: 'IN', label: 'Working now', count: counts.IN },
+            { value: 'BREAK', label: 'On break', count: counts.BREAK },
+            { value: 'OUT', label: 'Clocked out', count: counts.OUT },
+            { value: 'off', label: 'Off today (time off)', count: counts.off },
+            { value: 'long', label: 'Possible missed clock-out', count: counts.long },
+          ]}
+        />
       </Toolbar>
       <DataTable
         columns={columns}
         rows={visible.map((r) => ({ ...r, id: r.userId }))}
         loading={!rows && !error}
-        empty="No team members yet."
+        empty={rows?.length ? 'Nobody matches this search or this filter.' : 'No team members yet.'}
         onRowClick={(r) => navigate(`/app/timeclock/timesheet?user=${r.userId}`)}
       />
     </div>
