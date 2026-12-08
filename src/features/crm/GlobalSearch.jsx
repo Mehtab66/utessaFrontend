@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Icon from '../../shared/ui/Icon'
 import { useNavigate } from 'react-router-dom'
 import { crm } from './crmApi'
-import { Pill, useDebounced } from './ui'
+import { Pill, useCanOpen, useDebounced } from './ui'
 
 const TYPE = {
   LEAD: ['blue', 'Lead'],
@@ -14,6 +14,7 @@ const TYPE = {
 /** Header search across patients, leads, opportunities and referral partners. */
 export default function GlobalSearch({ enabled = true }) {
   const navigate = useNavigate()
+  const canOpen = useCanOpen()
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const [results, setResults] = useState([])
@@ -45,7 +46,7 @@ export default function GlobalSearch({ enabled = true }) {
     let alive = true
     setLoading(true)
     crm.search(debounced.trim())
-      .then((r) => alive && (setResults(r), setActive(0)))
+      .then((r) => alive && (setResults((r || []).filter((x) => !x.link || canOpen(x.link.split('?')[0]))), setActive(0)))
       .catch(() => alive && setResults([]))
       .finally(() => alive && setLoading(false))
     return () => {
@@ -123,7 +124,7 @@ export default function GlobalSearch({ enabled = true }) {
               )
             })}
           </ul>
-          {digits.length >= 7 && (
+          {digits.length >= 7 && canOpen('/app/crm/call-desk') && (
             <button
               type="button"
               onClick={() => {

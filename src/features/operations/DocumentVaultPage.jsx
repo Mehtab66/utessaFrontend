@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import {
   Alert, Button, ConfirmModal, DataTable, FilterSelect, FormModal, PageHeader, Pill, SearchInput, Segmented, Toolbar,
-  bulkResult, deleteAction, fmtDate, useToast,
+  AppLink, bulkResult, deleteAction, fmtDate, useCanOpen, useToast,
 } from '../crm/ui'
 import Icon from '../../shared/ui/Icon'
 import { ops } from './opsApi'
@@ -39,13 +38,18 @@ export default function DocumentVaultPage() {
   const [confirm, setConfirm] = useState(null)
   const [toast, showToast] = useToast()
   const viewer = useFileViewer()
+  const canOpen = useCanOpen()
+  // The vault reads both people lists (the server allows it for vault users); links to the
+  // people pages only work when the role can open those pages.
+  const canProviders = canOpen('/app/providers') || canOpen('/app/document-vault')
+  const canStaff = canOpen('/app/staff') || canOpen('/app/document-vault')
 
   async function load() {
     setLoading(true)
     try {
       const [p, s, f] = await Promise.all([
-        ops.providers().catch((e) => { if (e.status === 403) return []; throw e }),
-        ops.staff().catch((e) => { if (e.status === 403) return []; throw e }),
+        (canProviders ? ops.providers() : Promise.resolve([])).catch((e) => { if (e.status === 403) return []; throw e }),
+        (canStaff ? ops.staff() : Promise.resolve([])).catch((e) => { if (e.status === 403) return []; throw e }),
         ops.files('VAULT'),
       ])
       const map = new Map()
@@ -89,7 +93,7 @@ export default function DocumentVaultPage() {
   })
 
   const docColumns = [
-    { key: 'person', label: 'Person', locked: true, render: (f) => <Link to={`${byId[f.staffId]?.provider ? '/app/providers' : '/app/staff'}/${f.staffId}`} className="font-semibold text-ink-950 hover:text-brand-700">{f.person}</Link> },
+    { key: 'person', label: 'Person', locked: true, render: (f) => <AppLink to={`${byId[f.staffId]?.provider ? '/app/providers' : '/app/staff'}/${f.staffId}`} className="font-semibold text-ink-950 hover:text-brand-700">{f.person}</AppLink> },
     { key: 'docType', label: 'Document', render: (f) => <button type="button" className="text-left font-semibold text-brand-700 hover:underline" onClick={() => viewer.open(f)}>{f.docType || f.name}</button> },
     { key: 'category', label: 'Category' },
     { key: 'expiresOn', label: 'Expires', render: (f) => <DueCell date={f.expiresOn} />, sortValue: (f) => f.expiresOn || '9999' },
@@ -114,7 +118,7 @@ export default function DocumentVaultPage() {
   ]
 
   const missColumns = [
-    { key: 'name', label: 'Person', render: (r) => <Link to={`${r.person.provider ? '/app/providers' : '/app/staff'}/${r.id}`} className="font-semibold text-ink-950 hover:text-brand-700">{r.name}</Link> },
+    { key: 'name', label: 'Person', render: (r) => <AppLink to={`${r.person.provider ? '/app/providers' : '/app/staff'}/${r.id}`} className="font-semibold text-ink-950 hover:text-brand-700">{r.name}</AppLink> },
     { key: 'role', label: 'Role', render: (r) => r.person.designation || r.person.jobTitle },
     { key: 'count', label: 'On file', sortValue: (r) => r.required - r.missing.length, render: (r) => `${r.required - r.missing.length} of ${r.required}` },
     {

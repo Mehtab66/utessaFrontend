@@ -12,8 +12,8 @@ export const tc = {
   // Punching
   status: () => api(`${BASE}/status`),
   clockIn: (note) => api(`${BASE}/clock-in`, { method: 'POST', body: { note } }),
-  clockOut: (note) => api(`${BASE}/clock-out`, { method: 'POST', body: { note } }),
-  startBreak: () => api(`${BASE}/break/start`, { method: 'POST' }),
+  clockOut: (note, mealBreak) => api(`${BASE}/clock-out`, { method: 'POST', body: { note, mealBreak } }),
+  startBreak: (type = 'REST') => api(`${BASE}/break/start`, { method: 'POST', body: { type } }),
   endBreak: () => api(`${BASE}/break/end`, { method: 'POST' }),
   teamNow: () => api(`${BASE}/team/now`),
 
@@ -40,6 +40,28 @@ export const tc = {
   // Payroll
   payroll: (from, to) => api(`${BASE}/payroll${qs({ from, to })}`),
   payrollCsvUrl: (from, to) => `${(import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')}${BASE}/payroll.csv${qs({ from, to })}`,
+
+  // Schedule
+  schedule: (params) => api(`${BASE}/schedule${qs(params)}`),
+  createShift: (body) => api(`${BASE}/schedule`, { method: 'POST', body }),
+  updateShift: (id, body) => api(`${BASE}/schedule/${id}`, { method: 'PUT', body }),
+  deleteShift: (id) => api(`${BASE}/schedule/${id}`, { method: 'DELETE' }),
+  copyWeek: (fromWeekStart, toWeekStart) => api(`${BASE}/schedule/copy-week`, { method: 'POST', body: { fromWeekStart, toWeekStart } }),
+
+  // Balances
+  balances: (userId) => api(`${BASE}/balances${qs({ userId })}`),
+  teamBalances: () => api(`${BASE}/team/balances`),
+  adjustBalance: (body) => api(`${BASE}/balances/adjust`, { method: 'POST', body }),
+
+  // Pay rates
+  payRates: () => api(`${BASE}/pay-rates`),
+  setPayRate: (body) => api(`${BASE}/pay-rates`, { method: 'POST', body }),
+  deletePayRate: (id) => api(`${BASE}/pay-rates/${id}`, { method: 'DELETE' }),
+
+  // Alerts
+  alerts: () => api(`${BASE}/alerts`),
+  readAlert: (id) => api(`${BASE}/alerts/${id}/read`, { method: 'POST' }),
+  readAllAlerts: () => api(`${BASE}/alerts/read-all`, { method: 'POST' }),
 
   // Settings & people
   settings: () => api(`${BASE}/settings`),

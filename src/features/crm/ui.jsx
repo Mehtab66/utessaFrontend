@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { practiceScope, registerPracticeReset } from '../../shared/auth/practiceSession'
 import Icon from '../../shared/ui/Icon'
 import { crm, labelOf, toneOf } from './crmApi'
+import { workspace } from '../workspace/workspaceApi'
+import { canOpen, canOpenPath } from '../../shared/security/roles'
 import Select from '../../shared/ui/Select'
 import LogoLoader from '../../shared/ui/LogoLoader'
 import { AddColumnButton, ColumnMenu, useColumnPicker } from '../../shared/ui/TableColumns'
@@ -117,8 +120,16 @@ let refsCache = null
 let refsPromise = null
 let refsPromiseScope = ''
 
+const CRM_PAGE_KEYS = ['crmdash', 'calls', 'patients', 'recalls', 'referrals', 'opportunities', 'appointments', 'crmtasks', 'crmadmin']
+
+/** Can this person read CRM lists (team, referral partners)? The server allows it with any CRM page. */
+function usesCrm(user) {
+  return CRM_PAGE_KEYS.some((k) => canOpen(user?.role, user?.accessServices, k))
+}
+
 function sessionScope(user) {
-  return practiceScope(user)
+  const base = practiceScope(user)
+  return base ? `${base}:${usesCrm(user) ? 'crm' : 'ws'}` : ''
 }
 
 registerPracticeReset(() => {
@@ -151,7 +162,13 @@ export function useCrmRefs() {
     if (!promise || refsPromiseScope !== scope || force) {
       const requested = scope
       refsPromiseScope = requested
-      promise = Promise.all([crm.team().catch(() => []), crm.partners().catch(() => [])])
+      // People without CRM access get the team from the always-on workspace and no partner list,
+      // so a form on e.g. Inventory never asks the server for CRM data the role can't read.
+      const crmOk = requested.endsWith(':crm')
+      promise = Promise.all([
+        (crmOk ? crm.team() : workspace.team()).catch(() => []),
+        crmOk ? crm.partners().catch(() => []) : Promise.resolve([]),
+      ])
         .then(([team, partners]) => ({
           scope: requested,
           team: Array.isArray(team) ? team : [],
@@ -282,6 +299,28 @@ export function Button({ variant = 'primary', size = 'md', className = '', child
       {children}
     </button>
   )
+}
+
+/**
+ * A link to another page that follows role access. When the role can't open the target it shows
+ * the plain text (fallback="text", for names in tables) or nothing at all (fallback="hide", for
+ * buttons and "Open …" links), so nobody clicks into a page that would refuse them.
+ */
+export function AppLink({ to, fallback = 'text', children, className = '', ...props }) {
+  const { user } = useAuth()
+  if (canOpenPath(user?.role, user?.accessServices, to)) {
+    return <Link to={to} className={className} {...props}>{children}</Link>
+  }
+  if (fallback === 'hide') return null
+  // Same look minus the link colour and hover, so it reads as plain text
+  const plain = className.split(/\s+/).filter((c) => c && !/^(text-brand-\d+|hover:.+|underline)$/.test(c)).join(' ')
+  return <span className={plain || undefined}>{children}</span>
+}
+
+/** Can the signed-in person open this /app URL? For buttons that navigate. */
+export function useCanOpen() {
+  const { user } = useAuth()
+  return (to) => canOpenPath(user?.role, user?.accessServices, to)
 }
 
 /*

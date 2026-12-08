@@ -309,9 +309,11 @@ export const NAV_SECTIONS = [
       { id: 'timeclock', label: 'Clock in & out', to: '/app/timeclock', perm: 'timeclock', service: 'tc' },
       { id: 'tc-timesheet', label: 'My timesheet', to: '/app/timeclock/timesheet', perm: 'timeclock', service: 'tc' },
       { id: 'tc-timeoff', label: 'Time off', to: '/app/timeclock/time-off', perm: 'timeclock', service: 'tc' },
+      { id: 'tc-schedule', label: 'Schedule', to: '/app/timeclock/schedule', perm: 'timeclock', service: 'tc' },
       { id: 'tc-team', label: "Who's working", to: '/app/timeclock/team', perm: 'tcadmin', service: 'tc' },
       { id: 'tc-approvals', label: 'Timesheet approvals', to: '/app/timeclock/approvals', perm: 'tcadmin', service: 'tc' },
       { id: 'tc-payroll', label: 'Payroll export', to: '/app/timeclock/payroll', perm: 'tcadmin', service: 'tc' },
+      { id: 'tc-payrates', label: 'Pay rates', to: '/app/timeclock/pay-rates', perm: 'tcadmin', service: 'tc' },
       { id: 'tc-settings', label: 'Time clock settings', to: '/app/timeclock/settings', perm: 'tcadmin', service: 'tc' },
     ],
   },
@@ -484,6 +486,74 @@ export function attentionItems(role) {
     ],
   }
   return shared[r] || shared.OWNER.map((x) => ({ ...x, title: x.title.replace('providers', 'items') })).slice(0, 3)
+}
+
+/* Detail and extra pages that are not in the menu, mapped to the page key that opens them. */
+const EXTRA_PATHS = [
+  ['/app/crm/patients/', 'patients'],
+  ['/app/crm/opportunities/', 'opportunities'],
+  ['/app/providers/', 'creds'],
+  ['/app/staff/', 'staff'],
+  ['/app/vendors/', 'vendors'],
+  ['/app/timeclock/', 'timeclock'],
+  ['/app/billing', 'billing'],
+  ['/app/modules', 'settings'],
+  ['/app/setup', 'setup'],
+]
+
+/**
+ * The page key needed to open an /app URL, or null for the always-on workspace (Home, My work,
+ * Calendar, Notes, Team board, Team, Inbox, My profile).
+ */
+export function pathPermission(path) {
+  const clean = String(path || '').split(/[?#]/)[0].replace(/\/+$/, '')
+  const items = NAV_SECTIONS.flatMap((s) => s.items)
+  const exact = items.find((i) => i.to === clean)
+  if (exact) return exact.perm
+  const extra = EXTRA_PATHS.find(([prefix]) => clean === prefix.replace(/\/$/, '') || clean.startsWith(prefix))
+  if (extra) return extra[1]
+  // Longest menu page the URL sits under, e.g. /app/crm/referrals?open=… → referrals
+  const parent = items.filter((i) => clean.startsWith(`${i.to}/`)).sort((a, b) => b.to.length - a.to.length)[0]
+  return parent ? parent.perm : null
+}
+
+/** Can this person open the /app URL? */
+export function canOpenPath(role, services, path) {
+  const perm = pathPermission(path)
+  return perm == null || canOpen(role, services, perm)
+}
+
+/**
+ * Modules this person can really use: turned on by the practice, allowed by the plan (the caller
+ * passes accessServices) and holding at least one page their role can open. Catalog order.
+ */
+export function accessibleModuleIds(role, services) {
+  const nav = navForRole(role, services)
+  return MODULES.map((m) => m.id).filter((id) => {
+    const title = Object.keys(SECTION_MODULE).find((t) => SECTION_MODULE[t] === id)
+    return nav.some((s) => s.title === title && s.items.length > 0)
+  })
+}
+
+/** First page of a module the role can open (null when none), e.g. Inventory for an inventory-only role. */
+export function moduleHome(role, services, moduleId) {
+  const title = Object.keys(SECTION_MODULE).find((t) => SECTION_MODULE[t] === moduleId)
+  const section = navForRole(role, services).find((s) => s.title === title)
+  if (!section?.items.length) return null
+  const preferred = MODULE_BY_ID[moduleId]?.home
+  return (section.items.find((i) => i.to === preferred) || section.items[0]).to
+}
+
+/**
+ * Modules the practice can use right now: the ones it turned on that its plan or trial also
+ * allows. Pages, menus and dashboards use this; module settings use enabledServices.
+ */
+export function accessServices(user) {
+  if (!user) return []
+  const on = normalizeEnabledServices(user.enabledServices)
+  if (!Array.isArray(user.entitledModules)) return user.enabledServices
+  const paid = new Set(user.entitledModules)
+  return on.filter((id) => paid.has(id))
 }
 
 export function serviceAllowed(enabledServices, perm) {

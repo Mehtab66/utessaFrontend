@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../../shared/api/client'
 import { useAuth } from '../../shared/auth/AuthContext'
 import Icon from '../../shared/ui/Icon'
-import { MODULES, enabledModuleIds, permissionsFor } from '../../shared/security/roles'
+import { MODULES, accessibleModuleIds, canOpen, enabledModuleIds, moduleHome, navForRole, permissionsFor, roleLabel } from '../../shared/security/roles'
 import { workspace } from '../workspace/workspaceApi'
 import { relativeDay, timeAgo } from '../workspace/kit'
 
@@ -19,6 +19,7 @@ const DOT = {
 /** Widgets the user can show/hide in "Edit dashboard" mode (saved per user in this browser). */
 const WIDGETS = [
   { id: 'overview', label: 'Module overview', hint: 'Live numbers from the modules you use' },
+  { id: 'pages', label: 'Your pages', hint: 'Every page your role can open' },
   { id: 'mywork', label: 'My work', hint: 'Tasks assigned to you' },
   { id: 'calendar', label: 'Coming up', hint: 'Events in the next two weeks' },
   { id: 'attention', label: 'Needs attention', hint: 'Alerts from your modules' },
@@ -39,6 +40,9 @@ const MODULE_KPIS = {
     { key: 'onboarding', field: 'staffOnboarding', label: 'Staff onboarding', to: '/app/staff', perm: 'staff' },
     { key: 'licenses', field: 'expiringLicenses', label: 'Licenses ≤ 60 days', to: '/app/providers', perm: 'creds' },
     { key: 'vendors', field: 'vendorsNeedingBaa', label: 'Vendors needing BAA', to: '/app/vendors', perm: 'vendors' },
+    { key: 'invItems', field: 'inventoryItems', label: 'Supplies tracked', to: '/app/inventory', perm: 'inventory' },
+    { key: 'invLow', field: 'inventoryLowStock', label: 'Low on stock', to: '/app/inventory', perm: 'inventory', danger: true },
+    { key: 'invRequests', field: 'inventoryOpenRequests', label: 'Open supply requests', to: '/app/inventory', perm: 'inventory' },
   ],
 }
 
@@ -48,8 +52,13 @@ const ACTIONS = [
   { to: '/app/providers', label: 'Register a provider', icon: 'stethoscope', module: 'ops', perm: 'creds' },
   { to: '/app/staff', label: 'Add staff member', icon: 'userPlus', module: 'ops', perm: 'staff' },
   { to: '/app/vendors', label: 'Add vendor + BAA', icon: 'building', module: 'ops', perm: 'vendors' },
+  { to: '/app/inventory', label: 'Check supplies and requests', icon: 'grid', module: 'ops', perm: 'inventory' },
+  { to: '/app/document-vault', label: 'Open the document vault', icon: 'folder', module: 'ops', perm: 'docvault' },
+  { to: '/app/training', label: 'Continue training', icon: 'star', module: 'ops', perm: 'training' },
+  { to: '/app/resources', label: 'Browse resources', icon: 'bookmark', module: 'ops', perm: 'resources' },
   { to: '/app/email-campaigns', label: 'Plan an email campaign', icon: 'mail', module: 'mkt', perm: 'email' },
   { to: '/app/timeclock', label: 'Open the time clock', icon: 'clock', module: 'tc', perm: 'timeclock' },
+  { to: '/app/timeclock/approvals', label: 'Approve timesheets', icon: 'checkSquare', module: 'tc', perm: 'tcadmin' },
   { to: '/app/my-work?new=1', label: 'Add a task', icon: 'checkSquare', always: true },
   { to: '/app/calendar?new=1', label: 'Schedule a team event', icon: 'calendar', always: true },
   { to: '/app/board?new=1', label: 'Post a team update', icon: 'board', always: true },
@@ -79,10 +88,20 @@ export default function HomePage() {
   const widgetKey = `utessa.home.${user?.userId}.widgets`
   const [shown, setShown] = useState(() => readWidgets(widgetKey))
 
-  const enabled = enabledModuleIds(user?.enabledServices)
+  /* Home is built from the person's role: only modules, numbers, alerts and shortcuts the role can
+     open appear. A role with just Inventory sees an Inventory overview, not the whole practice. */
+  const services = user?.accessServices
   const perms = permissionsFor(user?.role)
-  const myModules = MODULES.filter((m) => enabled.includes(m.id))
-  const otherModules = MODULES.filter((m) => !enabled.includes(m.id))
+  const canModules = perms.has('settings')
+  const enabled = accessibleModuleIds(user?.role, services)
+  const myModules = MODULES.filter((m) => enabled.includes(m.id)).map((m) => ({ ...m, home: moduleHome(user?.role, services, m.id) || m.home }))
+  // Modules the practice hasn't turned on: only people who can turn modules on are shown these.
+  const practiceModules = enabledModuleIds(user?.enabledServices)
+  const otherModules = canModules ? MODULES.filter((m) => !practiceModules.includes(m.id)) : []
+  const pageGroups = navForRole(user?.role, services)
+  const pageCount = pageGroups.reduce((n, g) => n + g.items.length, 0)
+  const roleName = user?.roleName || roleLabel(user?.role)
+  const sees = (perm) => canOpen(user?.role, services, perm)
 
   useEffect(() => {
     let alive = true
@@ -112,9 +131,10 @@ export default function HomePage() {
   const hiddenCount = WIDGETS.filter((w) => !shown.includes(w.id)).length
 
   const kpiGroups = myModules
-    .map((m) => ({ module: m, kpis: (MODULE_KPIS[m.id] || []).filter((k) => perms.has(k.perm)) }))
+    .map((m) => ({ module: m, kpis: (MODULE_KPIS[m.id] || []).filter((k) => sees(k.perm) && (summary == null || summary[k.field] != null)) }))
     .filter((g) => g.kpis.length)
-  const actions = ACTIONS.filter((a) => a.always || (enabled.includes(a.module) && perms.has(a.perm))).slice(0, 6)
+  const roleActions = ACTIONS.filter((a) => !a.always && sees(a.perm))
+  const actions = [...roleActions, ...ACTIONS.filter((a) => a.always)].slice(0, 6)
   const attention = (summary?.attention || []).filter((a) => !a.module || enabled.includes(a.module))
   const today = new Date().toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
   const firstName = (user?.fullName || '').split(/\s+/)[0]
@@ -132,6 +152,9 @@ export default function HomePage() {
         <div>
           <p className="m-0 text-[15px] text-mist-500">{today}</p>
           <h1 className="m-0 mt-1 text-[30px] font-semibold tracking-[-0.02em] text-ink-950">{greeting()}, {firstName}</h1>
+          <p className="m-0 mt-1 text-[13.5px] text-mist-600">
+            {roleName}{myModules.length ? ` · ${pageCount} page${pageCount === 1 ? '' : 's'} in ${myModules.map((m) => m.name).join(', ')}` : ' · Your workspace'}
+          </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {myModules.map((m) => (
               <Link key={m.id} to={m.home} className="inline-flex items-center gap-1.5 rounded-lg border border-mist-200 bg-white px-3 py-1 text-[12px] font-semibold text-mist-600 no-underline transition hover:border-brand-200">
@@ -173,7 +196,7 @@ export default function HomePage() {
             <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
               {kpis.map((k) => (
                 <Link key={k.key} to={k.to} className="group rounded-[5px] border border-mist-200 bg-white p-4 no-underline transition hover:border-brand-200">
-                  <div className="font-mono text-[28px] font-semibold tracking-[-0.04em] text-ink-950">
+                  <div className={`font-mono text-[28px] font-semibold tracking-[-0.04em] ${k.danger && summary?.[k.field] > 0 ? 'text-danger-600' : 'text-ink-950'}`}>
                     {loading && summary == null ? '—' : (summary?.[k.field] ?? 0)}
                   </div>
                   <div className="mt-1 text-[13px] text-mist-600">{k.label}</div>
@@ -182,6 +205,27 @@ export default function HomePage() {
             </div>
           </Widget>
         ))}
+
+        {/* Your pages — what this role can open, grouped by module (small roles only; big ones use the menu) */}
+        {show('pages') && pageCount > 0 && pageCount <= 12 && (
+          <Widget {...wprops('pages')} icon="grid" title="Your pages">
+            <div className="grid gap-4 md:grid-cols-2">
+              {pageGroups.map((g) => (
+                <div key={g.title}>
+                  <p className="m-0 mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-mist-500">{g.title}</p>
+                  <div className="flex flex-col gap-1.5">
+                    {g.items.map((i) => (
+                      <Link key={i.id} to={i.to} className="group flex items-center justify-between rounded-[5px] border border-mist-200 bg-white px-3 py-2.5 text-sm font-semibold text-ink-950 no-underline transition hover:border-brand-200 hover:bg-mist-25">
+                        {i.label}
+                        <span className="text-mist-500 transition group-hover:translate-x-0.5 group-hover:text-ink-950">→</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Widget>
+        )}
 
         {/* My work */}
         {show('mywork') && (
@@ -242,7 +286,7 @@ export default function HomePage() {
                 <div className="grid md:grid-cols-[1fr_300px]">
                   <Promo
                     title="Keep the whole practice in sync"
-                    text="Schedule huddles, trainings and time off on the shared calendar. CRM appointments show up there too."
+                    text={`Schedule huddles, trainings and time off on the shared calendar.${sees('appointments') ? ' CRM appointments show up there too.' : ''}`}
                     cta="Schedule an event"
                     to="/app/calendar?new=1"
                   />

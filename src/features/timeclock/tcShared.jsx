@@ -127,6 +127,43 @@ export const PTO_STATUS = {
   CANCELLED: { label: 'Cancelled', tone: 'gray' },
 }
 
+/** $1234.5 → "$1,234.50"; null → "—" */
+export function fmtPay(v) {
+  if (v == null) return '—'
+  return Number(v).toLocaleString([], { style: 'currency', currency: 'USD' })
+}
+
+export const BREAK_LABEL = { REST: 'Rest break', MEAL: 'Meal break' }
+
+/** Small warning pills for one shift: late, left early, automatic clock-out, worked through meal, long break. */
+export function EntryFlags({ entry }) {
+  const list = []
+  if (entry.autoClosed) list.push(['red', 'Auto clock-out'])
+  if (entry.lateMinutes > 0) list.push(['amber', `Late ${fmtMins(entry.lateMinutes)}`])
+  if (entry.leftEarlyMinutes > 0) list.push(['amber', `Left ${fmtMins(entry.leftEarlyMinutes)} early`])
+  if (entry.mealWaived) list.push(['amber', 'No meal break'])
+  if (entry.breakOverMinutes > 0) list.push(['amber', `Break over ${fmtMins(entry.breakOverMinutes)}`])
+  if (!list.length) return null
+  return (
+    <span className="inline-flex flex-wrap gap-1">
+      {list.map(([tone, label]) => <Pill key={label} tone={tone}>{label}</Pill>)}
+    </span>
+  )
+}
+
+/** Summary of a period's flags for managers ("2 late · 1 no-show"). */
+export function flagText(flags) {
+  if (!flags) return ''
+  const parts = []
+  if (flags.noShow) parts.push(`${flags.noShow} no-show`)
+  if (flags.late) parts.push(`${flags.late} late`)
+  if (flags.leftEarly) parts.push(`${flags.leftEarly} left early`)
+  if (flags.autoClosed) parts.push(`${flags.autoClosed} auto clock-out`)
+  if (flags.mealWaived) parts.push(`${flags.mealWaived} no meal break`)
+  if (flags.breakOver) parts.push(`${flags.breakOver} long break`)
+  return parts.join(' · ')
+}
+
 export const STATE = {
   IN: { label: 'Working', tone: 'green' },
   BREAK: { label: 'On break', tone: 'amber' },
@@ -179,6 +216,7 @@ export function EntryModal({ open, entry, userId, userName, tz, defaultDate, onC
       inTime: inP.time || '09:00',
       outTime: entry ? outP.time : '17:00',
       breakMinutes: entry ? String(entry.breakMinutes ?? 0) : '30',
+      paidBreakMinutes: entry ? String(entry.paidBreakMinutes ?? 0) : '0',
       note: entry?.note || '',
       reason: '',
     })
@@ -203,6 +241,7 @@ export function EntryModal({ open, entry, userId, userName, tz, defaultDate, onC
       clockIn,
       clockOut,
       breakMinutes: Number(form.breakMinutes) || 0,
+      paidBreakMinutes: Number(form.paidBreakMinutes) || 0,
       note: form.note,
       reason: form.reason,
     }
@@ -250,10 +289,16 @@ export function EntryModal({ open, entry, userId, userName, tz, defaultDate, onC
           {overnight && <span className="mt-1 block text-[12px] text-mist-600">Ends the next day</span>}
         </label>
         <label className="text-[13px] font-medium text-ink-900">
-          Breaks (minutes)
+          Unpaid breaks (minutes)
           <input type="number" min="0" step="5" className={INPUT} value={form.breakMinutes ?? ''} onChange={set('breakMinutes')} />
+          <span className="mt-1 block text-[12px] font-normal text-mist-600">Meal breaks. Taken off pay.</span>
         </label>
         <label className="text-[13px] font-medium text-ink-900">
+          Paid breaks (minutes)
+          <input type="number" min="0" step="5" className={INPUT} value={form.paidBreakMinutes ?? ''} onChange={set('paidBreakMinutes')} />
+          <span className="mt-1 block text-[12px] font-normal text-mist-600">Rest breaks. Counted as worked.</span>
+        </label>
+        <label className="text-[13px] font-medium text-ink-900 sm:col-span-2">
           Note <span className="font-normal text-mist-500">(optional)</span>
           <input className={INPUT} value={form.note || ''} onChange={set('note')} maxLength={500} placeholder="Front desk cover" />
         </label>

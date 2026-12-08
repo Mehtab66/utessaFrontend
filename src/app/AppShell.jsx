@@ -3,7 +3,8 @@ import { Link, NavLink, Navigate, Outlet, matchPath, useLocation, useNavigate } 
 import { useAuth } from '../shared/auth/AuthContext'
 import { Wordmark } from '../shared/ui/Logo'
 import LogoLoader from '../shared/ui/LogoLoader'
-import { enabledModuleIds, navForRole, permissionsFor, roleLabel, serviceAllowed } from '../shared/security/roles'
+import { accessibleModuleIds, moduleHome, navForRole, permissionsFor, roleLabel, serviceAllowed } from '../shared/security/roles'
+import { tc as timeclock } from '../features/timeclock/timeclockApi'
 import { workspace, WORKSPACE_CHANGED } from '../features/workspace/workspaceApi'
 import UiIcon from '../shared/ui/Icon'
 import PricingModal from '../features/dashboard/PricingModal'
@@ -99,6 +100,9 @@ const CORE_TOOLS = [
   { id: 'setup', label: 'Setup', icon: 'settings', to: '/app/setup', hint: 'Practice profile and settings' },
 ]
 const CORE_BY_ID = Object.fromEntries(CORE_TOOLS.map(t => [t.id, t]))
+/* Tools that need a page permission; the rest are the always-on workspace every role gets. */
+const TOOL_PERMISSION = { modules: 'settings', setup: 'setup' }
+const toolAllowed = (perms, tool) => !TOOL_PERMISSION[tool.id] || perms.has(TOOL_PERMISSION[tool.id])
 const DEFAULT_PINNED = ['my-work', 'calendar', 'notes', 'board']
 
 /* Page titles used by Shortcuts */
@@ -261,8 +265,35 @@ export default function AppShell() {
     return () => { alive = false }
   }, [isAuthenticated, user?.userId, user?.organizationId, user?.superAdmin, user?.onboardingDone, pricingOpen, location.pathname])
 
-  const sections = useMemo(() => navForRole(user?.role, user?.enabledServices), [user?.role, user?.enabledServices])
-  const enabledIds = enabledModuleIds(user?.enabledServices)
+  /* Everything below follows the person's role and the practice's plan: a page, module, tool or
+     button the role can't open is not shown at all (instead of showing and then refusing). */
+  const services = user?.accessServices
+  const perms = permissionsFor(user?.role)
+  const canBilling = perms.has('billing')
+  const canManageTeam = perms.has('team')
+  const canModules = perms.has('settings')
+  const sections = useMemo(() => navForRole(user?.role, services), [user?.role, services])
+  const enabledIds = useMemo(() => accessibleModuleIds(user?.role, services), [user?.role, services, sections])
+
+  /* Time Clock alerts (timesheets to approve, time off answers, missed clock-outs, late) under the bell */
+  const tcOn = enabledIds.includes('tc')
+  const [tcAlerts, setTcAlerts] = useState(null)
+  const loadTcAlerts = useCallback(async () => {
+    if (!tcOn) { setTcAlerts(null); return }
+    try {
+      setTcAlerts(await timeclock.alerts())
+    } catch {
+      setTcAlerts(null) /* alerts are optional */
+    }
+  }, [tcOn])
+  useEffect(() => {
+    loadTcAlerts()
+    if (!tcOn) return undefined
+    const t = setInterval(loadTcAlerts, 60000)
+    return () => clearInterval(t)
+  }, [loadTcAlerts, tcOn, user?.userId, user?.organizationId])
+  const readTcAlert = (id) => { timeclock.readAlert(id).then(setTcAlerts).catch(() => {}) }
+  const readAllTcAlerts = () => { timeclock.readAllAlerts().then(setTcAlerts).catch(() => {}) }
 
   /* A module added later (Apps & modules, Practice setup): replay the builder for just the
      new modules, over whatever page the user is on, then return them to it. */
@@ -280,13 +311,11 @@ export default function AppShell() {
   }, [enabledKey, user?.userId, user?.onboardingDone, user?.superAdmin])
   const finishAddLoader = useCallback(() => setAddLoader(null), [])
   /* Rail shows Home + only the modules this practice picked (and the role can open) */
-  const railSections = MAIN_SECTIONS.filter(sec => {
-    if (!sec.module) return true
-    if (!enabledIds.includes(sec.module)) return false
-    const title = SECTION_TITLE_MAP[sec.id]?.[0]
-    return sections.some(s => s.title === title && s.items.length > 0)
-  })
-  const canSearchCrm = permissionsFor(user?.role).has('patients') && serviceAllowed(user?.enabledServices, 'patients')
+  const railSections = MAIN_SECTIONS
+    .filter(sec => !sec.module || enabledIds.includes(sec.module))
+    // A module opens on the first page this role can use (e.g. Inventory), never on a page it can't.
+    .map(sec => (sec.module ? { ...sec, to: moduleHome(user?.role, services, sec.module) || sec.to } : sec))
+  const canSearchCrm = perms.has('patients') && serviceAllowed(services, 'patients')
 
   const activeSubItems = useMemo(() => {
     if (!activeSection) return []
@@ -296,8 +325,9 @@ export default function AppShell() {
       .flatMap(s => s.items)
   }, [activeSection, sections])
 
-  const pinnedTools = pinned.map(id => CORE_BY_ID[id]).filter(Boolean)
-  const moreTools = CORE_TOOLS.filter(t => !pinned.includes(t.id))
+  const tools = CORE_TOOLS.filter(t => toolAllowed(perms, t))
+  const pinnedTools = pinned.map(id => CORE_BY_ID[id]).filter(t => t && toolAllowed(perms, t))
+  const moreTools = tools.filter(t => !pinned.includes(t.id))
   const activeTool = CORE_BY_ID[activeSection]
   const toolsActive = !!activeTool && !pinned.includes(activeTool.id)
   const crmItems = sections.find(sec => sec.title === 'CRM')?.items.map(item => ({
@@ -319,13 +349,21 @@ export default function AppShell() {
   // "Days left · Upgrade" only while on the free trial without a plan chosen yet. Once the practice
   // has subscribed (even if Stripe still shows "trialing" until the first charge) there's nothing to upgrade.
   const planChosen = ['trialing', 'active', 'past_due', 'unpaid', 'incomplete', 'paused'].includes(entitlements?.subscriptionStatus)
-  const showTrial = entitlements ? entitlements.trialActive && !planChosen : false
+  const showTrial = canBilling && (entitlements ? entitlements.trialActive && !planChosen : false)
   const trialEnd = entitlements?.trialEndsAt ? new Date(entitlements.trialEndsAt) : user?.trialEndsAt ? new Date(user.trialEndsAt) : null
   const daysLeft = trialEnd ? Math.max(0, Math.ceil((trialEnd - Date.now()) / 86400000)) : 0
   const trialStart = user?.trialStartsAt ? new Date(user.trialStartsAt) : null
   const trialTotal = trialStart && trialEnd ? Math.max(1, Math.round((trialEnd - trialStart) / 86400000)) : 14
   const initials = user.fullName?.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() ?? '??'
-  const notifications = buildNotifications(summary)
+  const tcItems = (tcAlerts?.items || []).filter((a) => !a.read).slice(0, 6).map((a) => ({
+    id: `tc-${a.id}`,
+    tcId: a.id,
+    urgent: ['AUTO_CLOCK_OUT', 'LATE', 'TIMESHEET_REJECTED', 'PTO_DENIED'].includes(a.kind),
+    title: a.title,
+    time: `Time clock · ${new Date(a.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`,
+    to: a.link || '/app/timeclock',
+  }))
+  const notifications = [...tcItems, ...buildNotifications(summary)]
   const myWorkBadge = summary ? (summary.overdue || 0) + (summary.dueToday || 0) : 0
 
   /* Shortcuts — save any page, plus an automatic "recently viewed" trail */
@@ -414,15 +452,15 @@ export default function AppShell() {
             )}
           </div>
 
-          {/* See plans button */}
-          <button
+          {/* See plans button — only for people who can change billing */}
+          {canBilling && <button
             type="button"
             onClick={() => setPricingOpen(true)}
             className="flex h-9 items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 text-[13.5px] font-semibold text-brand-700 transition hover:border-brand-300 hover:bg-brand-100"
           >
             <IconDiamond className="h-4 w-4" />
             See plans
-          </button>
+          </button>}
 
           {/* Icon actions, grouped */}
           <div className="flex items-center gap-0.5 rounded-xl border border-mist-200 bg-mist-25 p-1">
@@ -430,7 +468,7 @@ export default function AppShell() {
           <div className="relative" ref={notifRef}>
             <button
               type="button"
-              onClick={() => { setNotifOpen(o => !o); setProfileOpen(false); setCreateOpen(false); loadSummary() }}
+              onClick={() => { setNotifOpen(o => !o); setProfileOpen(false); setCreateOpen(false); loadSummary(); loadTcAlerts() }}
               className="relative flex h-8 w-8 items-center justify-center rounded-lg text-mist-600 transition hover:bg-white hover:text-brand-700 hover:shadow-[0_1px_3px_rgba(17,20,58,0.1)]"
               aria-label="Notifications"
             >
@@ -442,13 +480,16 @@ export default function AppShell() {
 
             {notifOpen && (
               <div className="menu-panel absolute right-0 top-11 z-50 w-80">
-                <div className="border-b border-mist-100 px-4 py-3">
+                <div className="flex items-center justify-between border-b border-mist-100 px-4 py-3">
                   <p className="text-sm font-bold text-ink-950">Notifications</p>
+                  {tcItems.length > 0 && (
+                    <button type="button" onClick={readAllTcAlerts} className="text-[11px] font-semibold text-info-600 hover:underline">Mark time clock alerts read</button>
+                  )}
                 </div>
                 <ul className="divide-y divide-mist-100">
                   {notifications.map(n => (
                     <li key={n.id}>
-                      <Link to={n.to} onClick={() => setNotifOpen(false)} className="flex items-start gap-3 px-4 py-3 no-underline hover:bg-mist-50">
+                      <Link to={n.to} onClick={() => { setNotifOpen(false); if (n.tcId) readTcAlert(n.tcId) }} className="flex items-start gap-3 px-4 py-3 no-underline hover:bg-mist-50">
                         <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${n.urgent ? 'bg-danger-500' : 'bg-info-600'}`} />
                         <div>
                           <p className="text-xs font-semibold text-ink-950">{n.title}</p>
@@ -481,19 +522,19 @@ export default function AppShell() {
             <UiIcon name="inbox" className="h-5 w-5" />
           </button>
 
-          {/* Team */}
+          {/* Team — invite people (owner/admin) or see who is on the team (everyone else) */}
           <button
             type="button"
             onClick={() => navigate('/app/team')}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-mist-600 transition hover:bg-white hover:text-brand-700 hover:shadow-[0_1px_3px_rgba(17,20,58,0.1)]"
-            aria-label="Team"
-            title="Team"
+            aria-label={canManageTeam ? 'Invite people' : 'Team'}
+            title={canManageTeam ? 'Invite people' : 'Team'}
           >
-            <UiIcon name="userPlus" className="h-5 w-5" />
+            <UiIcon name={canManageTeam ? 'userPlus' : 'users'} className="h-5 w-5" />
           </button>
 
-          {/* Apps & modules */}
-          <button
+          {/* Apps & modules — only owner/admin can turn modules on or off */}
+          {canModules && <button
             type="button"
             onClick={() => navigate('/app/modules')}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-mist-600 transition hover:bg-white hover:text-brand-700 hover:shadow-[0_1px_3px_rgba(17,20,58,0.1)]"
@@ -501,7 +542,7 @@ export default function AppShell() {
             title="Apps & modules"
           >
             <IconApps className="h-5 w-5" />
-          </button>
+          </button>}
 
           {/* Help */}
           <button type="button" className="flex h-8 w-8 items-center justify-center rounded-lg text-mist-600 transition hover:bg-white hover:text-brand-700 hover:shadow-[0_1px_3px_rgba(17,20,58,0.1)]" aria-label="Help">
@@ -531,7 +572,13 @@ export default function AppShell() {
                   <p className="text-xs text-mist-500">{user.roleName || roleLabel(user.role)}</p>
                 </div>
                 <ul className="py-1">
-                  {[{ label: 'My profile', icon: 'user', to: '/app/profile' }, { label: 'Team', icon: 'users', to: '/app/team' }, { label: 'Apps & modules', icon: 'apps', to: '/app/modules' }, { label: 'Billing', icon: 'creditCard', to: '/app/billing' }, { label: 'Settings', icon: 'settings', to: '/app/setup' }].map(item => (
+                  {[
+                    { label: 'My profile', icon: 'user', to: '/app/profile' },
+                    { label: 'Team', icon: 'users', to: '/app/team' },
+                    canModules && { label: 'Apps & modules', icon: 'apps', to: '/app/modules' },
+                    canBilling && { label: 'Billing', icon: 'creditCard', to: '/app/billing' },
+                    perms.has('setup') && { label: 'Settings', icon: 'settings', to: '/app/setup' },
+                  ].filter(Boolean).map(item => (
                     <li key={item.label} className="px-1.5">
                       <button type="button" role="menuitem" onClick={() => { setProfileOpen(false); navigate(item.to) }} className="menu-item">
                         <UiIcon name={item.icon} />
@@ -718,18 +765,21 @@ export default function AppShell() {
 
       {personalizeOpen && (
         <PersonalizeSidebar
-          pinned={pinned}
+          pinned={pinned.filter(id => tools.some(t => t.id === id))}
+          tools={tools}
           onClose={() => setPersonalizeOpen(false)}
           onSave={(next) => { savePinned(next); setPersonalizeOpen(false) }}
         />
       )}
 
       {/* Pricing & Upgrade Plan Modal */}
-      <PricingModal
-        isOpen={pricingOpen}
-        onClose={() => setPricingOpen(false)}
-        canManage={['OWNER', 'ADMIN'].includes(String(user?.role || '').toUpperCase())}
-      />
+      {canBilling && (
+        <PricingModal
+          isOpen={pricingOpen}
+          onClose={() => setPricingOpen(false)}
+          canManage={canBilling}
+        />
+      )}
     </div>
     </RingCentralPhoneProvider>
   )
@@ -963,7 +1013,7 @@ function ShortcutRow({ item, icon, onOpen, onRemove }) {
 }
 
 /* Pick which tools sit on the rail: "On your sidebar" (ordered) vs "Available in Tools". */
-function PersonalizeSidebar({ pinned, onClose, onSave }) {
+function PersonalizeSidebar({ pinned, tools = CORE_TOOLS, onClose, onSave }) {
   const [draft, setDraft] = useState(pinned)
   const add = (id) => setDraft(d => [...d, id])
   const remove = (id) => setDraft(d => d.filter(x => x !== id))
@@ -976,7 +1026,7 @@ function PersonalizeSidebar({ pinned, onClose, onSave }) {
     return next
   })
   const onRail = draft.map(id => CORE_BY_ID[id]).filter(Boolean)
-  const available = CORE_TOOLS.filter(t => !draft.includes(t.id))
+  const available = tools.filter(t => !draft.includes(t.id))
   const name = (t) => (t.id === 'modules' ? 'Apps & modules' : t.label)
 
   return (

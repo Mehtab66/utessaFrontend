@@ -4,7 +4,7 @@ import { Alert, Button, Loading, Modal, PageHeader, Pill, useToast } from '../cr
 import Icon from '../../shared/ui/Icon'
 import { tc } from './timeclockApi'
 import {
-  EntryModal, HistoryModal, PeriodNav, ReasonModal, SheetStatus, fmtClock, fmtDateTime, fmtDay, fmtMins, todayIn,
+  EntryFlags, EntryModal, HistoryModal, PeriodNav, ReasonModal, SheetStatus, fmtClock, fmtDateTime, fmtDay, fmtMins, flagText, todayIn,
 } from './tcShared'
 
 /**
@@ -79,6 +79,9 @@ export default function TimesheetPage() {
       <Alert>{error}</Alert>
 
       <StatusBanner sheet={sheet} tz={tz} />
+      {!sheet.self && flagText(sheet.flags) && (
+        <Alert tone="warn">Check before approving: {flagText(sheet.flags)}.</Alert>
+      )}
 
       <div className="overflow-hidden rounded-[5px] border border-mist-200 bg-white">
         {sheet.days.map((d) => {
@@ -91,6 +94,10 @@ export default function TimesheetPage() {
                   <span className={`w-28 text-[13.5px] font-semibold ${future ? 'text-mist-400' : 'text-ink-950'}`}>{fmtDay(d.date)}</span>
                   {isToday && <Pill tone="teal">Today</Pill>}
                   {d.timeOff.map((label, i) => <Pill key={i} tone="ink">{label}{d.ptoMinutes ? ` · ${fmtMins(d.ptoMinutes)}` : ''}</Pill>)}
+                  {d.scheduled?.map((sh) => (
+                    <span key={sh.id} className="text-[12.5px] text-mist-600">Scheduled {fmtClock(sh.startsAt, tz)} – {fmtClock(sh.endsAt, tz)}</span>
+                  ))}
+                  {d.noShow && <Pill tone="red">No-show</Pill>}
                 </div>
                 <div className="flex items-center gap-3 text-[13px]">
                   {d.overtimeMinutes > 0 && <Pill tone="amber">{fmtMins(d.overtimeMinutes)} OT</Pill>}
@@ -108,7 +115,9 @@ export default function TimesheetPage() {
                     <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-mist-25 px-3 py-2 text-[13px]">
                       <span className="flex flex-wrap items-center gap-2">
                         <b className="font-semibold text-ink-950">{fmtClock(e.clockIn, tz)} – {e.clockOut ? fmtClock(e.clockOut, tz) : 'still clocked in'}</b>
-                        {e.breakMinutes > 0 && <span className="text-mist-600">{fmtMins(e.breakMinutes)} break</span>}
+                        {e.paidBreakMinutes > 0 && <span className="text-mist-600">{fmtMins(e.paidBreakMinutes)} paid break</span>}
+                        {e.breakMinutes > 0 && <span className="text-mist-600">{fmtMins(e.breakMinutes)} unpaid break</span>}
+                        <EntryFlags entry={e} />
                         {e.source === 'MANUAL' && <Pill tone="blue">Added</Pill>}
                         {e.source !== 'MANUAL' && e.edited && <Pill tone="blue">Edited</Pill>}
                         {e.note && <span className="text-mist-500">“{e.note}”</span>}
@@ -130,7 +139,8 @@ export default function TimesheetPage() {
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t-2 border-mist-200 bg-mist-50 px-4 py-3 text-[13px]">
           <span className="w-28 font-semibold text-ink-950">Period total</span>
           <span className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <TotalCell label="Worked" value={fmtMins(t.workedMinutes)} note={t.breakMinutes ? `${fmtMins(t.breakMinutes)} breaks` : null} />
+            {t.scheduledMinutes > 0 && <TotalCell label="Scheduled" value={fmtMins(t.scheduledMinutes)} />}
+            <TotalCell label="Worked" value={fmtMins(t.workedMinutes)} note={[t.paidBreakMinutes ? `${fmtMins(t.paidBreakMinutes)} paid breaks` : null, t.breakMinutes ? `${fmtMins(t.breakMinutes)} unpaid breaks` : null].filter(Boolean).join(', ') || null} />
             <TotalCell label="Regular" value={fmtMins(t.regularMinutes)} />
             <TotalCell label="Overtime" value={fmtMins(t.overtimeMinutes)} tone={t.overtimeMinutes ? 'text-sun-700' : ''} />
             <TotalCell label="Time off" value={fmtMins(t.ptoMinutes)} />
@@ -252,6 +262,9 @@ function DecisionModal({ mode, sheet, onClose, onDone }) {
       )}
     >
       <p className="m-0 mb-1 text-[13.5px] text-ink-900">Total paid time: <b>{fmtMins(sheet.totals.paidMinutes)}</b>{sheet.totals.overtimeMinutes ? ` (${fmtMins(sheet.totals.overtimeMinutes)} overtime)` : ''}</p>
+      {mode === 'approve' && flagText(sheet.flags) && (
+        <p className="m-0 mb-1 text-[13px] font-semibold text-sun-700">Needs a look: {flagText(sheet.flags)}</p>
+      )}
       <p className="m-0 mb-3 text-[13px] text-mist-600">{copy.hint}</p>
       <textarea
         className="min-h-[80px] w-full rounded-lg border border-mist-300 px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15"

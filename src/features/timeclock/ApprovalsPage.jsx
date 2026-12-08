@@ -4,7 +4,7 @@ import { Alert, Avatar, Button, DataTable, FilterSelect, PageHeader, Pill, Searc
 import { roleLabel } from '../../shared/security/roles'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { tc } from './timeclockApi'
-import { PeriodNav, SHEET_STATUS, SheetStatus, fmtDateTime, fmtMins, matchSearch, todayIn } from './tcShared'
+import { PeriodNav, SHEET_STATUS, SheetStatus, fmtDateTime, fmtMins, flagText, matchSearch, todayIn } from './tcShared'
 
 /** Every team member's timesheet for one pay period: review, approve (one by one or all submitted). */
 export default function ApprovalsPage() {
@@ -123,6 +123,15 @@ export default function ApprovalsPage() {
     },
     { key: 'pto', label: 'Time off', align: 'right', sortValue: (r) => r.totals.ptoMinutes, render: (r) => <span className="font-mono">{fmtMins(r.totals.ptoMinutes)}</span> },
     { key: 'paid', label: 'Total paid', align: 'right', sortValue: (r) => r.totals.paidMinutes, render: (r) => <span className="font-mono font-semibold">{fmtMins(r.totals.paidMinutes)}</span> },
+    {
+      key: 'flags',
+      label: 'Needs a look',
+      sortValue: (r) => r.flags?.late + r.flags?.leftEarly + r.flags?.noShow + r.flags?.autoClosed + r.flags?.mealWaived + r.flags?.breakOver,
+      render: (r) => {
+        const text = flagText(r.flags)
+        return text ? <span className="text-[12.5px] font-semibold text-sun-700">{text}</span> : <span className="text-mist-400">—</span>
+      },
+    },
     {
       key: 'open',
       label: '',

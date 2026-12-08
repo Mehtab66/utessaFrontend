@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
 import { APPT_MODES, APPT_STATUSES, APPT_TYPES, labelOf } from './crmApi'
+import { AppLink } from './ui'
 
 /*
  * Calendar views for the Appointments page (Google Calendar / Cal.com style):
@@ -316,7 +316,7 @@ export function AppointmentPopover({ appt, anchor, onClose, onStatus, onEdit, on
     >
       <div className="flex items-start justify-between gap-2">
         {appt.patientId ? (
-          <Link to={`/app/crm/patients/${appt.patientId}`} className="text-[14px] font-semibold text-ink-950 hover:text-brand-700">{appt.patientName}</Link>
+          <AppLink to={`/app/crm/patients/${appt.patientId}`} className="text-[14px] font-semibold text-ink-950 hover:text-brand-700">{appt.patientName}</AppLink>
         ) : (
           <span className="text-[14px] font-semibold text-ink-950">{appt.patientName || appt.title}</span>
         )}

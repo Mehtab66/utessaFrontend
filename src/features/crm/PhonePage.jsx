@@ -9,7 +9,7 @@ import { useRingCentralPhone } from './RingCentralPhone'
 import { useCrmEditors } from './CrmEditors'
 import {
   Alert, Avatar, Button, Card, DataTable, Field, Loading, Modal, PatientPicker, Pill, SearchInput, Segmented,
-  fmtDateTime, fmtRelative, useAsync, useCrmRefs, useDebounced, useToast,
+  fmtDateTime, fmtRelative, useAsync, useCrmRefs, useDebounced, useToast, AppLink,
 } from './ui'
 import Select from '../../shared/ui/Select'
 
@@ -566,7 +566,7 @@ function VoicemailSection({ toast, onChanged, onText }) {
               <p className="m-0 mt-3 text-[12px] font-semibold text-mist-600">Transcript</p>
               <p className="m-0 mt-1 text-[14px] leading-relaxed text-navy">{sel.transcript || 'No transcript.'}</p>
               <p className="m-0 mt-2 text-[12.5px] text-mist-600">
-                {sel.patientId ? <>Matched to <Link to={`/app/crm/patients/${sel.patientId}`} className="font-semibold text-brand-700">{sel.patientName}</Link> by phone number.</> : 'This number isn’t on any patient or lead.'}
+                {sel.patientId ? <>Matched to <AppLink to={`/app/crm/patients/${sel.patientId}`} className="font-semibold text-brand-700">{sel.patientName}</AppLink> by phone number.</> : 'This number isn’t on any patient or lead.'}
               </p>
             </div>
             {sel.status === 'HANDLED' && <p className="m-0 mt-3 text-[12.5px] text-brand-800">Handled by {sel.handledByName} · {fmtRelative(sel.handledAt)}</p>}
@@ -781,7 +781,7 @@ function FaxDetail({ fax, toast, onChanged }) {
                 <li key={r.id} className="flex items-center gap-2 text-[13px] text-mist-700">
                   <Icon name="check" className="h-3.5 w-3.5 text-success-600" />
                   Referral created for <b className="font-semibold text-ink-950">{r.patientName || 'a patient'}</b>
-                  <Link to={`/app/crm/referrals?open=${r.id}`} className="ml-auto font-semibold text-brand-700">Open referral</Link>
+                  <AppLink fallback="hide" to={`/app/crm/referrals?open=${r.id}`} className="ml-auto font-semibold text-brand-700">Open referral</AppLink>
                 </li>
               ))}
             </ul>
@@ -793,7 +793,7 @@ function FaxDetail({ fax, toast, onChanged }) {
       {fax.direction === 'IN' && (
         fax.status === 'FILED' ? (
           <p className="m-0 mt-3 rounded-[5px] bg-brand-50 px-3.5 py-2.5 text-[13px] text-brand-900">
-            Filed to <Link className="font-semibold" to={`/app/crm/patients/${fax.patientId}`}>{fax.patientName}</Link> as {fax.documentType || 'a document'} by {fax.filedByName} · {fmtRelative(fax.filedAt)}
+            Filed to <AppLink className="font-semibold" to={`/app/crm/patients/${fax.patientId}`}>{fax.patientName}</AppLink> as {fax.documentType || 'a document'} by {fax.filedByName} · {fmtRelative(fax.filedAt)}
           </p>
         ) : (
           <div className="mt-4 grid gap-3 rounded-[5px] border border-mist-200 p-3.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:items-end">
@@ -1218,7 +1218,7 @@ function SystemSection({ overview }) {
           <li key={t} className="flex items-start gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 text-brand-700" strokeWidth={2.2} />{t}</li>
         ))}
       </ul>
-      <Link to="/app/crm/integrations" className="mt-4 inline-block"><Button>{status === 'NOT_CONNECTED' ? 'Connect a phone system' : 'Manage the connection'}</Button></Link>
+      <AppLink fallback="hide" to="/app/crm/integrations" className="mt-4 inline-block"><Button>{status === 'NOT_CONNECTED' ? 'Connect a phone system' : 'Manage the connection'}</Button></AppLink>
     </Card>
   )
 }

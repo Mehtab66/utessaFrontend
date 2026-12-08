@@ -43,6 +43,8 @@ import TeamNowPage from '../features/timeclock/TeamNowPage'
 import ApprovalsPage from '../features/timeclock/ApprovalsPage'
 import PayrollPage from '../features/timeclock/PayrollPage'
 import TimeClockSettingsPage from '../features/timeclock/TimeClockSettingsPage'
+import SchedulePage from '../features/timeclock/SchedulePage'
+import PayRatesPage from '../features/timeclock/PayRatesPage'
 import PlatformShell from '../features/platform/PlatformShell'
 import PlatformHome from '../features/platform/PlatformHome'
 import TasksPage from '../features/platform/TasksPage'
@@ -73,7 +75,7 @@ import BillingPage from '../features/billing/BillingPage'
    practice has that module on. The backend checks the same rules on every API call. */
 function FeatureRoute({ permission, element }) {
   const { user } = useAuth()
-  if (!canOpen(user?.role, user?.enabledServices, permission)) {
+  if (!canOpen(user?.role, user?.accessServices, permission)) {
     return <Navigate to="/app" replace />
   }
   return element
@@ -125,8 +127,8 @@ export default function AppRouter() {
             <Route path="board" element={<TeamBoardPage />} />
             <Route path="team" element={<TeamPage />} />
             <Route path="profile" element={<MyProfilePage />} />
-            <Route path="modules" element={<ModulesPage />} />
-            <Route path="billing" element={<BillingPage />} />
+            <Route path="modules" element={<FeatureRoute permission="settings" element={<ModulesPage />} />} />
+            <Route path="billing" element={<FeatureRoute permission="billing" element={<BillingPage />} />} />
             <Route path="providers" element={<FeatureRoute permission="creds" element={<ProvidersPage />} />} />
             <Route path="staff" element={<FeatureRoute permission="staff" element={<StaffPage />} />} />
             <Route path="vendors" element={<FeatureRoute permission="vendors" element={<VendorsPage />} />} />
@@ -187,6 +189,8 @@ export default function AppRouter() {
             <Route path="timeclock/approvals" element={<FeatureRoute permission="tcadmin" element={<ApprovalsPage />} />} />
             <Route path="timeclock/payroll" element={<FeatureRoute permission="tcadmin" element={<PayrollPage />} />} />
             <Route path="timeclock/settings" element={<FeatureRoute permission="tcadmin" element={<TimeClockSettingsPage />} />} />
+            <Route path="timeclock/schedule" element={<FeatureRoute permission="timeclock" element={<SchedulePage />} />} />
+            <Route path="timeclock/pay-rates" element={<FeatureRoute permission="tcadmin" element={<PayRatesPage />} />} />
           </Route>
           <Route path="*" element={<Navigate to="/signup" replace />} />
         </Routes>

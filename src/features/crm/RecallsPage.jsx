@@ -5,7 +5,7 @@ import { RECALL_CLOSE_REASONS, RECALL_STATUSES, crm } from './crmApi'
 import { formatPhone } from './CallDeskPage'
 import {
   Alert, Button, Card, DataTable, EnumPill, Field, FilterSelect, Kpi, Loading, Modal, PageHeader, Pill, SearchInput,
-  Toolbar, fmtDate, fmtDateTime, fmtRelative, useAsync, useDebounced, useToast,
+  Toolbar, fmtDate, fmtDateTime, fmtRelative, useAsync, useDebounced, useToast, AppLink,
 } from './ui'
 import Select from '../../shared/ui/Select'
 
@@ -76,7 +76,7 @@ export default function RecallsPage() {
           <div className="min-w-0 flex-1">
             <p className="m-0 text-[14px] font-semibold text-navy">From the EHR</p>
             <p className="m-0 mt-0.5 text-[13px] text-mist-600">
-              Once your <Link to="/app/crm/integrations" className="font-semibold text-brand-700">EHR is connected</Link>, no-shows and cancellations are pulled every weekday morning. Visits you mark as no-show or cancelled in Utessa are added automatically today.
+              Once your <AppLink to="/app/crm/integrations" className="font-semibold text-brand-700">EHR is connected</AppLink>, no-shows and cancellations are pulled every weekday morning. Visits you mark as no-show or cancelled in Utessa are added automatically today.
             </p>
           </div>
         </Card>
@@ -112,7 +112,7 @@ export default function RecallsPage() {
             locked: true,
             render: (r) => (
               <div>
-                <Link to={`/app/crm/patients/${r.patientId}`} className="font-semibold text-navy hover:text-brand-700">{r.patientName}</Link>
+                <AppLink to={`/app/crm/patients/${r.patientId}`} className="font-semibold text-navy hover:text-brand-700">{r.patientName}</AppLink>
                 <p className="m-0 text-[12px] text-mist-600">{r.patientDob ? `DOB ${fmtDate(r.patientDob)}` : 'DOB not on file'}{r.mrn ? ` · ${r.mrn}` : ''}</p>
               </div>
             ),

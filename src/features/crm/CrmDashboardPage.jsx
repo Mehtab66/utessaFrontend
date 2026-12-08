@@ -4,7 +4,7 @@ import Icon from '../../shared/ui/Icon'
 import { crm } from './crmApi'
 import { useCrmEditors } from './CrmEditors'
 import { Donut, SegmentGauge } from './OpportunityCharts'
-import { Alert, Button, Card, Loading, PageHeader, fmtMoney, fmtTime, useAsync, useToast } from './ui'
+import { Alert, Button, Card, Loading, PageHeader, fmtMoney, fmtTime, useAsync, useToast, AppLink } from './ui'
 
 // nine lead statuses folded into five groups (validated palette order)
 const LEAD_GROUPS = [
@@ -133,7 +133,7 @@ function NoTarget() {
   return (
     <div className="py-12 text-center">
       <p className="m-0 text-[13px] text-mist-500">No target set</p>
-      <Link to="/app/crm/targets-quotas" className="mt-1 inline-block text-[13px] font-semibold text-brand-700">Set target</Link>
+      <AppLink fallback="hide" to="/app/crm/targets-quotas" className="mt-1 inline-block text-[13px] font-semibold text-brand-700">Set target</AppLink>
     </div>
   )
 }

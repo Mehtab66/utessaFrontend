@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Alert, Avatar, DataTable, FilterSelect, PageHeader, Pill, SearchInput, Toolbar } from '../crm/ui'
 import { roleLabel } from '../../shared/security/roles'
 import { tc } from './timeclockApi'
-import { STATE, fmtClock, fmtMins, matchSearch } from './tcShared'
+import { BREAK_LABEL, STATE, fmtClock, fmtMins, matchSearch } from './tcShared'
 
 /** Live board: who's working, on break or out, with today's and this week's hours. Refreshes every 30 s. */
 export default function TeamNowPage() {
@@ -31,15 +31,15 @@ export default function TeamNowPage() {
   }, [load])
 
   const counts = useMemo(() => {
-    const c = { IN: 0, BREAK: 0, OUT: 0, long: 0, off: 0 }
-    ;(rows || []).forEach((r) => { c[r.state] += 1; if (r.longShift) c.long += 1; if (r.timeOffToday) c.off += 1 })
+    const c = { IN: 0, BREAK: 0, OUT: 0, long: 0, off: 0, late: 0 }
+    ;(rows || []).forEach((r) => { c[r.state] += 1; if (r.longShift) c.long += 1; if (r.timeOffToday) c.off += 1; if (r.lateMinutes > 0) c.late += 1 })
     return c
   }, [rows])
 
   const order = { IN: 0, BREAK: 1, OUT: 2 }
   const visible = useMemo(() => (rows || [])
     .filter((r) => matchSearch(q, [r.name, (r.roleName || roleLabel(r.role)), STATE[r.state]?.label, r.timeOffToday, r.longShift ? 'missed clock-out' : null]))
-    .filter((r) => fState === 'ALL' || (fState === 'off' ? r.timeOffToday : fState === 'long' ? r.longShift : r.state === fState))
+    .filter((r) => fState === 'ALL' || (fState === 'off' ? r.timeOffToday : fState === 'long' ? r.longShift : fState === 'late' ? r.lateMinutes > 0 : r.state === fState))
     .sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name)), [rows, q, fState]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const columns = [
@@ -63,11 +63,20 @@ export default function TeamNowPage() {
       sortValue: (r) => order[r.state],
       render: (r) => (
         <span className="flex flex-wrap items-center gap-1.5">
-          <Pill tone={STATE[r.state].tone} dot>{STATE[r.state].label}</Pill>
+          <Pill tone={STATE[r.state].tone} dot>{r.state === 'BREAK' && r.breakType ? BREAK_LABEL[r.breakType] : STATE[r.state].label}</Pill>
+          {r.notIn && <Pill tone="red">Not in · {fmtMins(r.lateMinutes)} late</Pill>}
+          {!r.notIn && r.lateMinutes > 0 && <Pill tone="amber">Late {fmtMins(r.lateMinutes)}</Pill>}
           {r.longShift && <Pill tone="red">Over 12h — missed clock-out?</Pill>}
           {r.timeOffToday && <Pill tone="ink">{r.timeOffToday}</Pill>}
         </span>
       ),
+    },
+    {
+      key: 'scheduled',
+      label: 'Scheduled today',
+      nowrap: true,
+      sortValue: (r) => r.scheduledStart || '',
+      render: (r) => (r.scheduledStart ? `${fmtClock(r.scheduledStart, tz)} – ${fmtClock(r.scheduledEnd, tz)}` : <span className="text-mist-400">—</span>),
     },
     {
       key: 'since',
@@ -95,6 +104,7 @@ export default function TeamNowPage() {
             { value: 'IN', label: 'Working now', count: counts.IN },
             { value: 'BREAK', label: 'On break', count: counts.BREAK },
             { value: 'OUT', label: 'Clocked out', count: counts.OUT },
+            { value: 'late', label: 'Late or not in', count: counts.late },
             { value: 'off', label: 'Off today (time off)', count: counts.off },
             { value: 'long', label: 'Possible missed clock-out', count: counts.long },
           ]}

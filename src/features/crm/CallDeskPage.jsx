@@ -8,7 +8,7 @@ import { useCrmEditors } from './CrmEditors'
 import NewPatientWizard, { SyncList } from './NewPatientWizard'
 import {
   Alert, Avatar, Button, Card, EnumPill, Field, Loading, PageHeader, Pill, ageFrom, formatPhone, fmtDate, fmtDateTime, fmtRelative,
-  useAsync, useToast,
+  useAsync, useToast, AppLink,
 } from './ui'
 import Select from '../../shared/ui/Select'
 import { LogoMark } from '../../shared/ui/LogoLoader'
@@ -453,14 +453,15 @@ function RingCard({ number, line, lookup, looking, onAnswer, onVoicemail, onDecl
           <p className="m-0 text-[13px] text-mist-600">{viaRc ? 'RingCentral' : LINES.find((l) => l.value === line)?.label}</p>
         </div>
         {!looking && p && (
-          <Link
+          <AppLink
+            fallback="hide"
             to={`/app/crm/patients/${p.id}`}
             aria-label={`Open ${p.fullName}'s profile`}
             title="Open profile (the call keeps ringing)"
             className="flex h-10 w-10 shrink-0 items-center justify-center self-start rounded-full border border-mist-200 text-brand-700 transition hover:border-brand-600 hover:bg-brand-50"
           >
             <Icon name="arrowRight" className="h-4 w-4" />
-          </Link>
+          </AppLink>
         )}
       </div>
       <div className="mt-4 rounded-[5px] bg-mist-50 p-4">
@@ -510,7 +511,7 @@ function Keypad({ number, setNumber, line, setLine, disabled, onIncoming, onOutg
     <aside aria-label="Phone" className="rounded-[5px] border border-mist-200 bg-white p-4">
       <div className="mb-3 flex items-center justify-between">
         <strong className="text-[16px] text-navy">Phone</strong>
-        <Link to="/app/crm/integrations" className="text-[12px] font-semibold text-brand-700">Phone system settings</Link>
+        <AppLink fallback="hide" to="/app/crm/integrations" className="text-[12px] font-semibold text-brand-700">Phone system settings</AppLink>
       </div>
       <label className="block text-[12px] font-bold text-mist-800" htmlFor="kp">Number</label>
       <input
@@ -577,7 +578,7 @@ function RecentCalls({ state, onCall }) {
                       <span className={`flex h-7 w-7 items-center justify-center rounded-full ${c.callOutcome === 'Missed' ? 'bg-danger-100 text-danger-700' : c.type === 'CALL_INBOUND' ? 'bg-brand-50 text-brand-900' : 'bg-mist-100 text-ink-700'}`}>
                         <Icon name={c.callOutcome === 'Missed' ? 'phoneMissed' : c.type === 'CALL_INBOUND' ? 'phoneIn' : 'phoneOut'} className="h-3.5 w-3.5" />
                       </span>
-                      {c.patientId ? <Link to={`/app/crm/patients/${c.patientId}`} className="font-semibold text-navy hover:text-brand-700">{c.patientName}</Link> : <span className="font-semibold">{c.callerName || 'Unknown'}</span>}
+                      {c.patientId ? <AppLink to={`/app/crm/patients/${c.patientId}`} className="font-semibold text-navy hover:text-brand-700">{c.patientName}</AppLink> : <span className="font-semibold">{c.callerName || 'Unknown'}</span>}
                     </span>
                   </td>
                   <td className="whitespace-nowrap border-b border-mist-200 px-4 py-2.5 font-mono">{formatPhone(c.phone)}</td>
@@ -725,7 +726,7 @@ function ExistingCaller({ match, number, direction, line, elapsed, linkedNote, e
                 ))}
                 {match.openOpportunities.map((o) => (
                   <li key={o.id} className="flex items-center justify-between gap-2">
-                    <Link to={`/app/crm/opportunities/${o.id}`} className="text-navy hover:text-brand-700">{o.name}</Link>
+                    <AppLink to={`/app/crm/opportunities/${o.id}`} className="text-navy hover:text-brand-700">{o.name}</AppLink>
                     <EnumPill list={OPP_STAGES} value={o.stage} dot={false} />
                   </li>
                 ))}
@@ -916,7 +917,7 @@ function NewCaller({ number, line, callNotes, setCallNotes, elapsed, timer, onLi
                     Saved to Patient leads with the call notes. {leadFu ? `A follow-up task was created for ${fmtDate(leadFu)}.` : ''}
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <Link to={`/app/crm/patients/${leadSaved.patient.id}`}><Button variant="secondary">Open lead</Button></Link>
+                    <AppLink fallback="hide" to={`/app/crm/patients/${leadSaved.patient.id}`}><Button variant="secondary">Open lead</Button></AppLink>
                     <Button variant="secondary" onClick={onDone}>Done, back to calls</Button>
                   </div>
                 </div>
@@ -1033,7 +1034,7 @@ function CreatedPatient({ result, timer, onDone }) {
             DOB {fmtDate(p.dateOfBirth)} · <span className="font-mono">{formatPhone(p.phone)}</span> · {p.coverageType === 'SELF_PAY' ? 'Self-pay' : p.insurancePayer}
           </p>
         </div>
-        <Link to={`/app/crm/patients/${p.id}`}><Button variant="secondary">Open profile</Button></Link>
+        <AppLink fallback="hide" to={`/app/crm/patients/${p.id}`}><Button variant="secondary">Open profile</Button></AppLink>
       </section>
       <div className="grid gap-4 xl:grid-cols-3">
         <Card title="Appointment">
@@ -1110,7 +1111,7 @@ export function RingCentralCallLog({ onCall }) {
                         <Icon name={c.missed ? 'phoneMissed' : c.direction === 'INBOUND' ? 'phoneIn' : 'phoneOut'} className="h-3.5 w-3.5" />
                       </span>
                       {c.patientId
-                        ? <Link to={`/app/crm/patients/${c.patientId}`} className="font-semibold text-navy hover:text-brand-700">{c.patientName}</Link>
+                        ? <AppLink to={`/app/crm/patients/${c.patientId}`} className="font-semibold text-navy hover:text-brand-700">{c.patientName}</AppLink>
                         : <span className="font-semibold">{(c.direction === 'INBOUND' ? c.fromName : c.toName) || 'Unknown'}</span>}
                     </span>
                   </td>

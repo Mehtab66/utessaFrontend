@@ -12,6 +12,10 @@ export default function TimeOffPage() {
   const [tab, setTab] = useState('mine')
   const [mine, setMine] = useState(null)
   const [team, setTeam] = useState(null)
+  const [balance, setBalance] = useState(null)
+  const [teamBalances, setTeamBalances] = useState(null)
+  const [adjusting, setAdjusting] = useState(null) // team balance row
+  const [ledgerFor, setLedgerFor] = useState(null) // userId
   const [error, setError] = useState('')
   const [asking, setAsking] = useState(false)
   const [deciding, setDeciding] = useState(null) // { request, approve }
@@ -24,9 +28,16 @@ export default function TimeOffPage() {
     try {
       const s = await tc.settings()
       setSettings(s)
-      const [m, t] = await Promise.all([tc.pto('mine'), s.manager ? tc.pto('team') : Promise.resolve(null)])
+      const [m, t, b, tb] = await Promise.all([
+        tc.pto('mine'),
+        s.manager ? tc.pto('team') : Promise.resolve(null),
+        tc.balances(),
+        s.manager ? tc.teamBalances() : Promise.resolve(null),
+      ])
       setMine(m)
       setTeam(t)
+      setBalance(b)
+      setTeamBalances(tb)
       setError('')
     } catch (e) {
       setError(e.message || 'Could not load time off.')
@@ -100,6 +111,7 @@ export default function TimeOffPage() {
         actions={<Button onClick={() => setAsking(true)}><Icon name="plus" className="h-4 w-4" /> Request time off</Button>}
       />
       <Alert>{error}</Alert>
+      {balance && <MyBalances balance={balance} />}
       {manager && (
         <Tabs
           value={tab}
@@ -108,10 +120,11 @@ export default function TimeOffPage() {
             { value: 'mine', label: 'My requests', count: mine?.length },
             { value: 'pending', label: 'To approve', count: pending.length },
             { value: 'team', label: 'All team requests', count: team?.length },
+            { value: 'balances', label: 'Balances', count: teamBalances?.length },
           ]}
         />
       )}
-      <div className="mb-3">
+      <div className={`mb-3 ${tab === 'balances' ? 'hidden' : ''}`}>
         <SearchInput value={q} onChange={setQ} placeholder={tab === 'mine' ? 'Search type, dates, reason, status…' : 'Search person, type, dates, reason…'} />
       </div>
       {tab === 'mine' && (
@@ -123,10 +136,42 @@ export default function TimeOffPage() {
       {tab === 'team' && (
         <DataTable columns={columns(true)} rows={find(team)} loading={!team && !error} empty={noMatch('No time off requests yet.')} />
       )}
+      {tab === 'balances' && (
+        <>
+          <div className="mb-3">
+            <SearchInput value={q} onChange={setQ} placeholder="Search person or role…" />
+          </div>
+          {!settings?.trackBalances && (
+            <Alert tone="warn">Balances are shown but don&apos;t limit requests. Turn on &quot;Limit time off to the balance&quot; in Time clock settings.</Alert>
+          )}
+          <DataTable
+            columns={[
+              { key: 'name', label: 'Person', locked: true, render: (r) => <span><span className="block font-semibold">{r.name}</span><span className="block text-[12px] text-mist-500">{r.roleName}</span></span> },
+              { key: 'pto', label: 'Paid time off left', align: 'right', sortValue: (r) => Number(r.pto.available), render: (r) => <BankCell bank={r.pto} /> },
+              { key: 'sick', label: 'Sick time left', align: 'right', sortValue: (r) => Number(r.sick.available), render: (r) => <BankCell bank={r.sick} /> },
+              {
+                key: 'actions', label: '', locked: true, end: true, sortable: false, align: 'right',
+                render: (r) => (
+                  <span className="flex justify-end gap-1.5">
+                    <Button size="sm" variant="secondary" onClick={() => setLedgerFor(r.userId)}>History</Button>
+                    <Button size="sm" onClick={() => setAdjusting(r)}>Add or remove hours</Button>
+                  </span>
+                ),
+              },
+            ]}
+            rows={(teamBalances || []).filter((r) => matchSearch(q, [r.name, r.roleName])).map((r) => ({ ...r, id: r.userId }))}
+            loading={!teamBalances && !error}
+            empty="No team members yet."
+          />
+        </>
+      )}
+      <AdjustModal row={adjusting} onClose={() => setAdjusting(null)} onDone={() => { setAdjusting(null); showToast('Balance updated'); load() }} />
+      <LedgerModal userId={ledgerFor} tz={tz} onClose={() => setLedgerFor(null)} />
 
       <RequestModal
         open={asking}
         tz={tz}
+        balance={balance}
         onClose={() => setAsking(false)}
         onSaved={() => { setAsking(false); setTab('mine'); showToast('Request sent'); load() }}
       />
@@ -139,7 +184,137 @@ export default function TimeOffPage() {
   )
 }
 
-function RequestModal({ open, tz, onClose, onSaved }) {
+const BANK_OF = { VACATION: 'PTO', PERSONAL: 'PTO', SICK: 'SICK' }
+const hrs = (v) => Number(v || 0).toFixed(2).replace(/\.?0+$/, '') || '0'
+
+function MyBalances({ balance }) {
+  return (
+    <div className="mb-4 grid gap-3 sm:grid-cols-2">
+      {balance.banks.map((b) => (
+        <div key={b.bank} className="rounded-[5px] border border-mist-200 bg-white px-5 py-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-mist-600">{b.label} available</span>
+            {!balance.tracked && <span className="text-[12px] text-mist-500">Not limited</span>}
+          </div>
+          <div className="mt-1 font-mono text-[28px] font-semibold leading-tight tracking-[-0.03em] text-ink-950">{hrs(b.available)}h</div>
+          <p className="m-0 mt-1 text-[12.5px] text-mist-600">
+            {hrs(b.earned)}h earned · {hrs(b.used)}h used{Number(b.pending) > 0 ? ` · ${hrs(b.pending)}h pending` : ''}
+            {b.accrualPerHours ? ` · earn 1h per ${hrs(b.accrualPerHours)}h worked` : ''}
+            {b.capHours ? ` (up to ${hrs(b.capHours)}h)` : ''}
+          </p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function BankCell({ bank }) {
+  const low = Number(bank.available) <= 0
+  return (
+    <span className="font-mono">
+      <b className={`font-semibold ${low ? 'text-mist-500' : 'text-ink-950'}`}>{hrs(bank.available)}h</b>
+      {Number(bank.pending) > 0 && <span className="ml-1 text-[12px] text-mist-500">({hrs(bank.pending)}h pending)</span>}
+    </span>
+  )
+}
+
+function AdjustModal({ row, onClose, onDone }) {
+  const [form, setForm] = useState({ bank: 'PTO', direction: 'add', hours: '', note: '' })
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (row) { setForm({ bank: 'PTO', direction: 'add', hours: '', note: '' }); setError('') } }, [row])
+  if (!row) return null
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  async function go() {
+    const h = Number(form.hours)
+    if (!(h > 0)) return setError('Enter the number of hours.')
+    if (!form.note.trim()) return setError('Add a short note.')
+    setBusy(true)
+    setError('')
+    try {
+      await tc.adjustBalance({ userId: row.userId, bank: form.bank, hours: form.direction === 'add' ? h : -h, note: form.note })
+      onDone()
+    } catch (e) {
+      setError(e.message || 'Could not change the balance.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      open
+      size="sm"
+      onClose={onClose}
+      title={`Change ${row.name}'s balance`}
+      footer={(
+        <>
+          {error && <p className="mr-auto text-[13px] font-semibold text-danger-600">{error}</p>}
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button onClick={go} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+        </>
+      )}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-[13px] font-medium text-ink-900">
+          Balance
+          <select className={INPUT} value={form.bank} onChange={set('bank')}>
+            <option value="PTO">Paid time off ({hrs(row.pto.available)}h now)</option>
+            <option value="SICK">Sick time ({hrs(row.sick.available)}h now)</option>
+          </select>
+        </label>
+        <label className="text-[13px] font-medium text-ink-900">
+          Change
+          <select className={INPUT} value={form.direction} onChange={set('direction')}>
+            <option value="add">Add hours</option>
+            <option value="remove">Remove hours</option>
+          </select>
+        </label>
+        <label className="text-[13px] font-medium text-ink-900">
+          Hours
+          <input type="number" min="0.25" step="0.25" className={INPUT} value={form.hours} onChange={set('hours')} />
+        </label>
+        <label className="text-[13px] font-medium text-ink-900">
+          Note
+          <input className={INPUT} value={form.note} onChange={set('note')} maxLength={500} placeholder="Starting balance" />
+        </label>
+      </div>
+    </Modal>
+  )
+}
+
+function LedgerModal({ userId, tz, onClose }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!userId) return
+    setData(null)
+    setError('')
+    tc.balances(userId).then(setData).catch((e) => setError(e.message))
+  }, [userId])
+  return (
+    <Modal open={Boolean(userId)} onClose={onClose} size="md" title={data ? `${data.userName}'s balance history` : 'Balance history'} subtitle="Hours earned and changes. Approved time off is taken off the balance.">
+      {error && <p className="text-sm text-danger-600">{error}</p>}
+      {!data && !error && <p className="text-sm text-mist-600">Loading…</p>}
+      {data && (data.history.length === 0 ? (
+        <p className="m-0 text-[13.5px] text-mist-600">No hours earned or added yet.</p>
+      ) : (
+        <ol className="space-y-2">
+          {data.history.map((h) => (
+            <li key={h.id} className="flex items-start justify-between gap-3 rounded-lg border border-mist-200 px-3.5 py-2.5">
+              <span>
+                <span className="block text-[13.5px] font-semibold text-ink-950">{h.bank === 'SICK' ? 'Sick time' : 'Paid time off'} · {h.kind === 'ACCRUAL' ? 'Earned' : 'Changed'}</span>
+                <span className="block text-[12.5px] text-mist-600">{h.note} · {h.createdByName || 'Someone'} · {fmtDateTime(h.createdAt, tz)}</span>
+              </span>
+              <b className={`font-mono text-[13.5px] ${Number(h.hours) < 0 ? 'text-danger-600' : 'text-brand-700'}`}>{Number(h.hours) > 0 ? '+' : ''}{hrs(h.hours)}h</b>
+            </li>
+          ))}
+        </ol>
+      ))}
+    </Modal>
+  )
+}
+
+function RequestModal({ open, tz, balance, onClose, onSaved }) {
   const [form, setForm] = useState({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -198,6 +373,16 @@ function RequestModal({ open, tz, onClose, onSaved }) {
           <select className={INPUT} value={form.type || 'VACATION'} onChange={set('type')}>
             {PTO_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
+          {(() => {
+            const bank = balance?.banks.find((b) => b.bank === BANK_OF[form.type])
+            if (!bank) return <span className="mt-1 block text-[12px] text-mist-600">Doesn&apos;t use a balance.</span>
+            const left = Number(bank.available) - Number(bank.pending)
+            return (
+              <span className="mt-1 block text-[12px] text-mist-600">
+                {bank.label}: <b className="text-ink-950">{hrs(left)}h</b> available{Number(bank.pending) > 0 ? ' after pending requests' : ''}{balance.tracked ? '' : ' (not limited)'}
+              </span>
+            )
+          })()}
         </label>
         <label className="text-[13px] font-medium text-ink-900">
           First day
@@ -259,6 +444,11 @@ function DecideModal({ state, onClose, onDone }) {
       <p className="m-0 mb-3 text-[13.5px] text-ink-900">
         {ptoLabel(r.type)}, {r.startDate === r.endDate ? fmtDay(r.startDate) : `${fmtDay(r.startDate)} – ${fmtDay(r.endDate)}`} · {Number(r.hours)} hours
         {r.reason && <span className="block text-mist-600">“{r.reason}”</span>}
+        {r.available != null && (
+          <span className={`mt-1 block text-[13px] font-semibold ${Number(r.available) < Number(r.hours) ? 'text-danger-600' : 'text-mist-700'}`}>
+            {r.userName} has {hrs(r.available)}h of {r.bank === 'SICK' ? 'sick time' : 'paid time off'} left.
+          </span>
+        )}
       </p>
       <textarea
         className="min-h-[70px] w-full rounded-lg border border-mist-300 px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15"

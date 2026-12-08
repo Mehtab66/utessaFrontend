@@ -9,7 +9,7 @@ import { AreaChart, Donut, STAGE_GROUPS, SegmentGauge, StackedBars, StatTile } f
 import {
   Alert, BarList, Button, Card, ConfirmModal, DataTable, DetailGrid, EnumPill, FilterSelect, Loading, PageHeader,
   PromptModal, SearchInput, Segmented, StagePath, Timeline, Toolbar, fmtDate, fmtDateTime, fmtMoney, useAsync,
-  useCrmRefs, useDebounced, useToast,
+  useCrmRefs, useDebounced, useToast, AppLink,
 } from './ui'
 
 /** Small icon and one-line description for each column in the + list. */
@@ -85,7 +85,7 @@ export default function OpportunitiesPage() {
           columnTabs={OPP_COLUMN_TABS}
           columns={[
             { key: 'name', label: 'Opportunity', locked: true, render: (o) => <b>{o.name}</b> },
-            { key: 'patientName', label: 'Patient / lead', render: (o) => <Link onClick={(e) => e.stopPropagation()} className="text-brand-700" to={`/app/crm/patients/${o.patientId}`}>{o.patientName}</Link> },
+            { key: 'patientName', label: 'Patient / lead', render: (o) => <AppLink onClick={(e) => e.stopPropagation()} className="text-brand-700" to={`/app/crm/patients/${o.patientId}`}>{o.patientName}</AppLink> },
             { key: 'serviceLine', label: 'Service line' },
             { key: 'stage', label: 'Stage', render: (o) => <EnumPill list={OPP_STAGES} value={o.stage} />, sortValue: (o) => OPP_STAGES.findIndex((s) => s.value === o.stage) },
             { key: 'priority', label: 'Priority', toneList: PRIORITIES, render: (o) => <EnumPill list={PRIORITIES} value={o.priority} /> },
@@ -312,7 +312,7 @@ export function OpportunityDetailPage() {
             <p className="m-0 text-[12px] font-semibold text-mist-500">Opportunity</p>
             <h1 className="m-0 text-[24px] font-bold tracking-[-0.02em] text-navy">{o.name}</h1>
             <p className="m-0 mt-1 text-[13px] text-mist-700">
-              <Link to={`/app/crm/patients/${o.patientId}`} className="font-semibold text-brand-700">{o.patientName}</Link>
+              <AppLink to={`/app/crm/patients/${o.patientId}`} className="font-semibold text-brand-700">{o.patientName}</AppLink>
               {o.serviceLine ? ` · ${o.serviceLine}` : ''}{o.providerName ? ` · ${o.providerName}` : ''}
             </p>
           </div>

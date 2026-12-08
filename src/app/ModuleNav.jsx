@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, matchPath, useLocation, useNavigate } from 'react-router-dom'
 import UiIcon from '../shared/ui/Icon'
 import { crm } from '../features/crm/crmApi'
+import { useAuth } from '../shared/auth/AuthContext'
+import { canOpen } from '../shared/security/roles'
 
 /*
  * Module navigation.
@@ -31,9 +33,9 @@ const MODULE_GROUPS = {
     { id: 'automation', label: 'Automation', items: ['agents'] },
   ],
   tc: [
-    { id: 'mytime', label: 'My time', items: ['timeclock', 'tc-timesheet', 'tc-timeoff'] },
+    { id: 'mytime', label: 'My time', items: ['timeclock', 'tc-timesheet', 'tc-timeoff', 'tc-schedule'] },
     { id: 'team', label: 'Team', items: ['tc-team', 'tc-approvals'] },
-    { id: 'payroll', label: 'Payroll', items: ['tc-payroll', 'tc-settings'] },
+    { id: 'payroll', label: 'Payroll', items: ['tc-payroll', 'tc-payrates', 'tc-settings'] },
   ],
 }
 
@@ -77,8 +79,10 @@ const PAGE_META = {
   'tc-timeoff': ['calendar', 'Request and track time off'],
   'tc-team': ['users', 'Who is clocked in right now'],
   'tc-approvals': ['checkSquare', 'Review and approve timesheets'],
-  'tc-payroll': ['download', 'Hours per person, CSV for payroll'],
-  'tc-settings': ['settings', 'Pay period, overtime and rounding'],
+  'tc-payroll': ['download', 'Hours and gross pay, CSV for payroll'],
+  'tc-settings': ['settings', 'Pay period, overtime, breaks and balances'],
+  'tc-schedule': ['calendar', 'Planned shifts for the week'],
+  'tc-payrates': ['creditCard', 'Hourly rates for gross pay'],
 }
 
 /* ── Live counts (CRM) ─────────────────────────────────────────────────── */
@@ -242,7 +246,9 @@ function PagesMenu({ groups, counts, isActivePage }) {
 /* ── Module model: groups, current page and counts (used by the shell) ─── */
 export function useModuleModel(module, items) {
   const location = useLocation()
-  const counts = useCrmCounts(module?.module === 'crm', location.pathname)
+  const { user } = useAuth()
+  // Counts come from the CRM dashboard, so only roles that may open it ask for them.
+  const counts = useCrmCounts(module?.module === 'crm' && canOpen(user?.role, user?.accessServices, 'crmdash'), location.pathname)
 
   const isActivePage = useCallback(
     (item) => Boolean(matchPath({ path: item.to, end: item.end ?? true }, location.pathname)),

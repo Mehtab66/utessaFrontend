@@ -10,7 +10,7 @@ import {
 import { useCrmEditors } from './CrmEditors'
 import {
   Alert, Avatar, Button, Card, ConfirmModal, DataTable, DetailGrid, EnumPill, Field, Loading, Modal, Pill, PromptModal,
-  StagePath, Tabs, Timeline, ageFrom, formatPhone, fmtDate, fmtDateTime, fmtMoney, fmtRelative, useAsync, useToast,
+  StagePath, Tabs, Timeline, ageFrom, formatPhone, fmtDate, fmtDateTime, fmtMoney, fmtRelative, useAsync, useToast, AppLink,
 } from './ui'
 
 const PATH = LEAD_STATUSES.filter((s) => !['NOT_QUALIFIED', 'LOST'].includes(s.value))
@@ -317,7 +317,7 @@ export default function PatientDetailPage() {
               }}>Queue for EHR creation</Button>
             )}
             <p className="m-0 mt-2 text-[12px] text-mist-500">
-              Queued records are pushed to your EHR automatically once the <Link to="/app/crm/integrations" className="font-semibold text-brand-700">EHR integration</Link> is live.
+              Queued records are pushed to your EHR automatically once the <AppLink to="/app/crm/integrations" className="font-semibold text-brand-700">EHR integration</AppLink> is live.
             </p>
           </Card>
           {isAdmin && (
