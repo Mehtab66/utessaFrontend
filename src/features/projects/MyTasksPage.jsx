@@ -118,6 +118,7 @@ export default function MyTasksPage() {
         projects={projects.data || []}
         onClose={() => setPanel(null)}
         onChanged={() => reload()}
+        onCreated={(taskId) => setPanel({ taskId })}
         onMetaChanged={reloadMeta}
         toast={toast}
       />

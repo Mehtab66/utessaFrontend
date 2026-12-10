@@ -945,7 +945,7 @@ export function Modal({ open, title, subtitle, onClose, children, footer, size =
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-mist-200 px-5 py-4">
           <div>
             <h2 className="m-0 text-lg font-semibold text-ink-950">{title}</h2>
-            {subtitle && <p className="m-0 mt-0.5 text-[13px] text-mist-700">{subtitle}</p>}
+            {subtitle && <div className="m-0 mt-0.5 text-[13px] text-mist-700">{subtitle}</div>}
           </div>
           <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-sm font-semibold text-mist-700 hover:bg-mist-50 hover:text-navy" aria-label="Close">
             <Icon name="x" className="h-4 w-4" />

@@ -11,7 +11,7 @@ import {
   AvatarStack, BulkChangeModal, DueText, OptionPill, PriorityText, ProjectStatusPill, StatFlag, TaskPanel, useMeta, useOptions,
 } from './pmShared'
 import { ProjectDot, ProjectFormModal } from './ProjectsPage'
-import { AuditTable, MilestonesTab, OverviewTab, PeopleTab } from './ProjectParts'
+import { AuditTable, MilestonesTab, OverviewTab, PeopleTab, ProjectStatusesTab, RecurringTab, TimelineTab } from './ProjectParts'
 
 const DOT = {
   gray: 'bg-mist-400', blue: 'bg-info-600', amber: 'bg-sun-500', green: 'bg-brand-700', teal: 'bg-brand-500', ink: 'bg-iris-600', red: 'bg-danger-500',
@@ -43,9 +43,11 @@ function TaskCard({ task, options, draggable, onOpen, onDragStart, onDragEnd, on
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }}
       className={`${draggable ? 'cursor-grab' : 'cursor-pointer'} rounded-[5px] border bg-white p-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand-500 ${stat ? 'border-danger-300 border-l-4 border-l-danger-600' : 'border-mist-200 hover:border-mist-300'} ${dragging ? 'opacity-40' : ''}`}
     >
-      {(stat || labels.length > 0) && (
+      {(stat || task.clinical || task.slaBreached || labels.length > 0) && (
         <div className="mb-1.5 flex flex-wrap items-center gap-1">
           {stat && <StatFlag small />}
+          {task.clinical && <span className="rounded-[5px] bg-brand-50 px-1.5 py-px text-[10.5px] font-semibold text-brand-700">Clinical</span>}
+          {task.slaBreached && <span className="rounded-[5px] bg-danger-50 px-1.5 py-px text-[10.5px] font-semibold text-danger-700">SLA</span>}
           {labels.slice(0, 3).map((l) => <OptionPill key={l.id} option={l} />)}
         </div>
       )}
@@ -335,8 +337,8 @@ export default function ProjectPage() {
 
   const BULK = {
     STATUS: { title: 'Change status', verb: 'updated', field: { type: 'select', label: 'Status', options: statuses.map((s) => ({ value: s.id, label: s.name })) }, body: (v) => ({ statusId: v }) },
-    ADD_ASSIGNEE: { title: 'Add a person', verb: 'updated', field: { type: 'select', label: 'Person', options: people.map((p) => ({ value: p.userId, label: p.name })), help: 'They are added next to anyone already on the task.' }, body: (v) => ({ userId: v }) },
-    SET_ASSIGNEE: { title: 'Reassign', verb: 'reassigned', field: { type: 'select', label: 'Give to', allowEmpty: true, emptyLabel: 'Nobody (unassign)', options: people.map((p) => ({ value: p.userId, label: p.name })), help: 'Replaces everyone now on the task.' }, body: (v) => ({ userId: v }) },
+    ADD_ASSIGNEE: { title: 'Add a person', verb: 'updated', field: { type: 'select', label: 'Person', options: (data?.members || []).map((p) => ({ value: p.userId, label: p.name })), help: 'Only people already on this project.' }, body: (v) => ({ userId: v }) },
+    SET_ASSIGNEE: { title: 'Reassign', verb: 'reassigned', field: { type: 'select', label: 'Give to', allowEmpty: true, emptyLabel: 'Nobody (unassign)', options: (data?.members || []).map((p) => ({ value: p.userId, label: p.name })), help: 'Replaces everyone now on the task. Only project people.' }, body: (v) => ({ userId: v }) },
     PRIORITY: { title: 'Set priority', verb: 'updated', field: { type: 'select', label: 'Priority', options: PRIORITIES, help: 'STAT alerts the project leads and the people on the task.' }, body: (v) => ({ priority: v }) },
     DUE_DATE: { title: 'Set due date', verb: 'updated', field: { type: 'date', label: 'Due date', allowEmpty: true, help: 'Leave empty to remove the due date.' }, body: (v) => ({ dueDate: v }) },
     START_DATE: { title: 'Set start date', verb: 'updated', field: { type: 'date', label: 'Start date', allowEmpty: true, help: 'Leave empty to remove the start date.' }, body: (v) => ({ startDate: v }) },
@@ -399,9 +401,11 @@ export default function ProjectPage() {
     { value: 'overview', label: 'Overview' },
     { value: 'board', label: 'Board' },
     { value: 'list', label: 'List', count: top.length },
+    { value: 'timeline', label: 'Timeline' },
     { value: 'milestones', label: 'Milestones', count: milestones.length },
+    { value: 'recurring', label: 'Recurring' },
     { value: 'people', label: 'People', count: data.members.length },
-    ...(isLead ? [{ value: 'audit', label: 'Audit trail' }] : []),
+    ...(isLead ? [{ value: 'statuses', label: 'Statuses' }, { value: 'audit', label: 'Audit trail' }] : []),
   ]
   const shownTab = tabs.some((t) => t.value === tab) ? tab : 'board'
   const filterBar = (
@@ -534,12 +538,30 @@ export default function ProjectPage() {
         </>
       )}
 
+      {shownTab === 'timeline' && (
+        <TimelineTab
+          projectId={id}
+          canEdit={atLeast(role, 'EDITOR') && !archived}
+          onOpenTask={(taskId) => setPanel({ taskId })}
+          toast={toast}
+        />
+      )}
+
       {shownTab === 'milestones' && (
         <MilestonesTab
           projectId={id}
           milestones={milestones}
           canEdit={atLeast(role, 'EDITOR') && !archived}
           onChanged={(list) => { setData((d) => ({ ...d, milestones: list })); load() }}
+          toast={toast}
+        />
+      )}
+
+      {shownTab === 'recurring' && (
+        <RecurringTab
+          projectId={id}
+          canEdit={atLeast(role, 'EDITOR') && !archived}
+          members={data?.members || []}
           toast={toast}
         />
       )}
@@ -555,6 +577,8 @@ export default function ProjectPage() {
         />
       )}
 
+      {shownTab === 'statuses' && isLead && <ProjectStatusesTab projectId={id} toast={toast} />}
+
       {shownTab === 'audit' && <ProjectAudit projectId={id} />}
 
       <TaskPanel
@@ -562,9 +586,11 @@ export default function ProjectPage() {
         taskId={panel?.taskId}
         create={panel?.create}
         meta={meta}
+        members={data?.members || []}
         milestones={milestones}
         onClose={closePanel}
         onChanged={onTaskChanged}
+        onCreated={(taskId) => setPanel({ taskId })}
         onMetaChanged={reloadMeta}
         toast={toast}
       />

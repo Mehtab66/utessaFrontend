@@ -3,7 +3,7 @@ import Icon from '../../shared/ui/Icon'
 import Select from '../../shared/ui/Select'
 import { ops } from '../operations/opsApi'
 import {
-  Alert, AppLink, Avatar, Button, ConfirmModal, INPUT, Modal, PatientPicker, Pill, SidePanel, fmtDate, fmtRelative,
+  Alert, AppLink, Avatar, Button, ConfirmModal, INPUT, Modal, PatientPicker, Pill, SidePanel, fmtDate, fmtRelative, useAsync,
 } from '../crm/ui'
 import { PRIORITIES, PROJECT_STATUSES, pm } from './projectsApi'
 
@@ -293,6 +293,7 @@ export function BulkChangeModal({ open, title, field, confirmLabel = 'Apply', on
 const EMPTY = {
   title: '', notes: '', statusId: '', assigneeIds: [], watcherIds: [], reporterUserId: '', startDate: '', dueDate: '', priority: 'NORMAL',
   categoryId: '', departmentId: '', locationId: '', labelIds: [], milestoneId: '', linkType: '', linkId: '', linkLabel: '',
+  clinical: false, queueId: '',
 }
 
 function formOf(task) {
@@ -315,6 +316,8 @@ function formOf(task) {
     linkType: task.link?.type || '',
     linkId: task.link?.id || '',
     linkLabel: task.link?.label || '',
+    clinical: !!task.clinical,
+    queueId: task.queueId || '',
   }
 }
 
@@ -329,7 +332,7 @@ function bodyOf(f, parentId) {
     startDate: f.startDate || null,
     dueDate: f.dueDate || null,
     priority: f.priority || 'NORMAL',
-    categoryId: f.categoryId || null,
+    categoryId: null,
     departmentId: f.departmentId || null,
     locationId: f.locationId || null,
     labelIds: f.labelIds,
@@ -337,6 +340,8 @@ function bodyOf(f, parentId) {
     parentId: parentId || null,
     linkType: f.linkType || null,
     linkId: f.linkType ? f.linkId || null : null,
+    clinical: !!f.clinical,
+    queueId: f.queueId || null,
   }
 }
 
@@ -352,13 +357,183 @@ function Section({ title, aside, children }) {
   )
 }
 
+function QueueField({ form, set, canEdit }) {
+  const { data: queues } = useAsync(() => pm.queues(), [])
+  const active = (queues || []).filter((q) => q.active)
+  if (!active.length && !form.queueId) return null
+  return (
+    <label className="block sm:col-span-2">
+      <Label>Role queue</Label>
+      <Select className={INPUT} value={form.queueId} disabled={!canEdit} onChange={(e) => set('queueId', e.target.value)}>
+        <option value="">None — assign a person instead</option>
+        {active.map((q) => <option key={q.id} value={q.id}>{q.name}{q.roleKey ? ` (${q.roleKey})` : ''}</option>)}
+      </Select>
+    </label>
+  )
+}
+
+function TimeSection({ taskId, canEdit, toast }) {
+  const { data, reload } = useAsync(() => pm.taskTime(taskId), [taskId])
+  const [minutes, setMinutes] = useState('30')
+  const [note, setNote] = useState('')
+  const [workDate, setWorkDate] = useState(todayIso())
+  const [saving, setSaving] = useState(false)
+  const total = (data || []).reduce((n, e) => n + e.minutes, 0)
+
+  async function add(e) {
+    e.preventDefault()
+    const m = Number(minutes)
+    if (!m || m < 1) return
+    setSaving(true)
+    try {
+      await pm.addTime({ taskId, workDate, minutes: m, note: note || null, billable: true })
+      setNote('')
+      toast?.('Time logged')
+      reload()
+    } catch (err) {
+      toast?.(err.message || 'Could not log time')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Section title="Time" aside={<span className="text-[12px] text-mist-600">{Math.round(total / 60 * 10) / 10}h logged</span>}>
+      <p className="m-0 mb-2 text-[12.5px] text-mist-600">Minutes spent working on this task. Used for workload and budget estimates — not the same as the time clock.</p>
+      {!data?.length && <p className="m-0 mb-2 text-[13px] text-mist-600">No time logged yet.</p>}
+      <ul className="m-0 mb-2 list-none space-y-1 p-0">
+        {(data || []).map((e) => (
+          <li key={e.id} className="flex items-center justify-between gap-2 text-[13px]">
+            <span><b className="text-ink-950">{e.userName}</b> · {e.minutes}m · {e.workDate}{e.note ? ` · ${e.note}` : ''}</span>
+            {e.canEdit && (
+              <button type="button" className="text-[12px] text-mist-500 hover:text-danger-600" onClick={async () => { await pm.deleteTime(e.id); reload() }}>Delete</button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {canEdit && (
+        <form onSubmit={add} className="grid gap-2 sm:grid-cols-[1fr_100px_1fr_auto]">
+          <input type="date" className={`${INPUT} mt-0`} value={workDate} onChange={(e) => setWorkDate(e.target.value)} />
+          <input className={`${INPUT} mt-0`} type="number" min={1} max={24 * 60} value={minutes} onChange={(e) => setMinutes(e.target.value)} aria-label="Minutes" />
+          <input className={`${INPUT} mt-0`} value={note} maxLength={500} placeholder="Note (optional)" onChange={(e) => setNote(e.target.value)} />
+          <Button type="submit" variant="secondary" disabled={saving}>{saving ? '…' : 'Log'}</Button>
+        </form>
+      )}
+    </Section>
+  )
+}
+
+function AiSection({ taskId, toast }) {
+  const [summary, setSummary] = useState(null)
+  const [risk, setRisk] = useState(null)
+  const [busy, setBusy] = useState('')
+
+  async function run(kind) {
+    setBusy(kind)
+    try {
+      if (kind === 'summary') setSummary(await pm.aiSummary(taskId))
+      else setRisk(await pm.aiDeadlineRisk(taskId))
+    } catch (e) {
+      toast?.(e.message || 'AI unavailable')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  return (
+    <Section title="AI insights" aside={(
+      <div className="flex gap-1.5">
+        <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => run('summary')}>{busy === 'summary' ? '…' : 'Summarize'}</Button>
+        <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => run('risk')}>{busy === 'risk' ? '…' : 'Deadline risk'}</Button>
+      </div>
+    )}>
+      {!summary && !risk && <p className="m-0 text-[13px] text-mist-600">Turn these on under Customize → Reminders. Uses Utessa AI when configured.</p>}
+      {summary && (
+        <p className="m-0 mb-2 rounded-[5px] bg-mist-50 px-3 py-2 text-[13px] text-ink-950">
+          {summary.summaryText}
+          <span className="ml-2 text-[11.5px] text-mist-500">{summary.fromAi ? 'AI' : 'Heuristic'}</span>
+        </p>
+      )}
+      {risk && (
+        <p className={`m-0 rounded-[5px] px-3 py-2 text-[13px] ${risk.riskLevel === 'HIGH' ? 'bg-danger-50 text-danger-700' : 'bg-mist-50 text-ink-950'}`}>
+          <b>{risk.riskLevel}</b> · {risk.summaryText}
+        </p>
+      )}
+    </Section>
+  )
+}
+
+function CustomFieldsSection({ entityType, entityId, canEdit }) {
+  const fields = useAsync(() => pm.customFields(), [])
+  const values = useAsync(() => pm.customValues(entityType, entityId), [entityType, entityId])
+  const applicable = (fields.data || []).filter((f) => f.active && f.appliesTo === entityType)
+  const [draft, setDraft] = useState({})
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    const map = {}
+    ;(values.data || []).forEach((v) => {
+      map[v.fieldId] = v.text ?? v.number ?? v.date ?? (v.bool == null ? '' : String(v.bool))
+    })
+    setDraft(map)
+  }, [values.data])
+
+  if (!applicable.length) return null
+
+  async function save() {
+    setSaving(true)
+    try {
+      const body = applicable.map((f) => {
+        const raw = draft[f.id]
+        if (f.kind === 'NUMBER') return { fieldId: f.id, number: raw === '' || raw == null ? null : Number(raw) }
+        if (f.kind === 'DATE') return { fieldId: f.id, date: raw || null }
+        if (f.kind === 'CHECKBOX') return { fieldId: f.id, bool: raw === 'true' || raw === true }
+        return { fieldId: f.id, text: raw || null }
+      })
+      await pm.saveCustomValues(entityType, entityId, body)
+      values.reload()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Section title="Custom fields">
+      <div className="space-y-2">
+        {applicable.map((f) => (
+          <label key={f.id} className="block">
+            <Label>{f.name}{f.required ? ' *' : ''}</Label>
+            {f.kind === 'CHECKBOX' ? (
+              <Select className={INPUT} disabled={!canEdit} value={draft[f.id] == null ? '' : String(draft[f.id])} onChange={(e) => setDraft((d) => ({ ...d, [f.id]: e.target.value }))}>
+                <option value="">—</option>
+                <option value="true">Yes</option>
+                <option value="false">No</option>
+              </Select>
+            ) : (
+              <input
+                className={INPUT}
+                type={f.kind === 'NUMBER' ? 'number' : f.kind === 'DATE' ? 'date' : 'text'}
+                disabled={!canEdit}
+                value={draft[f.id] ?? ''}
+                onChange={(e) => setDraft((d) => ({ ...d, [f.id]: e.target.value }))}
+              />
+            )}
+          </label>
+        ))}
+        {canEdit && <Button size="sm" variant="secondary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save fields'}</Button>}
+      </div>
+    </Section>
+  )
+}
+
 /**
- * Opens a task (taskId) or adds one (create = { projectId?, statusId?, assigneeIds?, dueDate?, parentId? }). With no
- * projectId when adding, a project picker is shown (My tasks). milestones = the project's milestones, when known.
+ * Opens a task (taskId) or adds one (create = { projectId?, statusId?, assigneeIds?, dueDate?, parentId? }).
+ * members = people on this project (preferred for assignees). Without it, falls back to org people (My tasks).
+ * onCreated(taskId) — after a new task is saved, so the parent can switch from create → edit mode.
  * onChanged(task | null, deletedId) runs after every save or delete.
  */
-export function TaskPanel({ open, taskId, create, meta, projects = [], milestones, onClose, onChanged, onMetaChanged, toast }) {
-  const [currentId, setCurrentId] = useState(taskId)
+export function TaskPanel({ open, taskId, create, meta, members, projects = [], milestones, onClose, onChanged, onCreated, onMetaChanged, toast }) {
+  const [currentId, setCurrentId] = useState(taskId || null)
   const [detail, setDetail] = useState(null)
   const [form, setForm] = useState(EMPTY)
   const [projectId, setProjectId] = useState('')
@@ -375,10 +550,9 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
   const [vaultFiles, setVaultFiles] = useState(null)
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef(null)
+  const openKey = open ? `${taskId || 'new'}:${create?.parentId || ''}:${create?.projectId || ''}` : 'closed'
   const isNew = !currentId
   const options = useOptions(meta)
-
-  useEffect(() => { if (open) setCurrentId(taskId) }, [open, taskId])
 
   const loadDetail = useCallback(async (id, quiet = false) => {
     if (!quiet) setLoading(true)
@@ -393,6 +567,7 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
     }
   }, [])
 
+  // Reset whenever the panel opens for a different task/create — avoids stale create form after an edit.
   useEffect(() => {
     if (!open) return
     setError('')
@@ -400,16 +575,25 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
     setNewSub('')
     setComment('')
     setLinkForm(null)
-    if (!currentId) {
+    setConfirmDelete(false)
+    setExtraLabels([])
+    setProviders(null)
+    setVaultFiles(null)
+    if (!taskId) {
+      setCurrentId(null)
       setDetail(null)
       setForm({
-        ...EMPTY, statusId: create?.statusId || '', assigneeIds: create?.assigneeIds || [], dueDate: create?.dueDate || '',
+        ...EMPTY,
+        statusId: create?.statusId || '',
+        assigneeIds: create?.assigneeIds || [],
+        dueDate: create?.dueDate || '',
       })
       setProjectId(create?.projectId || '')
       return
     }
-    loadDetail(currentId)
-  }, [open, currentId, create, loadDetail])
+    setCurrentId(taskId)
+    loadDetail(taskId)
+  }, [open, openKey, taskId, create?.statusId, create?.projectId, create?.parentId, create?.dueDate, loadDetail])
 
   useEffect(() => {
     if (open && meta?.linkProviders && form.linkType === 'PROVIDER' && providers == null) {
@@ -419,7 +603,12 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
   const statuses = meta?.statuses || []
-  const people = meta?.people || []
+  const people = useMemo(() => {
+    if (members?.length) {
+      return members.map((m) => ({ userId: m.userId, name: m.name }))
+    }
+    return meta?.people || []
+  }, [members, meta?.people])
   const labels = [...options.LABEL, ...extraLabels.filter((l) => !options.byId[l.id])]
   const linkTypes = [
     meta?.linkPatients && { value: 'PATIENT', label: 'Patient' },
@@ -440,8 +629,16 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
       const d = isNew ? await pm.createTask(projectId, bodyOf(form, create?.parentId)) : await pm.updateTask(currentId, bodyOf(form))
       onChanged?.(d.task)
       toast?.(isNew ? 'Task added' : 'Task saved')
-      if (isNew) onClose()
-      else { setDetail(d); setForm(formOf(d.task)) }
+      if (isNew) {
+        // Stay open on the new task so checklist / subtasks / time can be added right away.
+        setCurrentId(d.task.id)
+        setDetail(d)
+        setForm(formOf(d.task))
+        onCreated?.(d.task.id)
+      } else {
+        setDetail(d)
+        setForm(formOf(d.task))
+      }
     } catch (e) {
       setError(e.message || 'Could not save the task.')
     } finally {
@@ -592,8 +789,12 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
         {loading ? <p className="text-[13px] text-mist-600">Loading…</p> : (
           <div className="space-y-4">
             {!isNew && task?.parentId && (
-              <button type="button" onClick={() => setCurrentId(task.parentId)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-700 hover:underline">
-                <Icon name="arrowLeft" className="h-3.5 w-3.5" />Part of: {task.parentTitle || 'main task'}
+              <button
+                type="button"
+                onClick={() => { setCurrentId(task.parentId); loadDetail(task.parentId) }}
+                className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-700 hover:underline"
+              >
+                <Icon name="arrowLeft" className="h-3.5 w-3.5" />Back to main task: {task.parentTitle || 'main task'}
               </button>
             )}
             {form.priority === 'STAT' && (
@@ -602,6 +803,18 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
                 {task?.priority === 'STAT'
                   ? 'This task needs attention now. The project leads and the people on it were alerted.'
                   : 'When you save, the project leads and the people on this task get an alert with a sound.'}
+              </div>
+            )}
+            {!isNew && task?.slaDueAt && (
+              <div className={`rounded-[5px] border px-3 py-2 text-[13px] ${task.slaBreached ? 'border-danger-200 bg-danger-50 text-danger-700' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+                {task.slaBreached ? 'SLA breached' : 'SLA due'} · {new Date(task.slaDueAt).toLocaleString()}
+                {task.escalated ? ' · Escalated' : ''}
+              </div>
+            )}
+            {!isNew && task?.queueId && (
+              <div className="flex items-center justify-between gap-2 rounded-[5px] border border-mist-200 bg-mist-50 px-3 py-2 text-[13px] text-mist-700">
+                <span>In queue: <strong className="text-ink-950">{task.queueName || 'Queue'}</strong></span>
+                <Button size="sm" onClick={() => run(async () => { const d = await pm.claimTask(currentId); setDetail(d); setForm(formOf(d.task)); onChanged?.(d.task); toast?.('Claimed') })}>Claim</Button>
               </div>
             )}
             {!canEdit && !isNew && (
@@ -637,10 +850,21 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
                   {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.value === 'STAT' ? 'STAT (needs attention now)' : p.label}</option>)}
                 </Select>
               </label>
+              <label className="flex items-center gap-2 sm:col-span-2">
+                <input type="checkbox" checked={!!form.clinical} disabled={!canEdit} onChange={(e) => set('clinical', e.target.checked)} />
+                <span className="text-[13px] text-ink-950">Clinical <span className="text-mist-500">(alerts never include patient details)</span></span>
+                {form.clinical && <Pill tone="teal">Clinical</Pill>}
+              </label>
               <div className="sm:col-span-2">
                 <Label>Assigned to</Label>
                 <PeoplePicker value={form.assigneeIds} people={people} disabled={!canEdit} onChange={(v) => set('assigneeIds', v)} />
+                <p className="m-0 mt-1 text-[12px] text-mist-500">
+                  {members?.length
+                    ? 'Only people on this project. Add someone on the People tab first.'
+                    : 'People from your practice who can take this task.'}
+                </p>
               </div>
+              <QueueField form={form} set={set} canEdit={canEdit} />
               <label className="block">
                 <Label>Start date</Label>
                 <input type="date" className={INPUT} value={form.startDate} disabled={!canEdit} onChange={(e) => set('startDate', e.target.value)} />
@@ -648,10 +872,6 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
               <label className="block">
                 <Label>Due date</Label>
                 <input type="date" className={INPUT} value={form.dueDate} disabled={!canEdit} min={form.startDate || undefined} onChange={(e) => set('dueDate', e.target.value)} />
-              </label>
-              <label className="block">
-                <Label>Category</Label>
-                <OptionSelect value={form.categoryId} list={options.CATEGORY} disabled={!canEdit} onChange={(v) => set('categoryId', v)} />
               </label>
               {showMilestone ? (
                 <label className="block">
@@ -663,7 +883,7 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
                     </Select>
                   ) : <input className={INPUT} disabled value={task?.milestoneName || ''} />}
                 </label>
-              ) : <span className="hidden sm:block" />}
+              ) : null}
               {options.DEPARTMENT.length > 0 && (
                 <label className="block">
                   <Label>Department</Label>
@@ -679,6 +899,7 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
               <div className="sm:col-span-2">
                 <Label>Labels</Label>
                 <LabelPicker value={form.labelIds} labels={labels} disabled={!canEdit} onChange={(v) => set('labelIds', v)} onCreate={createLabel} />
+                <p className="m-0 mt-1 text-[12px] text-mist-500">Tags to find related work later (for example “Waiting on vendor” or “Needs review”). Not the same as a checklist.</p>
               </div>
               {linkTypes.length > 0 && (
                 <label className="block">
@@ -734,11 +955,18 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
               <>
                 {!task.parentId && (
                   <Section title="Subtasks" aside={detail.subtasks.length > 0 && <span className="text-[12px] text-mist-600">{detail.subtasks.filter((s) => s.done).length} of {detail.subtasks.length} done</span>}>
+                    <p className="m-0 mb-2 text-[12.5px] text-mist-600">Separate smaller tasks under this one. Click a name to open that subtask’s full details in this window.</p>
                     <ul className="m-0 list-none space-y-1 p-0">
                       {detail.subtasks.map((s) => (
                         <li key={s.id} className="flex items-center gap-2 rounded-[5px] px-1 py-1 hover:bg-mist-25">
                           <input type="checkbox" checked={s.done} disabled={!canEdit} aria-label={`Done: ${s.title}`} onChange={() => toggleSub(s)} />
-                          <button type="button" onClick={() => setCurrentId(s.id)} className={`min-w-0 flex-1 truncate text-left text-[13.5px] ${s.done ? 'text-mist-500 line-through' : 'text-ink-950 hover:text-brand-700'}`}>{s.title}</button>
+                          <button
+                            type="button"
+                            onClick={() => { setCurrentId(s.id); loadDetail(s.id) }}
+                            className={`min-w-0 flex-1 truncate text-left text-[13.5px] ${s.done ? 'text-mist-500 line-through' : 'font-semibold text-brand-700 hover:underline'}`}
+                          >
+                            {s.title}
+                          </button>
                           {s.priority === 'STAT' && <StatFlag small />}
                           <AvatarStack people={s.assignees} />
                           {s.dueDate && <span className={`text-[12px] ${s.overdue ? 'font-semibold text-danger-600' : 'text-mist-600'}`}>{fmtDate(s.dueDate).replace(/, \d{4}$/, '')}</span>}
@@ -755,6 +983,7 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
                 )}
 
                 <Section title="Checklist" aside={detail.checks.length > 0 && <span className="text-[12px] text-mist-600">{detail.checks.filter((c) => c.done).length} of {detail.checks.length} done</span>}>
+                  <p className="m-0 mb-2 text-[12.5px] text-mist-600">Steps inside this task that you tick off (for example “Call lab” then “Fax results”). Not separate tasks.</p>
                   <ul className="m-0 list-none space-y-1 p-0">
                     {detail.checks.map((c) => (
                       <li key={c.id} className="group flex items-center gap-2 rounded-[5px] px-1 py-1 hover:bg-mist-25">
@@ -829,6 +1058,10 @@ export function TaskPanel({ open, taskId, create, meta, projects = [], milestone
                     </form>
                   )}
                 </Section>
+
+                <TimeSection taskId={currentId} canEdit={canEdit} toast={toast} />
+                <CustomFieldsSection entityType="TASK" entityId={currentId} canEdit={canEdit} />
+                <AiSection taskId={currentId} toast={toast} />
 
                 <Section title="Comments">
                   {detail.comments.length === 0 && <p className="m-0 mb-2 text-[13px] text-mist-600">No comments yet.</p>}

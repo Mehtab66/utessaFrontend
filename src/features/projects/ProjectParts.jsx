@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Select from '../../shared/ui/Select'
 import {
-  Alert, Button, Card, DataTable, INPUT, Modal, Pill, fmtDate, fmtDateTime, fmtRelative,
+  Alert, Button, Card, DataTable, INPUT, Modal, Pill, fmtDate, fmtDateTime, fmtRelative, useAsync,
 } from '../crm/ui'
 import { PROJECT_ROLES, pm, roleLabel } from './projectsApi'
 import {
@@ -481,5 +481,300 @@ export function AuditTable({ rows, loading, showProject = false }) {
       </div>
       <DataTable columns={columns} rows={shown} loading={loading} empty="Nothing recorded yet." pageSize={50} selectable={false} />
     </div>
+  )
+}
+
+/* ── Recurring schedules ───────────────────────────────────────────── */
+
+/* ── Timeline / Gantt ──────────────────────────────────────────────── */
+
+function daysBetween(a, b) {
+  return Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 86400000)
+}
+
+export function TimelineTab({ projectId, canEdit, onOpenTask, toast }) {
+  const { data, loading, error, reload } = useAsync(() => pm.timeline(projectId), [projectId])
+  const [pred, setPred] = useState('')
+  const [succ, setSucc] = useState('')
+  const [err, setErr] = useState('')
+
+  const range = useMemo(() => {
+    if (!data?.tasks?.length) return null
+    const starts = data.tasks.map((t) => t.startDate || t.dueDate).filter(Boolean)
+    const ends = data.tasks.map((t) => t.dueDate || t.startDate).filter(Boolean)
+    if (!starts.length || !ends.length) return null
+    const min = starts.reduce((a, b) => (a < b ? a : b))
+    const max = ends.reduce((a, b) => (a > b ? a : b))
+    const span = Math.max(1, daysBetween(min, max) + 1)
+    return { min, max, span }
+  }, [data])
+
+  async function addDep() {
+    if (!pred || !succ || pred === succ) return
+    setErr('')
+    try {
+      await pm.addDep(projectId, { predecessorId: pred, successorId: succ, kind: 'FS' })
+      setPred('')
+      setSucc('')
+      toast?.('Dependency added')
+      reload()
+    } catch (e) {
+      setErr(e.message || 'Could not add dependency.')
+    }
+  }
+
+  if (loading && !data) return <p className="m-0 text-[13px] text-mist-600">Loading…</p>
+  if (!data) return <Alert>{error}</Alert>
+
+  return (
+    <div className="space-y-4">
+      <Alert>{error || err}</Alert>
+      <Card title="Timeline" subtitle="Bars use each task’s start and due dates. Dependencies show finish-to-start links.">
+        {!range ? (
+          <p className="m-0 text-[13px] text-mist-600">Add start or due dates on tasks to see the Gantt.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <div className="min-w-[640px] space-y-1.5">
+              <div className="flex items-center gap-3 text-[11.5px] text-mist-500">
+                <span className="w-44 shrink-0" />
+                <span className="flex-1">{range.min} → {range.max}</span>
+              </div>
+              {data.tasks.filter((t) => t.startDate || t.dueDate).map((t) => {
+                const start = t.startDate || t.dueDate
+                const end = t.dueDate || t.startDate
+                const left = (daysBetween(range.min, start) / range.span) * 100
+                const width = Math.max(2, ((daysBetween(start, end) + 1) / range.span) * 100)
+                return (
+                  <div key={t.id} className="flex items-center gap-3">
+                    <button type="button" onClick={() => onOpenTask?.(t.id)} className="w-44 shrink-0 truncate text-left text-[12.5px] font-semibold text-brand-700 hover:underline">
+                      {t.priority === 'STAT' ? 'STAT · ' : ''}{t.title}
+                    </button>
+                    <div className="relative h-7 flex-1 rounded-[5px] bg-mist-50">
+                      <button
+                        type="button"
+                        onClick={() => onOpenTask?.(t.id)}
+                        className={`absolute top-1 h-5 rounded-[5px] ${t.done ? 'bg-mist-300' : t.priority === 'STAT' ? 'bg-danger-500' : 'bg-brand-500'} opacity-90 hover:opacity-100`}
+                        style={{ left: `${left}%`, width: `${width}%` }}
+                        title={`${start} – ${end}`}
+                      />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+      </Card>
+
+      <Card title="Dependencies" subtitle="Finish-to-start: the predecessor must finish before the successor starts.">
+        {canEdit && (
+          <div className="mb-3 flex flex-wrap items-end gap-2">
+            <label className="block text-[12.5px] font-semibold text-navy">
+              Predecessor
+              <Select className={INPUT} value={pred} onChange={(e) => setPred(e.target.value)}>
+                <option value="">Pick task</option>
+                {data.tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+              </Select>
+            </label>
+            <label className="block text-[12.5px] font-semibold text-navy">
+              Successor
+              <Select className={INPUT} value={succ} onChange={(e) => setSucc(e.target.value)}>
+                <option value="">Pick task</option>
+                {data.tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+              </Select>
+            </label>
+            <Button disabled={!pred || !succ || pred === succ} onClick={addDep}>Link</Button>
+          </div>
+        )}
+        {!data.deps?.length ? (
+          <p className="m-0 text-[13px] text-mist-600">No dependencies yet.</p>
+        ) : (
+          <ul className="m-0 list-none space-y-2 p-0">
+            {data.deps.map((d) => {
+              const a = data.tasks.find((t) => t.id === d.predecessorId)?.title || '…'
+              const b = data.tasks.find((t) => t.id === d.successorId)?.title || '…'
+              return (
+                <li key={d.id} className="flex items-center justify-between gap-3 border-b border-mist-100 py-2 text-[13px]">
+                  <span><b className="text-ink-950">{a}</b> → <b className="text-ink-950">{b}</b> <span className="text-mist-500">({d.kind})</span></span>
+                  {canEdit && (
+                    <Button size="sm" variant="secondary" onClick={async () => { await pm.removeDep(d.id); toast?.('Link removed'); reload() }}>Remove</Button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+/* ── Per-project statuses ──────────────────────────────────────────── */
+
+export function ProjectStatusesTab({ projectId, toast }) {
+  const { data, loading, error, reload } = useAsync(() => pm.projectStatuses(projectId), [projectId])
+  const [rows, setRows] = useState([])
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState('')
+
+  useEffect(() => { if (data) setRows(data.map((s) => ({ ...s }))) }, [data])
+
+  const set = (i, k, v) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
+
+  async function save() {
+    setSaving(true)
+    setErr('')
+    try {
+      const saved = await pm.saveProjectStatuses(projectId, rows.map((r) => ({ id: r.id || null, name: r.name, tone: r.tone, done: !!r.done })))
+      setRows(saved.map((s) => ({ ...s })))
+      toast?.('Project statuses saved')
+      reload()
+    } catch (e) {
+      setErr(e.message || 'Could not save.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (loading && !data) return <p className="m-0 text-[13px] text-mist-600">Loading…</p>
+
+  return (
+    <Card
+      title="Board statuses for this project"
+      subtitle="Override the practice-wide statuses for this project only. Leave empty names out."
+      actions={<Button variant="secondary" size="sm" disabled={rows.length >= 10} onClick={() => setRows((r) => [...r, { id: null, name: '', tone: 'gray', done: false }])}>Add status</Button>}
+    >
+      <Alert>{error || err}</Alert>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[480px] border-collapse text-[13px]">
+          <thead>
+            <tr className="text-left text-[12px] font-semibold text-mist-600">
+              <th className="border-b border-mist-200 px-2 py-2">Name</th>
+              <th className="border-b border-mist-200 px-2 py-2">Colour</th>
+              <th className="border-b border-mist-200 px-2 py-2">Means done</th>
+              <th className="border-b border-mist-200 px-2 py-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={r.id || `new-${i}`}>
+                <td className="border-b border-mist-100 px-2 py-2">
+                  <input className={`${INPUT} mt-0`} value={r.name} maxLength={40} onChange={(e) => set(i, 'name', e.target.value)} />
+                </td>
+                <td className="border-b border-mist-100 px-2 py-2">
+                  <Select className={`${INPUT} mt-0 w-32`} value={r.tone} onChange={(e) => set(i, 'tone', e.target.value)}>
+                    {['gray', 'blue', 'amber', 'green', 'teal', 'ink', 'red'].map((t) => <option key={t} value={t}>{t}</option>)}
+                  </Select>
+                </td>
+                <td className="border-b border-mist-100 px-2 py-2">
+                  <input type="checkbox" checked={!!r.done} onChange={(e) => set(i, 'done', e.target.checked)} />
+                </td>
+                <td className="border-b border-mist-100 px-2 py-2 text-right">
+                  <Button size="sm" variant="secondary" onClick={() => setRows((list) => list.filter((_, j) => j !== i))}>Remove</Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-3 flex justify-end">
+        <Button disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save statuses'}</Button>
+      </div>
+    </Card>
+  )
+}
+
+export function RecurringTab({ projectId, canEdit, members = [], toast }) {
+  const [rows, setRows] = useState(null)
+  const [err, setErr] = useState('')
+  const [title, setTitle] = useState('')
+  const [frequency, setFrequency] = useState('WEEKLY')
+  const [assigneeUserId, setAssigneeUserId] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function load() {
+    try {
+      setRows(await pm.recurrences(projectId))
+    } catch (e) {
+      setErr(e.message || 'Could not load schedules.')
+    }
+  }
+
+  useEffect(() => { load() }, [projectId])
+
+  async function add() {
+    setSaving(true)
+    setErr('')
+    try {
+      await pm.createRecurrence(projectId, {
+        title,
+        frequency,
+        intervalN: 1,
+        nextRunDate: todayIso(),
+        assigneeUserId: assigneeUserId || null,
+        active: true,
+      })
+      setTitle('')
+      setAssigneeUserId('')
+      toast?.('Recurring schedule added')
+      await load()
+    } catch (e) {
+      setErr(e.message || 'Could not save.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card title="Recurring tasks" subtitle="A schedule creates the next open board task on its cadence. Pick who should own each new task.">
+      <Alert>{err}</Alert>
+      <p className="m-0 mb-3 text-[12.5px] text-mist-600">
+        Flow: add schedule (with assignee) → job creates a board task when due → that person is assigned automatically. You can still reassign the task on the board.
+      </p>
+      {canEdit && (
+        <div className="mb-4 flex flex-wrap items-end gap-2">
+          <label className="block text-[12.5px] font-semibold text-navy">
+            Title
+            <input className={INPUT} value={title} maxLength={300} placeholder="Weekly crash-cart check" onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <label className="block text-[12.5px] font-semibold text-navy">
+            Frequency
+            <Select className={INPUT} value={frequency} onChange={(e) => setFrequency(e.target.value)}>
+              <option value="DAILY">Daily</option>
+              <option value="WEEKLY">Weekly</option>
+              <option value="MONTHLY">Monthly</option>
+            </Select>
+          </label>
+          <label className="block text-[12.5px] font-semibold text-navy">
+            Assign new tasks to
+            <Select className={INPUT} value={assigneeUserId} onChange={(e) => setAssigneeUserId(e.target.value)}>
+              <option value="">Unassigned</option>
+              {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
+            </Select>
+          </label>
+          <Button disabled={saving || !title.trim()} onClick={add}>{saving ? 'Saving…' : 'Add schedule'}</Button>
+        </div>
+      )}
+      {!rows ? <p className="m-0 text-[13px] text-mist-600">Loading…</p> : rows.length === 0 ? (
+        <p className="m-0 text-[13px] text-mist-600">No recurring schedules yet.</p>
+      ) : (
+        <ul className="m-0 list-none space-y-2 p-0">
+          {rows.map((r) => (
+            <li key={r.id} className="flex items-center justify-between gap-3 border-b border-mist-100 py-2 text-[13px]">
+              <span>
+                <b className="text-ink-950">{r.title}</b>
+                <span className="ml-2 text-mist-500">{r.frequency.toLowerCase()} · next {r.nextRunDate}</span>
+                <span className="ml-2 text-mist-600">· {r.assigneeName || 'Unassigned'}</span>
+                {r.clinical && <span className="ml-2"><Pill tone="teal">Clinical</Pill></span>}
+                {!r.active && <span className="ml-2"><Pill tone="gray">Off</Pill></span>}
+              </span>
+              {canEdit && (
+                <Button size="sm" variant="secondary" onClick={async () => { await pm.deleteRecurrence(r.id); toast?.('Stopped'); load() }}>Stop</Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   )
 }
