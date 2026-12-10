@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, matchPath, useLocation, useNavigate } from 'react-router-dom'
 import UiIcon from '../shared/ui/Icon'
+import { useCurrentDetailCrumb } from '../shared/ui/detailCrumb'
 import { crm } from '../features/crm/crmApi'
 import { useAuth } from '../shared/auth/AuthContext'
 import { canOpen } from '../shared/security/roles'
@@ -302,8 +303,8 @@ export function useModuleModel(module, items) {
   }, [groups, isActivePage, location.pathname])
 
   const totalPages = groups.reduce((n, g) => n + g.items.length, 0)
-  // Detail pages hide the page list, except the provider, staff and vendor profiles, which keep it.
-  const keepSidebarOnDetail = ['/app/providers/', '/app/staff/', '/app/vendors/'].some((p) => location.pathname.startsWith(p))
+  // Detail pages hide the page list, except provider, staff and vendor profiles and open projects, which keep it.
+  const keepSidebarOnDetail = ['/app/providers/', '/app/staff/', '/app/vendors/', '/app/projects/'].some((p) => location.pathname.startsWith(p))
   const showSidebar = Boolean(module) && totalPages > 1 && Boolean(activeItem) && (!activeItem.detail || keepSidebarOnDetail)
   const alerts = groups.reduce((n, g) => n + g.items.reduce((m, i) => m + (counts[i.id]?.danger ? counts[i.id].n || 0 : 0), 0), 0)
   return { groups, activeItem, counts, totalPages, showSidebar, alerts, isActivePage }
@@ -356,6 +357,7 @@ export function ModuleSidebarCard({ module, model, collapsed, onToggleCollapsed 
 /* ── Row above the page card: pages menu (phones) · breadcrumb · trial · shortcut ── */
 export function ModuleTopRow({ module, model, daysLeft, trialTotal, onUpgrade, saved, onToggleSave }) {
   const { groups, activeItem, counts, totalPages, isActivePage } = model
+  const detailLabel = useCurrentDetailCrumb()
   return (
     <div className="flex min-h-[56px] shrink-0 items-center gap-3 px-1">
       {totalPages > 1 && <PagesMenu groups={groups} counts={counts} isActivePage={isActivePage} />}
@@ -370,10 +372,16 @@ export function ModuleTopRow({ module, model, daysLeft, trialTotal, onUpgrade, s
           {activeItem.detail
             ? <NavLink to={activeItem.item.to} end className="truncate font-medium text-mist-600 no-underline hover:text-ink-950">{activeItem.item.label}</NavLink>
             : <span className="truncate font-semibold text-ink-950">{activeItem.item.label}</span>}
+          {activeItem.detail && detailLabel && (
+            <>
+              <UiIcon name="chevronRight" className="h-4 w-4 shrink-0 text-mist-400" />
+              <span aria-current="page" className="max-w-[360px] truncate font-semibold text-ink-950">{detailLabel}</span>
+            </>
+          )}
         </nav>
       )}
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        <TrialCard daysLeft={daysLeft} total={trialTotal} onUpgrade={onUpgrade} />
+        {daysLeft != null && <TrialCard daysLeft={daysLeft} total={trialTotal} onUpgrade={onUpgrade} />}
         <SaveShortcutButton saved={saved} onToggle={onToggleSave} sectionLabel={module.label} />
       </div>
     </div>

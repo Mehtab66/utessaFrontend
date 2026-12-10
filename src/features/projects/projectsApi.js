@@ -49,6 +49,9 @@ export const pm = {
   // People and milestones of a project
   addMember: (projectId, userId, role) => api(`${BASE}/${projectId}/members`, { method: 'POST', body: { userId, role } }),
   updateMember: (projectId, userId, role) => api(`${BASE}/${projectId}/members/${userId}`, { method: 'PUT', body: { role } }),
+  projectInvites: (projectId) => api(`${BASE}/${projectId}/invites`),
+  inviteToProject: (projectId, body) => api(`${BASE}/${projectId}/invites`, { method: 'POST', body }),
+  cancelProjectInvite: (projectId, inviteId) => api(`${BASE}/${projectId}/invites/${inviteId}`, { method: 'DELETE' }),
   removeMember: (projectId, userId) => api(`${BASE}/${projectId}/members/${userId}`, { method: 'DELETE' }),
   addMilestone: (projectId, body) => api(`${BASE}/${projectId}/milestones`, { method: 'POST', body }),
   updateMilestone: (id, body) => api(`${BASE}/milestones/${id}`, { method: 'PUT', body }),

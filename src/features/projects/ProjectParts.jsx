@@ -4,6 +4,7 @@ import {
   Alert, Button, Card, DataTable, INPUT, Modal, Pill, fmtDate, fmtDateTime, fmtRelative, useAsync,
 } from '../crm/ui'
 import { PROJECT_ROLES, pm, roleLabel } from './projectsApi'
+import { team } from '../team/teamApi'
 import {
   DueText, Label, OptionPill, Person, PriorityText, Progress, ProjectStatusPill, StatFlag, fmtMoneyCents, todayIso,
 } from './pmShared'
@@ -348,9 +349,108 @@ function AddMemberModal({ open, people, onClose, onAdd }) {
   )
 }
 
+
+/** Invite someone by email. People already in the practice are added straight away; new people get a practice invite. */
+function InviteByEmailModal({ open, canInviteNew, onClose, onInvite }) {
+  const [form, setForm] = useState({ email: '', fullName: '', practiceRole: 'MEMBER', projectRole: 'MEMBER' })
+  const [roles, setRoles] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const defaultRole = (list) => (!list || list.some((r) => r.key === 'MEMBER') ? 'MEMBER' : list[0]?.key || '')
+  // Fresh form each time it opens
+  useEffect(() => {
+    if (!open) return
+    setError('')
+    setForm({ email: '', fullName: '', practiceRole: defaultRole(roles), projectRole: 'MEMBER' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+  // Practice roles that can open Projects (loaded once; the owner role can't be given out)
+  useEffect(() => {
+    if (!open || !canInviteNew || roles != null) return
+    team.roles()
+      .then((d) => {
+        const list = (d.roles || [])
+          .filter((r) => !r.hidden && !r.locked && (r.permissions || []).includes('projects'))
+          .map((r) => ({ key: r.role, name: r.label }))
+        setRoles(list)
+        setForm((f) => (list.some((r) => r.key === f.practiceRole) ? f : { ...f, practiceRole: defaultRole(list) }))
+      })
+      .catch(() => setRoles([]))
+  }, [open, canInviteNew, roles])
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
+  async function send() {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) { setError('Enter a valid email address.'); return }
+    setBusy(true)
+    setError('')
+    try {
+      await onInvite({ ...form, email: form.email.trim() })
+    } catch (e) {
+      setError(e.message || 'Could not send the invite.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="sm"
+      title="Invite by email"
+      footer={(
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button onClick={send} disabled={busy}>{busy ? 'Sending…' : 'Send invite'}</Button>
+        </>
+      )}
+    >
+      <Alert>{error}</Alert>
+      <div className="space-y-3">
+        <label className="block">
+          <Label>Email</Label>
+          <input className={INPUT} type="email" autoFocus value={form.email} maxLength={255} placeholder="name@practice.com" onChange={(e) => set('email', e.target.value)} />
+          <span className="mt-1 block text-[12px] text-mist-500">
+            If they are already in your practice, they are added right away. If not, they get an email invite and join this project when they accept it.
+          </span>
+        </label>
+        {canInviteNew ? (
+          <>
+            <label className="block">
+              <Label>Name (optional)</Label>
+              <input className={INPUT} value={form.fullName} maxLength={200} placeholder="Used in the invite email" onChange={(e) => set('fullName', e.target.value)} />
+            </label>
+            <label className="block">
+              <Label>Practice role (for someone new)</Label>
+              <Select className={INPUT} value={form.practiceRole} onChange={(e) => set('practiceRole', e.target.value)}>
+                {(roles || []).map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}
+              </Select>
+              <span className="mt-1 block text-[12px] text-mist-500">Decides which pages they can open in Utessa. The role must include Projects.</span>
+            </label>
+          </>
+        ) : (
+          <p className="m-0 rounded-[5px] bg-mist-50 px-3 py-2 text-[12.5px] text-mist-700">
+            You can add people who are already in the practice. Only an owner or admin can invite someone new.
+          </p>
+        )}
+        <label className="block">
+          <Label>Role in this project</Label>
+          <Select className={INPUT} value={form.projectRole} onChange={(e) => set('projectRole', e.target.value)}>
+            {PROJECT_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+          </Select>
+        </label>
+      </div>
+    </Modal>
+  )
+}
+
 /** Who is on the project and their role in it. */
 export function PeopleTab({ project, members, people, canManage, onChanged, toast }) {
   const [adding, setAdding] = useState(false)
+  const [inviting, setInviting] = useState(false)
+  const [invites, setInvites] = useState(null)
+  useEffect(() => {
+    if (!canManage) return
+    pm.projectInvites(project.id).then(setInvites).catch(() => setInvites(null))
+  }, [canManage, project.id])
   const inProject = new Set(members.map((m) => m.userId))
   const left = people.filter((p) => !inProject.has(p.userId))
 
@@ -419,7 +519,12 @@ export function PeopleTab({ project, members, people, canManage, onChanged, toas
             ? 'This project is private: only these people (and the practice owner) can see it.'
             : 'This project is open to the whole team. People who are not listed work on it as members; managers act as leads.'}
         </p>
-        {canManage && <Button onClick={() => setAdding(true)}>Add person</Button>}
+        {canManage && (
+          <span className="flex shrink-0 gap-2">
+            <Button variant="secondary" onClick={() => setInviting(true)}>Invite by email</Button>
+            <Button onClick={() => setAdding(true)}>Add person</Button>
+          </span>
+        )}
       </div>
       <DataTable columns={columns} rows={members.map((m) => ({ ...m, id: m.userId }))} empty="Nobody has been added yet." actions={canManage ? actions : undefined} />
       <AddMemberModal
@@ -432,6 +537,42 @@ export function PeopleTab({ project, members, people, canManage, onChanged, toas
           toast('Person added')
         }}
       />
+      {canManage && invites?.invites?.length > 0 && (
+        <div className="mt-4 rounded-[5px] border border-mist-200 bg-white">
+          <p className="m-0 border-b border-mist-200 px-4 py-2.5 text-[13px] font-semibold text-ink-950">Waiting to join ({invites.invites.length})</p>
+          <ul className="m-0 list-none divide-y divide-mist-100 p-0">
+            {invites.invites.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[13px]">
+                <span className="min-w-0 flex-1 truncate font-semibold text-ink-950">{i.email}</span>
+                <span className="text-mist-600">{roleLabel(i.role)}</span>
+                <span className="text-mist-500">Invited {fmtRelative(i.createdAt)}{i.invitedByName ? ` by ${i.invitedByName}` : ''}</span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={async () => {
+                    try { setInvites(await pm.cancelProjectInvite(project.id, i.id)); toast('Invite to this project cancelled') } catch (e) { toast(e.message || 'Could not cancel.', 'error') }
+                  }}
+                >
+                  Cancel
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <p className="m-0 border-t border-mist-100 px-4 py-2 text-[12px] text-mist-500">They join this project as soon as they accept their email invite. Resend or cancel the practice invite in Team access.</p>
+        </div>
+      )}
+      <InviteByEmailModal
+        open={inviting}
+        canInviteNew={!!invites?.canInviteNew}
+        onClose={() => setInviting(false)}
+        onInvite={async (body) => {
+          const r = await pm.inviteToProject(project.id, body)
+          onChanged(r.members)
+          setInvites(r.invites)
+          setInviting(false)
+          toast(r.message)
+        }}
+      />
     </div>
   )
 }
@@ -441,7 +582,7 @@ export function PeopleTab({ project, members, people, canManage, onChanged, toas
 const ACTIONS = {
   PROJECT_CREATED: 'Created the project', PROJECT_EDITED: 'Changed the project', PROJECT_ARCHIVED: 'Archived the project',
   PROJECT_UNARCHIVED: 'Brought the project back', PROJECT_TRASHED: 'Deleted the project', PROJECT_RESTORED: 'Restored the project',
-  PROJECT_PURGED: 'Deleted the project for good', MEMBER_ADDED: 'Added a person', MEMBER_CHANGED: 'Changed a role',
+  PROJECT_PURGED: 'Deleted the project for good', MEMBER_ADDED: 'Added a person', MEMBER_INVITED: 'Invited by email', MEMBER_INVITE_CANCELLED: 'Cancelled an invite', MEMBER_CHANGED: 'Changed a role',
   MEMBER_REMOVED: 'Removed a person', TASK_CREATED: 'Created a task', TASK_EDITED: 'Edited a task', TASK_STATUS: 'Changed status',
   TASK_REASSIGNED: 'Reassigned', TASK_MOVED: 'Moved to another project', TASK_TRASHED: 'Deleted a task', TASK_RESTORED: 'Restored a task',
   TASK_PURGED: 'Deleted a task for good', TASK_VIEWED: 'Viewed a patient task', ATTACHMENT_ADDED: 'Attached a file',

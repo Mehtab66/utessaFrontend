@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, Outlet, matchPath, useLocation, useNavigate } 
 import { useAuth } from '../shared/auth/AuthContext'
 import { Wordmark } from '../shared/ui/Logo'
 import LogoLoader from '../shared/ui/LogoLoader'
-import { accessibleModuleIds, moduleHome, navForRole, permissionsFor, roleLabel, serviceAllowed } from '../shared/security/roles'
+import { accessibleModuleIds, moduleHome, navForRole, permissionsFor, roleLabel, serviceAllowed, isModulePaused } from '../shared/security/roles'
 import { tc as timeclock } from '../features/timeclock/timeclockApi'
 import { pm as projectsApi } from '../features/projects/projectsApi'
 import { workspace, WORKSPACE_CHANGED } from '../features/workspace/workspaceApi'
@@ -216,10 +216,14 @@ export default function AppShell() {
       '/app/resources', '/app/training', '/app/inventory', '/app/operations'].some(x => p.startsWith(x))) { setActiveSection('ops'); return }
     if (p.startsWith('/app/crm') || p.startsWith('/app/no-shows')) { setActiveSection('crm'); return }
     if (['/app/provider-leads', '/app/cms-search', '/app/email-campaigns',
-      '/app/social', '/app/agents', '/app/marketing'].some(x => p.startsWith(x))) { setActiveSection('mkt'); return }
+      '/app/social', '/app/agents', '/app/marketing'].some(x => p.startsWith(x))) {
+      // Paused module (coming soon): links, shortcuts and typed addresses go back to Home.
+      if (isModulePaused('mkt')) { navigate('/app', { replace: true }); return }
+      setActiveSection('mkt'); return
+    }
     if (p.startsWith('/app/timeclock')) { setActiveSection('tc'); return }
     if (p.startsWith('/app/projects')) { setActiveSection('pm'); return }
-  }, [location.pathname])
+  }, [location.pathname, navigate])
 
   /* Close rail popovers on navigation */
   useEffect(() => { setToolsOpen(false); setShortcutsOpen(false) }, [location.pathname])
@@ -668,12 +672,14 @@ export default function AppShell() {
           <div className="flex w-full flex-col items-center gap-1.5">
             {railSections.map(sec => {
               const Icon = sec.icon
+              const paused = sec.module && isModulePaused(sec.module)
               return (
                 <RailItem
                   key={sec.id}
                   label={sec.label}
                   accent="#1E8E94"
-                  active={activeSection === sec.id}
+                  active={!paused && activeSection === sec.id}
+                  disabled={paused}
                   onClick={() => { setActiveSection(sec.id); navigate(sec.to) }}
                 >
                   {/* Every rail icon (Home and modules) uses one size, colour and stroke */}
@@ -968,14 +974,17 @@ function SectionBar({ title, items, daysLeft, trialTotal, onUpgrade, saved, onTo
  * Active = solid tile in the item's accent (module color, teal for tools) with a soft glow
  * and an indicator bar on the rail's left edge. Hover = light tint of the same accent.
  */
-function RailItem({ label, accent = '#1E8E94', active, badge, onClick, children }) {
+function RailItem({ label, accent = '#1E8E94', active, badge, onClick, disabled = false, children }) {
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={disabled ? undefined : onClick}
+      disabled={disabled}
+      title={disabled ? `${label} · coming soon` : undefined}
+      aria-label={disabled ? `${label} (coming soon)` : undefined}
       aria-current={active ? 'page' : undefined}
       style={{ '--rail-accent': accent }}
-      className="group relative flex w-[72px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+      className={`group relative flex w-[72px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 outline-none focus-visible:ring-2 focus-visible:ring-brand-400 ${disabled ? 'pointer-events-auto cursor-not-allowed opacity-45 [&_*]:!bg-transparent [&_*]:!text-mist-500' : ''}`}
     >
       <span
         aria-hidden="true"

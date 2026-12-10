@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../../shared/api/client'
 import { useAuth } from '../../shared/auth/AuthContext'
 import Icon from '../../shared/ui/Icon'
-import { MODULES, accessibleModuleIds, canOpen, enabledModuleIds, moduleHome, navForRole, permissionsFor, roleLabel } from '../../shared/security/roles'
+import { MODULES, accessibleModuleIds, canOpen, enabledModuleIds, moduleHome, navForRole, permissionsFor, roleLabel, isModulePaused } from '../../shared/security/roles'
 import { workspace } from '../workspace/workspaceApi'
 import { relativeDay, timeAgo } from '../workspace/kit'
 
@@ -134,7 +134,7 @@ export default function HomePage() {
   const kpiGroups = myModules
     .map((m) => ({ module: m, kpis: (MODULE_KPIS[m.id] || []).filter((k) => sees(k.perm) && (summary == null || summary[k.field] != null)) }))
     .filter((g) => g.kpis.length)
-  const roleActions = ACTIONS.filter((a) => !a.always && sees(a.perm))
+  const roleActions = ACTIONS.filter((a) => !a.always && sees(a.perm) && !(a.module && isModulePaused(a.module)))
   const actions = [...roleActions, ...ACTIONS.filter((a) => a.always)].slice(0, 6)
   const attention = (summary?.attention || []).filter((a) => !a.module || enabled.includes(a.module))
   const today = new Date().toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
@@ -158,10 +158,10 @@ export default function HomePage() {
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {myModules.map((m) => (
-              <Link key={m.id} to={m.home} className="inline-flex items-center gap-1.5 rounded-lg border border-mist-200 bg-white px-3 py-1 text-[12px] font-semibold text-mist-600 no-underline transition hover:border-brand-200">
+              <PausableLink key={m.id} to={m.home} paused={isModulePaused(m.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-mist-200 bg-white px-3 py-1 text-[12px] font-semibold text-mist-600 no-underline transition hover:border-brand-200">
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: m.accent }} />
                 {m.name}
-              </Link>
+              </PausableLink>
             ))}
           </div>
         </div>
@@ -193,15 +193,15 @@ export default function HomePage() {
       <div className="space-y-5">
         {/* Module overview — only modules the practice picked */}
         {show('overview') && kpiGroups.map(({ module: m, kpis }) => (
-          <Widget key={m.id} {...wprops('overview')} icon={m.icon} title={`${m.name} overview`} right={<Link to={m.home} className="text-[14px] text-mist-600 no-underline hover:text-ink-950">Open {m.name} →</Link>}>
+          <Widget key={m.id} {...wprops('overview')} icon={m.icon} title={`${m.name} overview`} right={isModulePaused(m.id) ? <span className="text-[14px] text-mist-500">Coming soon</span> : <Link to={m.home} className="text-[14px] text-mist-600 no-underline hover:text-ink-950">Open {m.name} →</Link>}>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
               {kpis.map((k) => (
-                <Link key={k.key} to={k.to} className="group rounded-[5px] border border-mist-200 bg-white p-4 no-underline transition hover:border-brand-200">
+                <PausableLink key={k.key} to={k.to} paused={isModulePaused(m.id)} className="group rounded-[5px] border border-mist-200 bg-white p-4 no-underline transition hover:border-brand-200">
                   <div className={`font-mono text-[28px] font-semibold tracking-[-0.04em] ${k.danger && summary?.[k.field] > 0 ? 'text-danger-600' : 'text-ink-950'}`}>
                     {loading && summary == null ? '—' : (summary?.[k.field] ?? 0)}
                   </div>
                   <div className="mt-1 text-[13px] text-mist-600">{k.label}</div>
-                </Link>
+                </PausableLink>
               ))}
             </div>
           </Widget>
@@ -216,10 +216,10 @@ export default function HomePage() {
                   <p className="m-0 mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-mist-500">{g.title}</p>
                   <div className="flex flex-col gap-1.5">
                     {g.items.map((i) => (
-                      <Link key={i.id} to={i.to} className="group flex items-center justify-between rounded-[5px] border border-mist-200 bg-white px-3 py-2.5 text-sm font-semibold text-ink-950 no-underline transition hover:border-brand-200 hover:bg-mist-25">
+                      <PausableLink key={i.id} to={i.to} paused={isModulePaused(i.service)} className="group flex items-center justify-between rounded-[5px] border border-mist-200 bg-white px-3 py-2.5 text-sm font-semibold text-ink-950 no-underline transition hover:border-brand-200 hover:bg-mist-25">
                         {i.label}
-                        <span className="text-mist-500 transition group-hover:translate-x-0.5 group-hover:text-ink-950">→</span>
-                      </Link>
+                        <span className="text-mist-500 transition group-hover:translate-x-0.5 group-hover:text-ink-950">{isModulePaused(i.service) ? 'Coming soon' : '→'}</span>
+                      </PausableLink>
                     ))}
                   </div>
                 </div>
@@ -460,5 +460,15 @@ function CalendarArt() {
         ))}
       </div>
     </div>
+  )
+}
+
+/* A link that is shown but can't be clicked while its module is paused ("coming soon"). */
+function PausableLink({ paused, to, className, children }) {
+  if (!paused) return <Link to={to} className={className}>{children}</Link>
+  return (
+    <span aria-disabled="true" title="Coming soon" className={`${className} cursor-not-allowed opacity-50`}>
+      {children}
+    </span>
   )
 }

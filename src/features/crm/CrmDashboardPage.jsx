@@ -62,6 +62,15 @@ function Dashboard({ data, k, targets, onOpen }) {
 
   return (
     <>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card title="Lead status">
+          <Donut slices={leadSlices} centerLabel="leads" />
+        </Card>
+        <Card title="New leads by month">
+          <MonthBars rows={data.trend || []} />
+        </Card>
+      </div>
+
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)]">
         <Card title={longTarget?.periodLabel ? `${longTarget.periodLabel} target` : 'Annual target'}>
           {longTarget ? (
@@ -84,15 +93,6 @@ function Dashboard({ data, k, targets, onOpen }) {
           <BigNumber title="Won this month" value={fmtMoney(k.wonValueThisMonth)} />
           <BigNumber title="Open pipeline" value={fmtMoney(k.openPipelineValue)} />
         </div>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card title="Lead status">
-          <Donut slices={leadSlices} centerLabel="leads" />
-        </Card>
-        <Card title="New leads by month">
-          <MonthBars rows={data.trend || []} />
-        </Card>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">

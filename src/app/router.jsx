@@ -84,6 +84,7 @@ import AuditPage from '../features/platform/AuditPage'
 import LoginsPage from '../features/platform/LoginsPage'
 import { canOpen, hidesOwnTime } from '../shared/security/roles'
 import InviteAcceptPage from '../features/team/InviteAcceptPage'
+import { ForgotPasswordPage, ResetPasswordPage } from '../features/auth/PasswordResetPages'
 import MyProfilePage from '../features/team/MyProfilePage'
 import { useAuth } from '../shared/auth/AuthContext'
 import { practiceScope } from '../shared/auth/practiceSession'
@@ -134,6 +135,8 @@ export default function AppRouter() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/welcome" element={<WelcomePage />} />
           <Route path="/invite/:token" element={<InviteAcceptPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/u/:token" element={<PublicPrefsPage />} />
           <Route path="/r/:token" element={<PublicReviewPage />} />
           <Route path="/platform" element={<PlatformShell />}>

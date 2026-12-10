@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../shared/api/client'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { Wordmark } from '../../shared/ui/Logo'
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const notice = location.state?.notice
   const { setSessionUser } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -51,6 +53,11 @@ export default function LoginPage() {
         <form className="auth-form-wrap" onSubmit={onSubmit} noValidate>
           <h1>Sign in</h1>
           <p className="auth-subtitle">Welcome back! Please enter your details.</p>
+          {notice && (
+            <div role="status" style={{ margin: '0 0 16px', padding: '12px 14px', borderRadius: 5, background: '#F0F9F8', border: '1px solid #BFE3E1', color: '#0A5F65', fontSize: 14 }}>
+              {notice}
+            </div>
+          )}
 
           <div className="space-y-4">
             <div className="auth-field">

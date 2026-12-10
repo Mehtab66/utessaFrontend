@@ -296,7 +296,7 @@ const EMPTY = {
   clinical: false, queueId: '',
 }
 
-function formOf(task) {
+export function formOf(task) {
   if (!task) return EMPTY
   return {
     title: task.title || '',
@@ -321,7 +321,7 @@ function formOf(task) {
   }
 }
 
-function bodyOf(f, parentId) {
+export function bodyOf(f, parentId) {
   return {
     title: f.title,
     notes: f.notes || null,
@@ -332,7 +332,7 @@ function bodyOf(f, parentId) {
     startDate: f.startDate || null,
     dueDate: f.dueDate || null,
     priority: f.priority || 'NORMAL',
-    categoryId: null,
+    categoryId: f.categoryId || null,
     departmentId: f.departmentId || null,
     locationId: f.locationId || null,
     labelIds: f.labelIds,
@@ -532,6 +532,133 @@ function CustomFieldsSection({ entityType, entityId, canEdit }) {
  * onCreated(taskId) — after a new task is saved, so the parent can switch from create → edit mode.
  * onChanged(task | null, deletedId) runs after every save or delete.
  */
+const SUB_TONE = {
+  gray: 'border-mist-300 bg-mist-50 text-mist-700', blue: 'border-info-200 bg-info-50 text-info-700', amber: 'border-sun-200 bg-sun-50 text-sun-700',
+  green: 'border-brand-200 bg-brand-50 text-brand-700', teal: 'border-brand-200 bg-brand-50 text-brand-700', ink: 'border-iris-200 bg-iris-50 text-iris-700',
+  red: 'border-danger-200 bg-danger-50 text-danger-700',
+}
+
+/** Wide window for an open task: main content on the left, status and details on the right. */
+function TaskWindow({ open, onClose, escapeEnabled = true, crumbs, side, footer, children }) {
+  useEffect(() => {
+    if (!open || !escapeEnabled) return undefined
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, escapeEnabled, onClose])
+  if (!open) return null
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink-950/45 px-3 py-4 sm:py-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" className="flex h-[calc(100vh-32px)] w-full max-w-[1240px] flex-col overflow-hidden rounded-[5px] border border-mist-200 bg-white shadow-[0_24px_48px_-16px_rgba(17,20,58,0.28)] sm:h-[calc(100vh-48px)]">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-mist-200 px-5 py-3">
+          {crumbs}
+          <button type="button" onClick={onClose} className="rounded-[5px] p-1.5 text-mist-700 hover:bg-mist-50 hover:text-ink-950" aria-label="Close">
+            <Icon name="x" className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+          <div className="min-w-0 flex-1 px-6 py-5 lg:overflow-y-auto">{children}</div>
+          {side && <aside className="shrink-0 border-t border-mist-200 bg-mist-25 px-5 py-5 lg:w-[380px] lg:overflow-y-auto lg:border-l lg:border-t-0">{side}</aside>}
+        </div>
+        {footer && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-mist-200 bg-white px-5 py-3">{footer}</div>}
+      </div>
+    </div>
+  )
+}
+
+/** Subtasks as a table: progress, then each subtask with priority, people, due date and a status picker. */
+function SubtaskTable({ subtasks, done, statuses, canEdit, onOpen, onMove, newSub, setNewSub, onAdd }) {
+  const pct = subtasks.length ? Math.round((done / subtasks.length) * 100) : 0
+  return (
+    <section>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="m-0 text-[14px] font-semibold text-ink-950">Subtasks</h3>
+        {subtasks.length > 0 && <span className="text-[12.5px] text-mist-600">{done} of {subtasks.length} done</span>}
+      </div>
+      {subtasks.length > 0 && (
+        <>
+          <p className="m-0 mb-1 text-[12.5px] text-mist-700">{pct}% done</p>
+          <div className="mb-3 h-1.5 overflow-hidden rounded-sm bg-mist-200" aria-hidden="true">
+            <div className="h-full rounded-sm bg-brand-500" style={{ width: `${pct}%` }} />
+          </div>
+          <div className="overflow-x-auto rounded-[5px] border border-mist-200">
+            <table className="w-full min-w-[620px] border-collapse text-[13px]">
+              <thead>
+                <tr className="bg-mist-50 text-left text-[12px] font-semibold text-mist-700">
+                  <th className="border-b border-r border-mist-200 px-3 py-2">Subtask</th>
+                  <th className="border-b border-r border-mist-200 px-3 py-2">Priority</th>
+                  <th className="border-b border-r border-mist-200 px-3 py-2">Assigned to</th>
+                  <th className="border-b border-r border-mist-200 px-3 py-2">Due</th>
+                  <th className="border-b border-mist-200 px-3 py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {subtasks.map((t) => {
+                  const st = statuses.find((x) => x.id === t.statusId)
+                  const tone = SUB_TONE[st?.tone] || SUB_TONE.gray
+                  return (
+                    <tr key={t.id} className="hover:bg-mist-25">
+                      <td className="border-b border-r border-mist-200 px-3 py-2">
+                        <button type="button" onClick={() => onOpen(t.id)} className={`text-left ${t.done ? 'text-mist-500 line-through' : 'font-semibold text-brand-700 hover:underline'}`}>{t.title}</button>
+                      </td>
+                      <td className="whitespace-nowrap border-b border-r border-mist-200 px-3 py-2"><PriorityText value={t.priority} /></td>
+                      <td className="whitespace-nowrap border-b border-r border-mist-200 px-3 py-2"><AvatarStack people={t.assignees} withNames /></td>
+                      <td className="whitespace-nowrap border-b border-r border-mist-200 px-3 py-2"><DueText task={t} /></td>
+                      <td className="whitespace-nowrap border-b border-mist-200 px-3 py-2">
+                        {canEdit ? (
+                          <select
+                            aria-label={`Status of ${t.title}`}
+                            value={t.statusId}
+                            onChange={(e) => onMove(t, e.target.value)}
+                            className={`rounded-[5px] border px-1.5 py-0.5 text-[12px] font-semibold outline-none ${tone}`}
+                          >
+                            {statuses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                          </select>
+                        ) : <span className={`rounded-[5px] border px-1.5 py-0.5 text-[12px] font-semibold ${tone}`}>{st?.name || t.statusName}</span>}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {subtasks.length === 0 && <p className="m-0 text-[13px] text-mist-600">Split this task into smaller tasks that people can own on their own.</p>}
+      {canEdit && (
+        <form onSubmit={onAdd} className="mt-2 flex gap-2">
+          <input className={`${INPUT} mt-0`} value={newSub} maxLength={300} placeholder="Add a subtask" onChange={(e) => setNewSub(e.target.value)} />
+          <Button type="submit" variant="secondary" disabled={!newSub.trim()}>Add</Button>
+        </form>
+      )}
+    </section>
+  )
+}
+
+/** Comments and history under one heading, like an activity feed. */
+function ActivityTabs({ comments, history, count }) {
+  const [tab, setTab] = useState('comments')
+  const btn = (key, label) => (
+    <button
+      type="button"
+      onClick={() => setTab(key)}
+      className={`rounded-[5px] px-2.5 py-1 text-[13px] font-semibold ${tab === key ? 'bg-brand-50 text-brand-700' : 'text-mist-600 hover:bg-mist-50 hover:text-ink-950'}`}
+    >
+      {label}
+    </button>
+  )
+  return (
+    <section className="border-t border-mist-200 pt-4">
+      <div className="mb-2 flex items-center gap-1">
+        <h3 className="m-0 mr-2 text-[14px] font-semibold text-ink-950">Activity</h3>
+        {btn('comments', count ? `Comments (${count})` : 'Comments')}
+        {btn('history', 'History')}
+      </div>
+      <div className="[&>section]:border-t-0 [&>section]:pt-0 [&>section>div:first-child]:hidden">{tab === 'comments' ? comments : history}</div>
+    </section>
+  )
+}
+
 export function TaskPanel({ open, taskId, create, meta, members, projects = [], milestones, onClose, onChanged, onCreated, onMetaChanged, toast }) {
   const [currentId, setCurrentId] = useState(taskId || null)
   const [detail, setDetail] = useState(null)
@@ -551,6 +678,7 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef(null)
   const openKey = open ? `${taskId || 'new'}:${create?.parentId || ''}:${create?.projectId || ''}` : 'closed'
+  const [appliedKey, setAppliedKey] = useState(null)
   const isNew = !currentId
   const options = useOptions(meta)
 
@@ -579,6 +707,7 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
     setExtraLabels([])
     setProviders(null)
     setVaultFiles(null)
+    setAppliedKey(openKey)
     if (!taskId) {
       setCurrentId(null)
       setDetail(null)
@@ -617,8 +746,30 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
   const task = detail?.task
   const canEdit = isNew || !!task?.canEdit
   const parentId = isNew ? create?.parentId : task?.parentId
-  const doneStatus = statuses.find((s) => s.done)
   const firstOpen = statuses.find((s) => !s.done)
+
+  /* In an open task, status and assignees save the moment they change (like Jira). Only that one field
+     is sent on top of the saved task, so other edits still waiting for "Save changes" are kept. */
+  const [instantBusy, setInstantBusy] = useState(false)
+  async function saveNow(key, value) {
+    if (isNew || !detail?.task) { set(key, value); return }
+    const before = form[key]
+    set(key, value)
+    setInstantBusy(true)
+    setError('')
+    try {
+      const d = await pm.updateTask(currentId, { ...bodyOf(formOf(detail.task)), [key]: value })
+      setDetail(d)
+      setForm((f) => ({ ...f, [key]: formOf(d.task)[key] }))
+      onChanged?.(d.task)
+      toast?.(key === 'statusId' ? `Moved to ${d.task.statusName || 'the new status'}` : 'Assignees saved')
+    } catch (e) {
+      set(key, before)
+      setError(e.message || 'Could not save the change.')
+    } finally {
+      setInstantBusy(false)
+    }
+  }
 
   async function save() {
     if (!form.title.trim()) { setError('Give the task a name.'); return }
@@ -687,13 +838,12 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
     }
   }
 
-  async function toggleSub(sub) {
-    const target = sub.done ? firstOpen : doneStatus
-    if (!target) return
+  async function moveSub(sub, statusId) {
+    if (sub.statusId === statusId) return
     setError('')
     try {
-      const d = await pm.moveTask(sub.id, target.id, null)
-      onChanged?.(d?.task || sub)
+      const d = await pm.moveTask(sub.id, statusId, null)
+      onChanged?.(d?.task || { ...sub, statusId })
       loadDetail(currentId, true)
     } catch (err) {
       setError(err.message || 'Could not update the subtask.')
@@ -745,7 +895,7 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
     setConfirmDelete(false)
     toast?.('Task moved to the trash')
     onChanged?.(null, currentId)
-    if (task?.parentId) setCurrentId(task.parentId)
+    if (task?.parentId) { setCurrentId(task.parentId); loadDetail(task.parentId) }
     else onClose()
   }
 
@@ -775,19 +925,9 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
   const projectMilestones = milestones || []
   const showMilestone = projectMilestones.length > 0 || task?.milestoneName
 
-  return (
+  /* Pieces of the task form, laid out as a side panel (new task) or a wide window (open task). */
+  const bannersBlock = () => (
     <>
-      <SidePanel
-        open={open}
-        onClose={onClose}
-        title={isNew ? (create?.parentId ? 'Add subtask' : 'Add task') : task?.title || 'Task'}
-        subtitle={subtitle}
-        footer={footer}
-        escapeEnabled={!confirmDelete}
-      >
-        {error && <p role="alert" className="mb-3 rounded-[5px] border border-danger-200 bg-danger-50 px-3 py-2 text-[13px] font-medium text-danger-600">{error}</p>}
-        {loading ? <p className="text-[13px] text-mist-600">Loading…</p> : (
-          <div className="space-y-4">
             {!isNew && task?.parentId && (
               <button
                 type="button"
@@ -822,6 +962,10 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
                 {task?.canEdit === false ? 'You can read and comment on this task, but not change it.' : ''}
               </p>
             )}
+    </>
+  )
+  const projectField = () => (
+    <>
             {isNew && !create?.projectId && (
               <label className="block">
                 <Label>Project</Label>
@@ -832,18 +976,31 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
                 </Select>
               </label>
             )}
+    </>
+  )
+  const titleField = (wide = false) => (
+    <>
             <label className="block">
-              <Label>{parentId ? 'Subtask name' : 'Task name'}</Label>
-              <input className={INPUT} value={form.title} disabled={!canEdit} autoFocus={isNew} maxLength={300} placeholder="What needs to be done?" onChange={(e) => set('title', e.target.value)} />
+              {wide ? <span className="sr-only">{parentId ? 'Subtask name' : 'Task name'}</span> : <Label>{parentId ? 'Subtask name' : 'Task name'}</Label>}
+              <input className={wide ? 'w-full rounded-[5px] border border-transparent bg-transparent px-2 py-1 -mx-2 text-[22px] font-semibold text-ink-950 outline-none hover:border-mist-200 focus:border-brand-500 focus:bg-white disabled:text-ink-950' : INPUT} value={form.title} disabled={!canEdit} autoFocus={isNew} maxLength={300} placeholder="What needs to be done?" onChange={(e) => set('title', e.target.value)} />
             </label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block">
+    </>
+  )
+  const statusField = () => (
+    <>
+            <label className="block">
                 <Label>Status</Label>
-                <Select className={INPUT} value={form.statusId} disabled={!canEdit} onChange={(e) => set('statusId', e.target.value)}>
+                <Select className={INPUT} value={form.statusId} disabled={!canEdit || instantBusy} onChange={(e) => saveNow('statusId', e.target.value)}>
                   {isNew && <option value="">{firstOpen?.name || 'First status'}</option>}
                   {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </Select>
               </label>
+    </>
+  )
+  const detailsGrid = (wide) => (
+    <>
+            <div className={wide ? 'flex flex-col gap-3' : 'grid gap-3 sm:grid-cols-2'}>
+              {!wide && statusField()}
               <label className="block">
                 <Label>Priority</Label>
                 <Select className={INPUT} value={form.priority} disabled={!canEdit} onChange={(e) => set('priority', e.target.value)}>
@@ -857,7 +1014,7 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
               </label>
               <div className="sm:col-span-2">
                 <Label>Assigned to</Label>
-                <PeoplePicker value={form.assigneeIds} people={people} disabled={!canEdit} onChange={(v) => set('assigneeIds', v)} />
+                <PeoplePicker value={form.assigneeIds} people={people} disabled={!canEdit || instantBusy} onChange={(v) => saveNow('assigneeIds', v)} />
                 <p className="m-0 mt-1 text-[12px] text-mist-500">
                   {members?.length
                     ? 'Only people on this project. Add someone on the People tab first.'
@@ -884,6 +1041,12 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
                   ) : <input className={INPUT} disabled value={task?.milestoneName || ''} />}
                 </label>
               ) : null}
+              {options.CATEGORY.length > 0 && (
+                <label className="block">
+                  <Label>Category</Label>
+                  <OptionSelect value={form.categoryId} list={options.CATEGORY} disabled={!canEdit} onChange={(v) => set('categoryId', v)} />
+                </label>
+              )}
               {options.DEPARTMENT.length > 0 && (
                 <label className="block">
                   <Label>Department</Label>
@@ -933,11 +1096,19 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
                 )}
               </label>
             )}
+    </>
+  )
+  const notesField = () => (
+    <>
             <label className="block">
               <Label>Notes</Label>
               <textarea className={INPUT} rows={3} value={form.notes} disabled={!canEdit} placeholder="Details, links or instructions" onChange={(e) => set('notes', e.target.value)} />
             </label>
-            <div className="grid gap-3 sm:grid-cols-2">
+    </>
+  )
+  const peopleFields = (wide) => (
+    <>
+            <div className={wide ? 'flex flex-col gap-3' : 'grid gap-3 sm:grid-cols-2'}>
               <label className="block">
                 <Label>Reporter</Label>
                 <Select className={INPUT} value={form.reporterUserId} disabled={!canEdit} onChange={(e) => set('reporterUserId', e.target.value)}>
@@ -950,39 +1121,11 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
                 <PeoplePicker value={form.watcherIds} people={people} disabled={!canEdit} addLabel="Add a watcher" onChange={(v) => set('watcherIds', v)} />
               </div>
             </div>
-
-            {!isNew && detail && (
-              <>
-                {!task.parentId && (
-                  <Section title="Subtasks" aside={detail.subtasks.length > 0 && <span className="text-[12px] text-mist-600">{detail.subtasks.filter((s) => s.done).length} of {detail.subtasks.length} done</span>}>
-                    <p className="m-0 mb-2 text-[12.5px] text-mist-600">Separate smaller tasks under this one. Click a name to open that subtask’s full details in this window.</p>
-                    <ul className="m-0 list-none space-y-1 p-0">
-                      {detail.subtasks.map((s) => (
-                        <li key={s.id} className="flex items-center gap-2 rounded-[5px] px-1 py-1 hover:bg-mist-25">
-                          <input type="checkbox" checked={s.done} disabled={!canEdit} aria-label={`Done: ${s.title}`} onChange={() => toggleSub(s)} />
-                          <button
-                            type="button"
-                            onClick={() => { setCurrentId(s.id); loadDetail(s.id) }}
-                            className={`min-w-0 flex-1 truncate text-left text-[13.5px] ${s.done ? 'text-mist-500 line-through' : 'font-semibold text-brand-700 hover:underline'}`}
-                          >
-                            {s.title}
-                          </button>
-                          {s.priority === 'STAT' && <StatFlag small />}
-                          <AvatarStack people={s.assignees} />
-                          {s.dueDate && <span className={`text-[12px] ${s.overdue ? 'font-semibold text-danger-600' : 'text-mist-600'}`}>{fmtDate(s.dueDate).replace(/, \d{4}$/, '')}</span>}
-                        </li>
-                      ))}
-                    </ul>
-                    {canEdit && (
-                      <form onSubmit={addSubtask} className="mt-2 flex gap-2">
-                        <input className={`${INPUT} mt-0`} value={newSub} maxLength={300} placeholder="Add a subtask" onChange={(e) => setNewSub(e.target.value)} />
-                        <Button type="submit" variant="secondary" disabled={!newSub.trim()}>Add</Button>
-                      </form>
-                    )}
-                  </Section>
-                )}
-
-                <Section title="Checklist" aside={detail.checks.length > 0 && <span className="text-[12px] text-mist-600">{detail.checks.filter((c) => c.done).length} of {detail.checks.length} done</span>}>
+    </>
+  )
+  const moreSections = () => (
+    <>
+            <Section title="Checklist" aside={detail.checks.length > 0 && <span className="text-[12px] text-mist-600">{detail.checks.filter((c) => c.done).length} of {detail.checks.length} done</span>}>
                   <p className="m-0 mb-2 text-[12.5px] text-mist-600">Steps inside this task that you tick off (for example “Call lab” then “Fax results”). Not separate tasks.</p>
                   <ul className="m-0 list-none space-y-1 p-0">
                     {detail.checks.map((c) => (
@@ -1062,8 +1205,11 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
                 <TimeSection taskId={currentId} canEdit={canEdit} toast={toast} />
                 <CustomFieldsSection entityType="TASK" entityId={currentId} canEdit={canEdit} />
                 <AiSection taskId={currentId} toast={toast} />
-
-                <Section title="Comments">
+    </>
+  )
+  const commentsSection = () => (
+    <>
+            <Section title="Comments">
                   {detail.comments.length === 0 && <p className="m-0 mb-2 text-[13px] text-mist-600">No comments yet.</p>}
                   <ul className="m-0 list-none space-y-3 p-0">
                     {detail.comments.map((c) => (
@@ -1089,8 +1235,11 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
                     </div>
                   </form>
                 </Section>
-
-                <Section title="History">
+    </>
+  )
+  const historySection = () => (
+    <>
+            <Section title="History">
                   <ul className="m-0 list-none space-y-1.5 p-0">
                     {detail.activity.map((a) => (
                       <li key={a.id} className="text-[12.5px] text-mist-700">
@@ -1100,11 +1249,96 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
                     ))}
                   </ul>
                 </Section>
-              </>
-            )}
-          </div>
-        )}
-      </SidePanel>
+    </>
+  )
+
+  const notReady = (loading || !meta || appliedKey !== openKey || (!isNew && !detail))
+  const errorBox = error && <p role="alert" className="mb-3 rounded-[5px] border border-danger-200 bg-danger-50 px-3 py-2 text-[13px] font-medium text-danger-600">{error}</p>
+  const subs = detail?.subtasks || []
+  const subsDone = subs.filter((x) => x.done).length
+
+  return (
+    <>
+      {isNew ? (
+        <SidePanel
+          open={open}
+          onClose={onClose}
+          title={create?.parentId ? 'Add subtask' : 'Add task'}
+          footer={footer}
+          escapeEnabled={!confirmDelete}
+        >
+          {errorBox}
+          {notReady ? <p className="text-[13px] text-mist-600">Loading…</p> : (
+            <div className="space-y-4">
+              {bannersBlock()}
+              {projectField()}
+              {titleField()}
+              {detailsGrid(false)}
+              {notesField()}
+              {peopleFields(false)}
+            </div>
+          )}
+        </SidePanel>
+      ) : (
+        <TaskWindow
+          open={open}
+          onClose={onClose}
+          escapeEnabled={!confirmDelete}
+          footer={footer}
+          crumbs={(
+            <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-mist-600">
+              <span className="truncate">{task?.projectName || 'Task'}</span>
+              {task?.parentId && (
+                <>
+                  <span aria-hidden="true">/</span>
+                  <button type="button" onClick={() => { setCurrentId(task.parentId); loadDetail(task.parentId) }} className="truncate font-semibold text-brand-700 hover:underline">
+                    {task.parentTitle || 'Main task'}
+                  </button>
+                </>
+              )}
+            </span>
+          )}
+          side={notReady ? null : (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">{statusField()}</div>
+              </div>
+              <div className="rounded-[5px] border border-mist-200 bg-white p-4">
+                <h3 className="m-0 mb-3 text-[14px] font-semibold text-ink-950">Details</h3>
+                <div className="space-y-3">
+                  {detailsGrid(true)}
+                  {peopleFields(true)}
+                </div>
+              </div>
+              {subtitle && <div className="px-1 text-[12px] text-mist-600">{subtitle}</div>}
+            </div>
+          )}
+        >
+          {errorBox}
+          {notReady ? <p className="text-[13px] text-mist-600">Loading…</p> : (
+            <div className="space-y-5">
+              {bannersBlock()}
+              {titleField(true)}
+              {notesField()}
+              {!task.parentId && (
+                <SubtaskTable
+                  subtasks={subs}
+                  done={subsDone}
+                  statuses={statuses}
+                  canEdit={canEdit}
+                  onOpen={(id) => { setCurrentId(id); loadDetail(id) }}
+                  onMove={moveSub}
+                  newSub={newSub}
+                  setNewSub={setNewSub}
+                  onAdd={addSubtask}
+                />
+              )}
+              {moreSections()}
+              <ActivityTabs comments={commentsSection()} history={historySection()} count={detail.comments.length} />
+            </div>
+          )}
+        </TaskWindow>
+      )}
       <ConfirmModal
         open={confirmDelete}
         title={task?.parentId ? 'Delete this subtask?' : 'Delete this task?'}

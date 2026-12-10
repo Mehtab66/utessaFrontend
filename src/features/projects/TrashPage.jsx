@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import Icon from '../../shared/ui/Icon'
+import { useDetailCrumb } from '../../shared/ui/detailCrumb'
 import { Alert, Button, ConfirmModal, DataTable, PageHeader, Pill, fmtDate, fmtRelative, useAsync, useToast } from '../crm/ui'
 import { pm } from './projectsApi'
 import { useMeta } from './pmShared'
 
 /** Deleted projects and tasks, kept for 30 days. Leads bring them back; only the practice owner deletes for good. */
 export default function TrashPage() {
+  useDetailCrumb('Trash')
   const { meta } = useMeta()
   const { data, loading, error, reload } = useAsync(() => pm.trash(), [])
   const [toastNode, toast] = useToast()
@@ -61,9 +61,6 @@ export default function TrashPage() {
 
   return (
     <div>
-      <Link to="/app/projects" className="mb-2 inline-flex items-center gap-1 text-[13px] text-mist-600 hover:text-brand-700">
-        <Icon name="arrowLeft" className="h-3.5 w-3.5" />All projects
-      </Link>
       <PageHeader
         title="Trash"
         count={data ? `${rows.length} item${rows.length === 1 ? '' : 's'}` : null}

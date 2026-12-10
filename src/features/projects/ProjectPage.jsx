@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
 import { useAuth } from '../../shared/auth/AuthContext'
+import { useDetailCrumb } from '../../shared/ui/detailCrumb'
 import {
-  ActionMenu, Alert, Button, ConfirmModal, DataTable, FilterSelect, Loading, PageHeader, PromptModal, SearchInput,
+  ActionMenu, Alert, Avatar, Button, ConfirmModal, DataTable, FilterSelect, Loading, PageHeader, PromptModal, SearchInput,
   Tabs, Toolbar, fmtDate, useAsync, useToast,
 } from '../crm/ui'
 import { PRIORITIES, PRIORITY_ORDER, atLeast, pm, roleLabel } from './projectsApi'
 import {
-  AvatarStack, BulkChangeModal, DueText, OptionPill, PriorityText, ProjectStatusPill, StatFlag, TaskPanel, useMeta, useOptions,
+  AvatarStack, BulkChangeModal, DueText, bodyOf, formOf, OptionPill, PriorityText, ProjectStatusPill, StatFlag, TaskPanel, useMeta, useOptions,
 } from './pmShared'
 import { ProjectDot, ProjectFormModal } from './ProjectsPage'
 import { AuditTable, MilestonesTab, OverviewTab, PeopleTab, ProjectStatusesTab, RecurringTab, TimelineTab } from './ProjectParts'
@@ -28,30 +29,157 @@ function writeTab(v) {
 }
 
 /* ── Board card ────────────────────────────────────────────────────── */
-function TaskCard({ task, options, draggable, onOpen, onDragStart, onDragEnd, onDragOver, dragging }) {
+const SUB_TONE = {
+  gray: 'border-mist-300 bg-mist-50 text-mist-700', blue: 'border-info-200 bg-info-50 text-info-700', amber: 'border-sun-200 bg-sun-50 text-sun-700',
+  green: 'border-brand-200 bg-brand-50 text-brand-700', teal: 'border-brand-200 bg-brand-50 text-brand-700', ink: 'border-iris-200 bg-iris-50 text-iris-700',
+  red: 'border-danger-200 bg-danger-50 text-danger-700',
+}
+
+/** The subtasks of a board card: a bar showing progress, opening to small cards with their own status. */
+function CardSubtasks({ subtasks, statuses, expanded, onToggle, onOpenSub, onMoveSub, canWork }) {
+  const done = subtasks.filter((t) => t.done).length
+  const pct = Math.round((done / subtasks.length) * 100)
+  const stop = (e) => e.stopPropagation()
+  return (
+    <div className="mt-2 border-t border-mist-100 pt-2" onClick={stop} onKeyDown={stop} role="presentation">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        className="flex w-full items-center gap-2 rounded-[5px] px-0.5 py-0.5 text-left text-[12px] text-mist-700 hover:bg-mist-50"
+      >
+        <Icon name="list" className="h-3.5 w-3.5 shrink-0" />
+        <span className="font-medium">Subtasks</span>
+        <span className="rounded-[5px] bg-mist-100 px-1.5 py-px text-[11px] font-semibold text-mist-700">{done}/{subtasks.length}</span>
+        <Icon name="chevronDown" className={`ml-auto h-3.5 w-3.5 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+      </button>
+      <div className="mt-1.5 h-1 overflow-hidden rounded-sm bg-mist-100" aria-hidden="true">
+        <div className="h-full rounded-sm bg-brand-500" style={{ width: `${pct}%` }} />
+      </div>
+      {expanded && (
+        <ul className="m-0 mt-2 flex max-h-[340px] list-none flex-col gap-1.5 overflow-y-auto p-0 pr-0.5">
+          {subtasks.map((t) => {
+            const st = statuses.find((x) => x.id === t.statusId)
+            return (
+              <li key={t.id}>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  draggable={false}
+                  onDragStart={(e) => { e.preventDefault(); e.stopPropagation() }}
+                  onClick={() => onOpenSub(t.id)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') onOpenSub(t.id) }}
+                  className="cursor-pointer rounded-[5px] border border-mist-200 bg-white px-2 py-1.5 hover:border-mist-300"
+                >
+                  <p className={`m-0 text-[12.5px] font-medium leading-snug ${t.done ? 'text-mist-500 line-through' : 'text-ink-950'}`}>{t.title}</p>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    {canWork ? (
+                      <select
+                        aria-label={`Status of ${t.title}`}
+                        value={t.statusId}
+                        onClick={stop}
+                        onChange={(e) => onMoveSub(t, e.target.value)}
+                        className={`max-w-[130px] truncate rounded-[5px] border px-1.5 py-0.5 text-[11.5px] font-semibold outline-none ${SUB_TONE[st?.tone] || SUB_TONE.gray}`}
+                      >
+                        {statuses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                      </select>
+                    ) : (
+                      <span className={`rounded-[5px] border px-1.5 py-0.5 text-[11.5px] font-semibold ${SUB_TONE[st?.tone] || SUB_TONE.gray}`}>{st?.name || t.statusName}</span>
+                    )}
+                    {t.priority === 'STAT' && !t.done && <StatFlag small />}
+                    {t.dueDate && (
+                      <span className={`text-[11.5px] ${t.overdue ? 'font-semibold text-danger-600' : 'text-mist-600'}`}>{fmtDate(t.dueDate).replace(/, \d{4}$/, '')}</span>
+                    )}
+                    <span className="ml-auto"><AvatarStack people={t.assignees} /></span>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function TaskCard({ task, options, draggable, onOpen, onDragStart, onDragEnd, onDragOver, dragging, subtasks, statuses, subsOpen, onToggleSubs, onOpenSub, onMoveSub, canWork, menuItems, onRename }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(task.title)
+  const [saving, setSaving] = useState(false)
+  async function finishRename(save) {
+    const next = draft.trim()
+    if (!save || !next || next === task.title) { setEditing(false); setDraft(task.title); return }
+    setSaving(true)
+    const ok = await onRename(task, next)
+    setSaving(false)
+    if (ok) setEditing(false)
+  }
   const labels = (task.labelIds || []).map((id) => options.byId[id]).filter(Boolean)
   const stat = task.priority === 'STAT' && !task.done
   return (
     <div
       role="button"
       tabIndex={0}
-      draggable={draggable}
+      draggable={draggable && !editing}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDragOver={onDragOver}
-      onClick={onOpen}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }}
-      className={`${draggable ? 'cursor-grab' : 'cursor-pointer'} rounded-[5px] border bg-white p-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand-500 ${stat ? 'border-danger-300 border-l-4 border-l-danger-600' : 'border-mist-200 hover:border-mist-300'} ${dragging ? 'opacity-40' : ''}`}
+      onClick={() => { if (!editing) onOpen() }}
+      onKeyDown={(e) => { if (!editing && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen() } }}
+      className={`group relative ${draggable ? 'cursor-grab' : 'cursor-pointer'} rounded-[5px] border bg-white p-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand-500 ${stat ? 'border-danger-300 border-l-4 border-l-danger-600' : 'border-mist-200 hover:border-mist-300'} ${dragging ? 'opacity-40' : ''}`}
     >
       {(stat || task.clinical || task.slaBreached || labels.length > 0) && (
-        <div className="mb-1.5 flex flex-wrap items-center gap-1">
+        <div className="mb-1.5 flex flex-wrap items-center gap-1 pr-14">
           {stat && <StatFlag small />}
           {task.clinical && <span className="rounded-[5px] bg-brand-50 px-1.5 py-px text-[10.5px] font-semibold text-brand-700">Clinical</span>}
           {task.slaBreached && <span className="rounded-[5px] bg-danger-50 px-1.5 py-px text-[10.5px] font-semibold text-danger-700">SLA</span>}
           {labels.slice(0, 3).map((l) => <OptionPill key={l.id} option={l} />)}
         </div>
       )}
-      <p className={`m-0 text-[13px] font-semibold leading-snug ${task.done ? 'text-mist-500 line-through' : 'text-ink-950'}`}>{task.title}</p>
+      {editing ? (
+        <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} role="presentation">
+          <textarea
+            autoFocus
+            rows={2}
+            value={draft}
+            maxLength={300}
+            disabled={saving}
+            aria-label="Task name"
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => setDraft(e.target.value.replace(/\n/g, ' '))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); finishRename(true) }
+              if (e.key === 'Escape') { e.preventDefault(); finishRename(false) }
+            }}
+            onBlur={() => finishRename(true)}
+            className="w-full resize-none rounded-[5px] border border-brand-500 bg-white px-1.5 py-1 text-[13px] font-semibold leading-snug text-ink-950 outline-none"
+          />
+          <p className="m-0 mt-0.5 text-[11px] text-mist-500">Enter to save · Esc to cancel</p>
+        </div>
+      ) : (
+        <p className={`m-0 pr-14 text-[13px] font-semibold leading-snug ${task.done ? 'text-mist-500 line-through' : 'text-ink-950'}`}>{task.title}</p>
+      )}
+      {!editing && (canWork && task.canEdit !== false || menuItems?.length > 0) && (
+        <div
+          className="absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded-[5px] bg-white/95 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [&:has([aria-expanded=true])]:opacity-100"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+          role="presentation"
+        >
+          {canWork && task.canEdit !== false && (
+            <button
+              type="button"
+              aria-label={`Rename ${task.title}`}
+              title="Rename"
+              onClick={() => { setDraft(task.title); setEditing(true) }}
+              className="flex h-7 w-7 items-center justify-center rounded-[5px] text-mist-500 hover:bg-mist-100 hover:text-ink-950"
+            >
+              <Icon name="edit" className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {menuItems?.length > 0 && <ActionMenu items={menuItems} label={`More actions for ${task.title}`} />}
+        </div>
+      )}
       {task.link && (
         <p className="m-0 mt-1 flex items-center gap-1 truncate text-[12px] text-mist-600">
           <Icon name="link" className="h-3 w-3 shrink-0" />{task.link.label}
@@ -63,7 +191,7 @@ function TaskCard({ task, options, draggable, onOpen, onDragStart, onDragEnd, on
             <Icon name="calendar" className="h-3 w-3" />{fmtDate(task.dueDate).replace(/, \d{4}$/, '')}
           </span>
         )}
-        {task.subtasksTotal > 0 && (
+        {task.subtasksTotal > 0 && !subtasks?.length && (
           <span className="inline-flex items-center gap-1" title="Subtasks done"><Icon name="list" className="h-3 w-3" />{task.subtasksDone}/{task.subtasksTotal}</span>
         )}
         {task.checksTotal > 0 && (
@@ -82,15 +210,46 @@ function TaskCard({ task, options, draggable, onOpen, onDragStart, onDragEnd, on
         )}
         <span className="ml-auto"><AvatarStack people={task.assignees} /></span>
       </div>
+      {subtasks?.length > 0 && (
+        <CardSubtasks
+          subtasks={subtasks}
+          statuses={statuses}
+          expanded={subsOpen}
+          onToggle={onToggleSubs}
+          onOpenSub={onOpenSub}
+          onMoveSub={onMoveSub}
+          canWork={canWork}
+        />
+      )}
     </div>
   )
 }
 
 /* ── Quick add at the bottom of a column ───────────────────────────── */
-function QuickAdd({ onAdd }) {
+/** Type a name, and (optionally) pick a due date and a person with the small icons, then Enter. */
+function QuickAdd({ onAdd, people = [] }) {
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
+  const [due, setDue] = useState('')
+  const [who, setWho] = useState(null)
+  const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
+  const dateRef = useRef(null)
+  const boxRef = useRef(null)
+  const textRef = useRef(null)
+
+  // Clicking outside an empty box closes it
+  useEffect(() => {
+    if (!open) return undefined
+    const onDown = (e) => {
+      if (boxRef.current?.contains(e.target)) return
+      setPicking(false)
+      if (!title.trim()) { setOpen(false); setDue(''); setWho(null) }
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open, title])
+
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-1.5 rounded-[5px] px-2 py-1.5 text-left text-[12.5px] text-mist-600 hover:bg-mist-200 hover:text-ink-950">
@@ -98,29 +257,96 @@ function QuickAdd({ onAdd }) {
       </button>
     )
   }
-  async function submit(e) {
-    e.preventDefault()
-    if (!title.trim()) { setOpen(false); return }
-    setBusy(true)
-    const ok = await onAdd(title.trim())
-    setBusy(false)
-    if (ok) setTitle('')
+  function reset(close) {
+    setTitle(''); setDue(''); setWho(null); setPicking(false)
+    if (close) setOpen(false)
   }
+  async function submit(e) {
+    e?.preventDefault()
+    if (!title.trim() || busy) return
+    setBusy(true)
+    const ok = await onAdd(title.trim(), { dueDate: due || null, assigneeIds: who ? [who.userId] : [] })
+    setBusy(false)
+    if (ok) { reset(false); textRef.current?.focus() }
+  }
+  function openDate() {
+    const el = dateRef.current
+    if (!el) return
+    try { el.showPicker() } catch { el.focus(); el.click() }
+  }
+  const dueLabel = due ? fmtDate(due).replace(/, \d{4}$/, '') : null
+  const iconBtn = 'inline-flex h-7 items-center gap-1 rounded-[5px] px-1.5 text-[12px] text-mist-600 hover:bg-mist-100 hover:text-ink-950'
   return (
-    <form onSubmit={submit} className="rounded-[5px] border border-brand-300 bg-white p-2">
-      <input
+    <form ref={boxRef} onSubmit={submit} className="relative rounded-[5px] border-2 border-brand-500 bg-white p-2">
+      <textarea
+        ref={textRef}
         autoFocus
+        rows={2}
         value={title}
         maxLength={300}
         disabled={busy}
-        onChange={(e) => setTitle(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); setTitle('') } }}
-        placeholder="Task name, then Enter"
-        className="w-full border-0 bg-transparent p-0 text-[13px] text-ink-950 outline-none placeholder:text-mist-500"
+        aria-label="Task name"
+        onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); submit() }
+          if (e.key === 'Escape') { e.preventDefault(); reset(true) }
+        }}
+        placeholder="What needs to be done?"
+        className="w-full resize-none border-0 bg-transparent p-0 text-[13px] text-ink-950 outline-none placeholder:text-mist-500"
+        style={{ outline: 'none' }}
       />
-      <div className="mt-2 flex justify-end gap-1.5">
-        <Button size="sm" variant="secondary" onClick={() => { setOpen(false); setTitle('') }}>Cancel</Button>
-        <Button size="sm" type="submit" disabled={busy || !title.trim()}>Add</Button>
+      <div className="mt-1 flex items-center gap-1">
+        <span className="relative">
+          <button type="button" onClick={openDate} title="Due date" aria-label={dueLabel ? `Due ${dueLabel}. Change due date` : 'Set due date'} className={`${iconBtn} ${due ? 'bg-brand-50 font-semibold text-brand-700' : ''}`}>
+            <Icon name="calendar" className="h-4 w-4" />{dueLabel}
+          </button>
+          <input
+            ref={dateRef}
+            type="date"
+            tabIndex={-1}
+            aria-hidden="true"
+            value={due}
+            onChange={(e) => setDue(e.target.value)}
+            className="pointer-events-none absolute bottom-0 left-0 h-0 w-0 opacity-0"
+          />
+        </span>
+        {due && <button type="button" aria-label="Remove due date" onClick={() => setDue('')} className="rounded-[5px] p-0.5 text-mist-400 hover:text-danger-600"><Icon name="x" className="h-3 w-3" /></button>}
+        <span className="relative">
+          <button type="button" onClick={() => setPicking((v) => !v)} title="Assign" aria-haspopup="listbox" aria-expanded={picking} aria-label={who ? `Assigned to ${who.name}. Change` : 'Assign to someone'} className={`${iconBtn} ${who ? 'bg-brand-50 font-semibold text-brand-700' : ''}`}>
+            {who ? <Avatar name={who.name} size="sm" /> : <Icon name="user" className="h-4 w-4" />}
+            {who && <span className="max-w-[90px] truncate">{who.name.split(' ')[0]}</span>}
+          </button>
+          {picking && (
+            <ul role="listbox" aria-label="Assign to" className="menu-surface absolute left-0 top-full z-30 mt-1 max-h-60 w-52 list-none overflow-y-auto p-1">
+              <li>
+                <button type="button" onClick={() => { setWho(null); setPicking(false) }} className="menu-item w-full text-left text-[13px] text-mist-600">Unassigned</button>
+              </li>
+              {people.length === 0 && <li className="px-2 py-1.5 text-[12.5px] text-mist-500">Nobody on this project yet</li>}
+              {people.map((p) => (
+                <li key={p.userId}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={who?.userId === p.userId}
+                    onClick={() => { setWho(p); setPicking(false); textRef.current?.focus() }}
+                    className="menu-item flex w-full items-center gap-2 text-left text-[13px] text-ink-950"
+                  >
+                    <Avatar name={p.name} size="sm" /><span className="truncate">{p.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </span>
+        <button
+          type="submit"
+          disabled={busy || !title.trim()}
+          title="Add (Enter)"
+          aria-label="Add task"
+          className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded-[5px] bg-brand-600 text-white hover:bg-brand-700 disabled:bg-mist-100 disabled:text-mist-400"
+        >
+          <Icon name="cornerDownLeft" className="h-3.5 w-3.5" />
+        </button>
       </div>
     </form>
   )
@@ -154,6 +380,7 @@ export default function ProjectPage() {
   const [category, setCategory] = useState('ALL')
   const [label, setLabel] = useState('ALL')
   const [milestone, setMilestone] = useState('ALL')
+  const [cardDelete, setCardDelete] = useState(null)
   const [hideDone, setHideDone] = useState(false)
   const [panel, setPanel] = useState(null) // { taskId } | { create }
   const [editing, setEditing] = useState(false)
@@ -190,9 +417,28 @@ export default function ProjectPage() {
   const changeTab = (v) => { setTab(v); writeTab(v) }
 
   const project = data?.project
+  useDetailCrumb(project?.name || (loading ? null : 'Project'))
   const statuses = data?.statuses || []
   const tasks = useMemo(() => data?.tasks || [], [data])
   const top = useMemo(() => tasks.filter((t) => !t.parentId), [tasks])
+  const subsByParent = useMemo(() => {
+    const m = {}
+    tasks.forEach((t) => { if (t.parentId) (m[t.parentId] ||= []).push(t) })
+    Object.values(m).forEach((list) => list.sort((a, b) => (a.position ?? 0) - (b.position ?? 0)))
+    return m
+  }, [tasks])
+  // Which cards have their subtasks open (remembered on this device)
+  const [openSubs, setOpenSubs] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem('utessa:pm:openSubs') || '[]')) } catch { return new Set() }
+  })
+  function toggleSubs(taskId) {
+    setOpenSubs((cur) => {
+      const next = new Set(cur)
+      if (next.has(taskId)) next.delete(taskId); else next.add(taskId)
+      try { localStorage.setItem('utessa:pm:openSubs', JSON.stringify([...next].slice(-200))) } catch { /* optional */ }
+      return next
+    })
+  }
   const canManage = !!meta?.canManage
   const role = project?.myRole
   const archived = project?.status === 'ARCHIVED'
@@ -232,9 +478,69 @@ export default function ProjectPage() {
     load()
   }
 
-  async function quickAdd(statusId, title) {
+  /* Card pencil: rename in place (the task's other fields are sent unchanged) */
+  async function renameTask(task, title) {
     try {
-      const d = await pm.createTask(id, { title, statusId })
+      const d = await pm.updateTask(task.id, { ...bodyOf(formOf(task), task.parentId), title })
+      onTaskChanged(d?.task || { ...task, title })
+      toast('Task renamed')
+      return true
+    } catch (e) {
+      toast(e.message || 'Could not rename the task.', 'error')
+      return false
+    }
+  }
+
+  async function copyTaskLink(task) {
+    const url = `${window.location.origin}/app/projects/${id}?task=${task.id}`
+    try {
+      await navigator.clipboard.writeText(url)
+      toast('Link copied')
+      return
+    } catch { /* older or locked-down browsers: try the backup way below */ }
+    const box = document.createElement('textarea')
+    box.value = url
+    box.setAttribute('readonly', '')
+    box.style.position = 'fixed'
+    box.style.opacity = '0'
+    document.body.appendChild(box)
+    box.select()
+    let ok = false
+    try { ok = document.execCommand('copy') } catch { ok = false }
+    box.remove()
+    if (ok) toast('Link copied')
+    else toast('Could not copy. The link is: ' + url, 'error')
+  }
+
+  async function duplicateTask(task) {
+    try {
+      const d = await pm.createTask(id, { ...bodyOf(formOf(task), null), title: `Copy of ${task.title}`.slice(0, 300) })
+      onTaskChanged(d.task)
+      toast('Task copied')
+    } catch (e) {
+      toast(e.message || 'Could not copy the task.', 'error')
+    }
+  }
+
+  /* Status picked on a subtask card in the board */
+  async function moveSub(sub, statusId) {
+    if (sub.statusId === statusId) return
+    const status = statuses.find((x) => x.id === statusId)
+    setData((d) => ({
+      ...d,
+      tasks: d.tasks.map((t) => (t.id === sub.id ? { ...t, statusId, statusName: status?.name, statusTone: status?.tone, done: !!status?.done, overdue: status?.done ? false : t.overdue } : t)),
+    }))
+    try {
+      await pm.moveTask(sub.id, statusId, null)
+    } catch (e) {
+      toast(e.message || 'Could not change the subtask status.', 'error')
+    }
+    load()
+  }
+
+  async function quickAdd(statusId, title, extra = {}) {
+    try {
+      const d = await pm.createTask(id, { title, statusId, ...extra })
       onTaskChanged(d.task)
       return true
     } catch (e) {
@@ -371,11 +677,29 @@ export default function ProjectPage() {
     return out
   }
 
+  /* The "…" menu on a board card */
+  const cardMenu = (t) => {
+    const editable = canWork && t.canEdit !== false
+    const doneStatus = statuses.find((x) => x.done)
+    const one = (action) => ({ label: BULK[action].title, onClick: () => setBulk({ action, sel: [t] }), hidden: !editable })
+    return [
+      { label: 'Open', onClick: () => setPanel({ taskId: t.id }) },
+      { label: 'Copy link', onClick: () => copyTaskLink(t) },
+      { label: 'Make a copy', onClick: () => duplicateTask(t), hidden: !canWork },
+      { label: `Move to ${doneStatus?.name || 'Done'}`, onClick: () => runBulk([t], { action: 'STATUS', statusId: doneStatus.id }, 'updated'), hidden: !editable || !doneStatus || t.done },
+      { label: 'Assign to me', onClick: () => runBulk([t], { action: 'ADD_ASSIGNEE', userId: user?.userId }, 'updated'), hidden: !editable || t.assignees.some((a) => a.id === user?.userId) || !(data?.members || []).some((m) => m.userId === user?.userId) },
+      one('SET_ASSIGNEE'),
+      one('PRIORITY'),
+      one('DUE_DATE'),
+      { ...one('MOVE'), hidden: !editable || !(projectsList.data || []).some((p) => p.id !== id && p.status !== 'ARCHIVED' && atLeast(p.myRole, 'MEMBER')) },
+      { label: 'Delete', danger: true, onClick: () => setCardDelete(t), hidden: !editable },
+    ]
+  }
+
   if (loading && !data) return <Loading label="Opening project…" />
   if (!project) {
     return (
       <div>
-        <Link to="/app/projects" className="mb-3 inline-flex items-center gap-1 text-[13px] text-mist-600 hover:text-brand-700"><Icon name="arrowLeft" className="h-3.5 w-3.5" />All projects</Link>
         <Alert>{error || 'This project was not found.'}</Alert>
       </div>
     )
@@ -425,9 +749,6 @@ export default function ProjectPage() {
 
   return (
     <div>
-      <Link to="/app/projects" className="mb-2 inline-flex items-center gap-1 text-[13px] text-mist-600 hover:text-brand-700">
-        <Icon name="arrowLeft" className="h-3.5 w-3.5" />All projects
-      </Link>
       <PageHeader
         title={(
           <span className="inline-flex items-center gap-2">
@@ -496,6 +817,15 @@ export default function ProjectPage() {
                           draggable={canWork}
                           dragging={drag === t.id}
                           onOpen={() => setPanel({ taskId: t.id })}
+                          subtasks={subsByParent[t.id]}
+                          statuses={statuses}
+                          subsOpen={openSubs.has(t.id)}
+                          onToggleSubs={() => toggleSubs(t.id)}
+                          onOpenSub={(subId) => setPanel({ taskId: subId })}
+                          onMoveSub={moveSub}
+                          canWork={canWork}
+                          menuItems={cardMenu(t)}
+                          onRename={renameTask}
                           onDragStart={(e) => {
                             e.dataTransfer.setData('text/plain', t.id)
                             e.dataTransfer.effectAllowed = 'move'
@@ -515,7 +845,7 @@ export default function ProjectPage() {
                       </div>
                     ))}
                     {isOver && over.index >= list.length && <div className="h-0.5 rounded-full bg-brand-500" />}
-                    {canWork && <QuickAdd onAdd={(title) => quickAdd(s.id, title)} />}
+                    {canWork && <QuickAdd people={data?.members || []} onAdd={(title, extra) => quickAdd(s.id, title, extra)} />}
                   </div>
                 </section>
               )
@@ -626,6 +956,24 @@ export default function ProjectPage() {
             toast('Template saved. Pick it under "Start from" when you add a project.')
           } catch (e) {
             toast(e.message || 'Could not save the template.', 'error')
+          }
+        }}
+      />
+      <ConfirmModal
+        open={!!cardDelete}
+        title="Delete this task?"
+        message={`“${cardDelete?.title || ''}” goes to the trash for 30 days${cardDelete?.subtasksTotal ? ', with its subtasks' : ''}. A lead or editor can bring it back from there.`}
+        confirmLabel="Delete"
+        onClose={() => setCardDelete(null)}
+        onConfirm={async () => {
+          const t = cardDelete
+          setCardDelete(null)
+          try {
+            await pm.deleteTask(t.id)
+            onTaskChanged(null, t.id)
+            toast('Task moved to the trash')
+          } catch (e) {
+            toast(e.message || 'Could not delete the task.', 'error')
           }
         }}
       />
