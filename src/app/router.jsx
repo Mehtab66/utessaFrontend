@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider } from '../shared/auth/AuthContext'
 import SignupPage from '../features/auth/SignupPage'
 import VerifyPage from '../features/auth/VerifyPage'
@@ -36,6 +36,17 @@ import DocumentVaultPage from '../features/operations/DocumentVaultPage'
 import LibraryPage from '../features/operations/LibraryPage'
 import InventoryPage from '../features/operations/InventoryPage'
 import ComingSoonPage from '../features/modules/ComingSoonPage'
+import CampaignsPage, { CampaignDetailPage } from '../features/marketing/CampaignsPage'
+import AudiencesPage from '../features/marketing/AudiencesPage'
+import ConsentPage from '../features/marketing/ConsentPage'
+import ReviewsPage from '../features/marketing/ReviewsPage'
+import AutomationsPage from '../features/marketing/AutomationsPage'
+import ProviderOutreachPage from '../features/marketing/ProviderOutreachPage'
+import NpiSearchPage from '../features/marketing/NpiSearchPage'
+import SocialPage from '../features/marketing/SocialPage'
+import MarketingSettingsPage from '../features/marketing/MarketingSettingsPage'
+import MarketingOverviewPage from '../features/marketing/MarketingOverviewPage'
+import { PublicPrefsPage, PublicReviewPage } from '../features/marketing/PublicPages'
 import TimeClockPage from '../features/timeclock/TimeClockPage'
 import TimesheetPage from '../features/timeclock/TimesheetPage'
 import TimeOffPage from '../features/timeclock/TimeOffPage'
@@ -45,6 +56,13 @@ import PayrollPage from '../features/timeclock/PayrollPage'
 import TimeClockSettingsPage from '../features/timeclock/TimeClockSettingsPage'
 import SchedulePage from '../features/timeclock/SchedulePage'
 import PayRatesPage from '../features/timeclock/PayRatesPage'
+import TimeOffPoliciesPage from '../features/timeclock/TimeOffPoliciesPage'
+import AttendancePage, { TeamAttendancePage } from '../features/timeclock/AttendancePage'
+import ProjectsPage from '../features/projects/ProjectsPage'
+import ProjectPage from '../features/projects/ProjectPage'
+import MyTasksPage from '../features/projects/MyTasksPage'
+import ProjectsSettingsPage from '../features/projects/ProjectsSettingsPage'
+import ProjectsTrashPage from '../features/projects/TrashPage'
 import PlatformShell from '../features/platform/PlatformShell'
 import PlatformHome from '../features/platform/PlatformHome'
 import TasksPage from '../features/platform/TasksPage'
@@ -57,7 +75,7 @@ import FlagsPage from '../features/platform/FlagsPage'
 import PlatformStaffPage from '../features/platform/StaffPage'
 import AuditPage from '../features/platform/AuditPage'
 import LoginsPage from '../features/platform/LoginsPage'
-import { canOpen } from '../shared/security/roles'
+import { canOpen, hidesOwnTime } from '../shared/security/roles'
 import InviteAcceptPage from '../features/team/InviteAcceptPage'
 import MyProfilePage from '../features/team/MyProfilePage'
 import { useAuth } from '../shared/auth/AuthContext'
@@ -73,10 +91,15 @@ import BillingPage from '../features/billing/BillingPage'
 
 /* Strict role-based access: a page opens only when the user's role holds the permission and the
    practice has that module on. The backend checks the same rules on every API call. */
-function FeatureRoute({ permission, element }) {
+function FeatureRoute({ permission, element, ownTime }) {
   const { user } = useAuth()
+  const { search } = useLocation()
   if (!canOpen(user?.role, user?.accessServices, permission)) {
     return <Navigate to="/app" replace />
+  }
+  // An owner who doesn't track their own time: their own clock/timesheet/attendance go to the team view.
+  if (ownTime && hidesOwnTime(user?.role) && !new URLSearchParams(search).get('user')) {
+    return <Navigate to="/app/timeclock/team" replace />
   }
   return element
 }
@@ -104,6 +127,8 @@ export default function AppRouter() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/welcome" element={<WelcomePage />} />
           <Route path="/invite/:token" element={<InviteAcceptPage />} />
+          <Route path="/u/:token" element={<PublicPrefsPage />} />
+          <Route path="/r/:token" element={<PublicReviewPage />} />
           <Route path="/platform" element={<PlatformShell />}>
             <Route index element={<PlatformHome />} />
             <Route path="tasks" element={<TasksPage />} />
@@ -174,16 +199,22 @@ export default function AppRouter() {
             <Route path="mobile" element={<FeatureRoute permission="mobile" element={<ComingSoonPage />} />} />
             <Route path="brand" element={<FeatureRoute permission="brand" element={<ComingSoonPage />} />} />
             <Route path="plans-access" element={<FeatureRoute permission="access" element={<ComingSoonPage />} />} />
-            <Route path="provider-leads" element={<FeatureRoute permission="leads" element={<ComingSoonPage />} />} />
-            <Route path="cms-search" element={<FeatureRoute permission="cms" element={<ComingSoonPage />} />} />
-            <Route path="email-campaigns" element={<FeatureRoute permission="email" element={<ComingSoonPage />} />} />
-            <Route path="social" element={<FeatureRoute permission="social" element={<ComingSoonPage />} />} />
-            <Route path="marketing" element={<FeatureRoute permission="mkt" element={<ComingSoonPage />} />} />
+            <Route path="provider-leads" element={<FeatureRoute permission="leads" element={<ProviderOutreachPage />} />} />
+            <Route path="cms-search" element={<FeatureRoute permission="cms" element={<NpiSearchPage />} />} />
+            <Route path="email-campaigns" element={<FeatureRoute permission="email" element={<CampaignsPage />} />} />
+            <Route path="email-campaigns/:id" element={<FeatureRoute permission="email" element={<CampaignDetailPage />} />} />
+            <Route path="social" element={<FeatureRoute permission="social" element={<SocialPage />} />} />
+            <Route path="marketing" element={<FeatureRoute permission="email" element={<MarketingOverviewPage />} />} />
+            <Route path="marketing/audiences" element={<FeatureRoute permission="email" element={<AudiencesPage />} />} />
+            <Route path="marketing/automations" element={<FeatureRoute permission="email" element={<AutomationsPage />} />} />
+            <Route path="marketing/consent" element={<FeatureRoute permission="email" element={<ConsentPage />} />} />
+            <Route path="marketing/reviews" element={<FeatureRoute permission="reviews" element={<ReviewsPage />} />} />
+            <Route path="marketing/settings" element={<FeatureRoute permission="mktadmin" element={<MarketingSettingsPage />} />} />
             <Route path="agents" element={<FeatureRoute permission="agents" element={<ComingSoonPage />} />} />
             <Route path="setup" element={<FeatureRoute permission="setup" element={<PracticeSetupPage />} />} />
             <Route path="operations" element={<FeatureRoute permission="ops" element={<ComingSoonPage />} />} />
-            <Route path="timeclock" element={<FeatureRoute permission="timeclock" element={<TimeClockPage />} />} />
-            <Route path="timeclock/timesheet" element={<FeatureRoute permission="timeclock" element={<TimesheetPage />} />} />
+            <Route path="timeclock" element={<FeatureRoute permission="timeclock" ownTime element={<TimeClockPage />} />} />
+            <Route path="timeclock/timesheet" element={<FeatureRoute permission="timeclock" ownTime element={<TimesheetPage />} />} />
             <Route path="timeclock/time-off" element={<FeatureRoute permission="timeclock" element={<TimeOffPage />} />} />
             <Route path="timeclock/team" element={<FeatureRoute permission="tcadmin" element={<TeamNowPage />} />} />
             <Route path="timeclock/approvals" element={<FeatureRoute permission="tcadmin" element={<ApprovalsPage />} />} />
@@ -191,6 +222,14 @@ export default function AppRouter() {
             <Route path="timeclock/settings" element={<FeatureRoute permission="tcadmin" element={<TimeClockSettingsPage />} />} />
             <Route path="timeclock/schedule" element={<FeatureRoute permission="timeclock" element={<SchedulePage />} />} />
             <Route path="timeclock/pay-rates" element={<FeatureRoute permission="tcadmin" element={<PayRatesPage />} />} />
+            <Route path="projects" element={<FeatureRoute permission="projects" element={<ProjectsPage />} />} />
+            <Route path="projects/my-tasks" element={<FeatureRoute permission="projects" element={<MyTasksPage />} />} />
+            <Route path="projects/settings" element={<FeatureRoute permission="pmadmin" element={<ProjectsSettingsPage />} />} />
+            <Route path="projects/trash" element={<FeatureRoute permission="projects" element={<ProjectsTrashPage />} />} />
+            <Route path="projects/:id" element={<FeatureRoute permission="projects" element={<ProjectPage key="project" />} />} />
+            <Route path="timeclock/attendance" element={<FeatureRoute permission="timeclock" ownTime element={<AttendancePage />} />} />
+            <Route path="timeclock/attendance/team" element={<FeatureRoute permission="tcadmin" element={<TeamAttendancePage />} />} />
+            <Route path="timeclock/time-off-policies" element={<FeatureRoute permission="tcadmin" element={<TimeOffPoliciesPage />} />} />
           </Route>
           <Route path="*" element={<Navigate to="/signup" replace />} />
         </Routes>

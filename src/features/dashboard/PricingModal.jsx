@@ -10,7 +10,7 @@ import PaymentCard from '../billing/PaymentCard'
  * previews and applies a plan change on the existing subscription.
  */
 
-const ORDER = ['crm', 'ops', 'mkt', 'tc']
+const ORDER = ['crm', 'ops', 'mkt', 'tc', 'pm']
 const MAX_SEATS = 10000
 
 export default function PricingModal({ isOpen, onClose, canManage = true }) {
@@ -109,7 +109,8 @@ export default function PricingModal({ isOpen, onClose, canManage = true }) {
 
   const quote = useMemo(() => {
     if (!pricing) return null
-    const lines = ORDER.filter((k) => modules.includes(k)).map((k) => {
+    const sold = ORDER.filter((k) => modules.includes(k) && pricing.modules.some((m) => m.key === k))
+    const lines = sold.map((k) => {
       const p = pricing.modules.find((m) => m.key === k)
       const price = yearly ? p.yearly : p.monthly
       return { key: k, name: MODULE_INFO[k]?.name || p.label, amount: price.amount, note: yearly ? 'per year' : 'per month' }
@@ -118,9 +119,9 @@ export default function PricingModal({ isOpen, onClose, canManage = true }) {
     if (seats > 0) lines.push({ key: 'seat', name: `Team members × ${seats}`, amount: seat.amount * seats, note: `${formatMoney(seat.amount, currency)} each` })
     const total = lines.reduce((s, l) => s + l.amount, 0)
     // What the same plan would cost on the other cycle, for the yearly saving hint.
-    const monthlyTotal = ORDER.filter((k) => modules.includes(k))
+    const monthlyTotal = sold
       .reduce((s, k) => s + pricing.modules.find((m) => m.key === k).monthly.amount, 0) + pricing.seatMonthly.amount * seats
-    const yearlyTotal = ORDER.filter((k) => modules.includes(k))
+    const yearlyTotal = sold
       .reduce((s, k) => s + pricing.modules.find((m) => m.key === k).yearly.amount, 0) + pricing.seatYearly.amount * seats
     return { lines, total, saving: Math.max(0, monthlyTotal * 12 - yearlyTotal) }
   }, [pricing, modules, seats, yearly, currency])
@@ -240,7 +241,7 @@ export default function PricingModal({ isOpen, onClose, canManage = true }) {
               <section>
                 <h3 className={sectionLabel}>Modules</h3>
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  {ORDER.map((k) => {
+                  {ORDER.filter((k) => pricing.modules.some((m) => m.key === k)).map((k) => {
                     const p = pricing.modules.find((m) => m.key === k)
                     const on = modules.includes(k)
                     return (

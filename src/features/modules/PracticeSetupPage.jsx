@@ -7,6 +7,7 @@ const MODULE_OPTIONS = [
   { id: 'ops', label: 'Operations', description: 'Providers, staff, vendors, document vault, and training.' },
   { id: 'mkt', label: 'Marketing & outreach', description: 'Reviews, campaigns, social posting, and provider leads.' },
   { id: 'tc', label: 'Time clock', description: 'Clock in/out, timesheets, and payroll exports.' },
+  { id: 'pm', label: 'Projects', description: 'Projects and tasks on a board, with templates and reminders.' },
 ]
 
 export default function PracticeSetupPage() {
@@ -135,7 +136,7 @@ export default function PracticeSetupPage() {
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => setEnabled(['crm', 'ops', 'mkt', 'tc'])}
+          onClick={() => setEnabled(['crm', 'ops', 'mkt', 'tc', 'pm'])}
           className="rounded-lg border border-mist-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink-950 hover:bg-mist-25"
         >
           Add all

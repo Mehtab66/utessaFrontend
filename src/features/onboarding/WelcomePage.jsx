@@ -10,6 +10,7 @@ const SERVICES = [
   { id: 'ops', name: 'Operations', desc: 'Documents, vendors with BAAs, role-based access and audit log.', chip: 'bg-lavender' },
   { id: 'mkt', name: 'Marketing & Outreach', desc: 'Reviews, email campaigns, social posting and text outreach.', chip: 'bg-yellow' },
   { id: 'tc', name: 'Time Clock', desc: 'Clock in/out, timesheets, mobile app and payroll export.', chip: 'bg-teal' },
+  { id: 'pm', name: 'Projects', desc: 'Projects and tasks on a board, practice templates, checklists and reminders.', chip: 'bg-lavender' },
 ]
 
 export default function WelcomePage() {

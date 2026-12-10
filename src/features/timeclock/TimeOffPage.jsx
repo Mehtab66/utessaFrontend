@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Alert, Button, DataTable, Modal, PageHeader, Pill, SearchInput, Tabs, useToast } from '../crm/ui'
+import { Alert, AppLink, Button, DataTable, Modal, PageHeader, Pill, SearchInput, Tabs, useToast } from '../crm/ui'
+import TimeOffCalendar from './TimeOffCalendar'
+import { earnText } from './TimeOffPoliciesPage'
 import Icon from '../../shared/ui/Icon'
 import { tc } from './timeclockApi'
 import { PTO_STATUS, PTO_TYPES, addDays, fmtDateTime, fmtDay, matchSearch, ptoLabel, todayIn } from './tcShared'
@@ -22,12 +24,15 @@ export default function TimeOffPage() {
   const [q, setQ] = useState('')
   const [toast, showToast] = useToast()
   const manager = Boolean(settings?.manager)
+  // An owner who doesn't track their own time only manages the team's requests.
+  const ownTime = settings ? settings.tracksTime !== false : true
   const tz = settings?.timezone
 
   const load = useCallback(async () => {
     try {
       const s = await tc.settings()
       setSettings(s)
+      if (s.tracksTime === false) setTab((t) => (t === 'mine' ? 'pending' : t))
       const [m, t, b, tb] = await Promise.all([
         tc.pto('mine'),
         s.manager ? tc.pto('team') : Promise.resolve(null),
@@ -80,8 +85,10 @@ export default function TimeOffPage() {
       render: (r) => (
         <span className="flex flex-col items-start gap-0.5">
           <Pill tone={PTO_STATUS[r.status].tone} dot>{PTO_STATUS[r.status].label}</Pill>
-          {r.decidedByName && <span className="text-[11.5px] text-mist-500">by {r.decidedByName} · {fmtDateTime(r.decidedAt, tz)}</span>}
-          {r.decisionNote && <span className="text-[11.5px] text-mist-600">“{r.decisionNote}”</span>}
+          {r.decidedByName === 'Automatic' && <span className="text-[11.5px] text-mist-500">automatically · {fmtDateTime(r.decidedAt, tz)}</span>}
+          {r.decidedByName && r.decidedByName !== 'Automatic' && <span className="text-[11.5px] text-mist-500">by {r.decidedByName} · {fmtDateTime(r.decidedAt, tz)}</span>}
+          {r.decisionNote && r.decidedByName !== 'Automatic' && <span className="text-[11.5px] text-mist-600">“{r.decisionNote}”</span>}
+          {r.ruleNote && <span className="max-w-[260px] text-[11.5px] font-semibold text-sun-700">Over the daily limit: {r.ruleNote}</span>}
         </span>
       ),
     },
@@ -108,23 +115,26 @@ export default function TimeOffPage() {
       <PageHeader
         title="Time off"
         subtitle="Approved time off shows on timesheets and counts in payroll (except unpaid leave)."
-        actions={<Button onClick={() => setAsking(true)}><Icon name="plus" className="h-4 w-4" /> Request time off</Button>}
+        actions={ownTime ? <Button onClick={() => setAsking(true)}><Icon name="plus" className="h-4 w-4" /> Request time off</Button> : null}
       />
       <Alert>{error}</Alert>
-      {balance && <MyBalances balance={balance} />}
-      {manager && (
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { value: 'mine', label: 'My requests', count: mine?.length },
-            { value: 'pending', label: 'To approve', count: pending.length },
-            { value: 'team', label: 'All team requests', count: team?.length },
-            { value: 'balances', label: 'Balances', count: teamBalances?.length },
-          ]}
-        />
-      )}
-      <div className={`mb-3 ${tab === 'balances' ? 'hidden' : ''}`}>
+      {balance && ownTime && <MyBalances balance={balance} />}
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={manager ? [
+          ...(ownTime ? [{ value: 'mine', label: 'My requests', count: mine?.length }] : []),
+          { value: 'pending', label: 'To approve', count: pending.length },
+          { value: 'team', label: 'All team requests', count: team?.length },
+          { value: 'calendar', label: 'Calendar' },
+          { value: 'balances', label: 'Balances', count: teamBalances?.length },
+        ] : [
+          { value: 'mine', label: 'My requests', count: mine?.length },
+          { value: 'calendar', label: 'Calendar' },
+        ]}
+      />
+      {tab === 'calendar' && <TimeOffCalendar tz={tz} />}
+      <div className={`mb-3 ${tab === 'balances' || tab === 'calendar' ? 'hidden' : ''}`}>
         <SearchInput value={q} onChange={setQ} placeholder={tab === 'mine' ? 'Search type, dates, reason, status…' : 'Search person, type, dates, reason…'} />
       </div>
       {tab === 'mine' && (
@@ -139,14 +149,26 @@ export default function TimeOffPage() {
       {tab === 'balances' && (
         <>
           <div className="mb-3">
-            <SearchInput value={q} onChange={setQ} placeholder="Search person or role…" />
+            <SearchInput value={q} onChange={setQ} placeholder="Search person, role or policy…" />
           </div>
           {!settings?.trackBalances && (
-            <Alert tone="warn">Balances are shown but don&apos;t limit requests. Turn on &quot;Limit time off to the balance&quot; in Time clock settings.</Alert>
+            <Alert tone="warn">
+              Balances are shown but don&apos;t limit requests. Turn on &quot;Limit time off to the balance&quot; on{' '}
+              <AppLink to="/app/timeclock/time-off-policies" className="font-semibold underline">Time off policies</AppLink>.
+            </Alert>
           )}
           <DataTable
             columns={[
               { key: 'name', label: 'Person', locked: true, render: (r) => <span><span className="block font-semibold">{r.name}</span><span className="block text-[12px] text-mist-500">{r.roleName}</span></span> },
+              {
+                key: 'policyName', label: 'Policy',
+                render: (r) => (
+                  <span>
+                    <span className="block">{r.policyName || '—'}</span>
+                    <span className="block text-[12px] text-mist-500">{[r.employmentType, r.hireDate && `since ${fmtDay(r.hireDate, { month: 'short', year: 'numeric' })}`].filter(Boolean).join(' · ')}</span>
+                  </span>
+                ),
+              },
               { key: 'pto', label: 'Paid time off left', align: 'right', sortValue: (r) => Number(r.pto.available), render: (r) => <BankCell bank={r.pto} /> },
               { key: 'sick', label: 'Sick time left', align: 'right', sortValue: (r) => Number(r.sick.available), render: (r) => <BankCell bank={r.sick} /> },
               {
@@ -159,7 +181,7 @@ export default function TimeOffPage() {
                 ),
               },
             ]}
-            rows={(teamBalances || []).filter((r) => matchSearch(q, [r.name, r.roleName])).map((r) => ({ ...r, id: r.userId }))}
+            rows={(teamBalances || []).filter((r) => matchSearch(q, [r.name, r.roleName, r.policyName, r.employmentType])).map((r) => ({ ...r, id: r.userId }))}
             loading={!teamBalances && !error}
             empty="No team members yet."
           />
@@ -185,11 +207,13 @@ export default function TimeOffPage() {
 }
 
 const BANK_OF = { VACATION: 'PTO', PERSONAL: 'PTO', SICK: 'SICK' }
+const KIND_LABEL = { ACCRUAL: 'Earned', GRANT: 'Yearly hours', EXPIRED: 'Expired at year start', ADJUSTMENT: 'Changed' }
 const hrs = (v) => Number(v || 0).toFixed(2).replace(/\.?0+$/, '') || '0'
 
 function MyBalances({ balance }) {
   return (
     <div className="mb-4 grid gap-3 sm:grid-cols-2">
+      {balance.policyName && <p className="m-0 text-[12.5px] text-mist-600 sm:col-span-2">Your time off policy: <b className="text-ink-950">{balance.policyName}</b></p>}
       {balance.banks.map((b) => (
         <div key={b.bank} className="rounded-[5px] border border-mist-200 bg-white px-5 py-4">
           <div className="flex items-center justify-between gap-2">
@@ -199,9 +223,11 @@ function MyBalances({ balance }) {
           <div className="mt-1 font-mono text-[28px] font-semibold leading-tight tracking-[-0.03em] text-ink-950">{hrs(b.available)}h</div>
           <p className="m-0 mt-1 text-[12.5px] text-mist-600">
             {hrs(b.earned)}h earned · {hrs(b.used)}h used{Number(b.pending) > 0 ? ` · ${hrs(b.pending)}h pending` : ''}
-            {b.accrualPerHours ? ` · earn 1h per ${hrs(b.accrualPerHours)}h worked` : ''}
+            {b.method && b.method !== 'NONE' ? ` · ${earnText(b.method, b.rate)}` : ''}
             {b.capHours ? ` (up to ${hrs(b.capHours)}h)` : ''}
           </p>
+          {b.usableFrom && <p className="m-0 mt-1 text-[12.5px] font-semibold text-sun-700">Can be used from {fmtDay(b.usableFrom, { month: 'short', day: 'numeric', year: 'numeric' })}</p>}
+          {b.carryover != null && <p className="m-0 mt-0.5 text-[12px] text-mist-500">{Number(b.carryover) === 0 ? 'Unused hours expire at the end of the year' : `Up to ${hrs(b.carryover)}h carries over to next year`}</p>}
         </div>
       ))}
     </div>
@@ -302,7 +328,7 @@ function LedgerModal({ userId, tz, onClose }) {
           {data.history.map((h) => (
             <li key={h.id} className="flex items-start justify-between gap-3 rounded-lg border border-mist-200 px-3.5 py-2.5">
               <span>
-                <span className="block text-[13.5px] font-semibold text-ink-950">{h.bank === 'SICK' ? 'Sick time' : 'Paid time off'} · {h.kind === 'ACCRUAL' ? 'Earned' : 'Changed'}</span>
+                <span className="block text-[13.5px] font-semibold text-ink-950">{h.bank === 'SICK' ? 'Sick time' : 'Paid time off'} · {KIND_LABEL[h.kind] || 'Changed'}</span>
                 <span className="block text-[12.5px] text-mist-600">{h.note} · {h.createdByName || 'Someone'} · {fmtDateTime(h.createdAt, tz)}</span>
               </span>
               <b className={`font-mono text-[13.5px] ${Number(h.hours) < 0 ? 'text-danger-600' : 'text-brand-700'}`}>{Number(h.hours) > 0 ? '+' : ''}{hrs(h.hours)}h</b>
@@ -380,6 +406,7 @@ function RequestModal({ open, tz, balance, onClose, onSaved }) {
             return (
               <span className="mt-1 block text-[12px] text-mist-600">
                 {bank.label}: <b className="text-ink-950">{hrs(left)}h</b> available{Number(bank.pending) > 0 ? ' after pending requests' : ''}{balance.tracked ? '' : ' (not limited)'}
+                {bank.usableFrom && <b className="block text-sun-700">Can be used from {fmtDay(bank.usableFrom, { month: 'short', day: 'numeric', year: 'numeric' })}</b>}
               </span>
             )
           })()}

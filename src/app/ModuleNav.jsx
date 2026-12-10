@@ -28,14 +28,20 @@ const MODULE_GROUPS = {
     { id: 'resources', label: 'Resources', items: ['resources', 'inventory'] },
   ],
   mkt: [
-    { id: 'prospecting', label: 'Prospecting', items: ['leads', 'cms'] },
-    { id: 'campaigns', label: 'Campaigns', items: ['email', 'social'] },
-    { id: 'automation', label: 'Automation', items: ['agents'] },
+    { id: 'outreach', label: 'Campaigns', items: ['mkt-overview', 'email', 'mkt-automations', 'mkt-audiences'] },
+    { id: 'trust', label: 'Consent & reviews', items: ['mkt-consent', 'mkt-reviews'] },
+    { id: 'referral', label: 'Referral growth', items: ['leads', 'cms'] },
+    { id: 'social', label: 'Social', items: ['social', 'agents'] },
+    { id: 'setup', label: 'Setup', items: ['mkt-settings'] },
   ],
   tc: [
-    { id: 'mytime', label: 'My time', items: ['timeclock', 'tc-timesheet', 'tc-timeoff', 'tc-schedule'] },
-    { id: 'team', label: 'Team', items: ['tc-team', 'tc-approvals'] },
+    { id: 'mytime', label: 'My time', items: ['timeclock', 'tc-timesheet', 'tc-timeoff', 'tc-schedule', 'tc-attendance'] },
+    { id: 'team', label: 'Team', items: ['tc-team', 'tc-attendance-team', 'tc-approvals', 'tc-policies'] },
     { id: 'payroll', label: 'Payroll', items: ['tc-payroll', 'tc-payrates', 'tc-settings'] },
+  ],
+  pm: [
+    { id: 'work', label: 'Work', items: ['pm-projects', 'pm-my-tasks'] },
+    { id: 'setup', label: 'Setup', items: ['pm-settings'] },
   ],
 }
 
@@ -69,20 +75,32 @@ const PAGE_META = {
   docvault: ['note', 'Contracts, policies and files'],
   resources: ['list', 'Shared SOPs and templates'],
   inventory: ['grid', 'Supplies and reorder levels'],
-  leads: ['userPlus', 'Referral-partner outreach pipeline'],
-  cms: ['search', 'Find providers in CMS data'],
-  email: ['mail', 'Email campaigns and results'],
-  social: ['message', 'Plan and publish social posts'],
+  'mkt-overview': ['chart', 'Last 30 days and setup'],
+  'mkt-automations': ['refresh', 'One message when a rule matches'],
+  'mkt-audiences': ['users', 'Saved groups and message templates'],
+  'mkt-consent': ['shield', 'Who agreed to what, and opt-outs'],
+  'mkt-reviews': ['star', 'Ask for reviews, follow up low ratings'],
+  'mkt-settings': ['settings', 'Address, quiet hours, audit trail'],
+  leads: ['userPlus', 'Referring doctors you are reaching out to'],
+  cms: ['search', 'Search by type, like cardiologists near you'],
+  email: ['mail', 'Text and email campaigns and results'],
+  social: ['message', 'Plan social posts on a calendar'],
   agents: ['sparkles', 'Automated outreach helpers'],
   timeclock: ['clock', 'Clock in and out, breaks'],
   'tc-timesheet': ['list', 'Your hours this pay period'],
   'tc-timeoff': ['calendar', 'Request and track time off'],
   'tc-team': ['users', 'Who is clocked in right now'],
   'tc-approvals': ['checkSquare', 'Review and approve timesheets'],
-  'tc-payroll': ['download', 'Hours and gross pay, CSV for payroll'],
-  'tc-settings': ['settings', 'Pay period, overtime, breaks and balances'],
+  'tc-payroll': ['download', 'Pay periods, payroll file and automation'],
+  'tc-settings': ['settings', 'Pay period, overtime and breaks'],
+  'tc-policies': ['calendar', 'PTO rules, holidays and auto-approval'],
   'tc-schedule': ['calendar', 'Planned shifts for the week'],
   'tc-payrates': ['creditCard', 'Hourly rates for gross pay'],
+  'tc-attendance': ['checkSquare', 'Your attendance points'],
+  'tc-attendance-team': ['users', 'Points, steps and rules for the team'],
+  'pm-projects': ['board', 'Every project, its owner and progress'],
+  'pm-my-tasks': ['checkSquare', 'Tasks given to you, by due date'],
+  'pm-settings': ['settings', 'Statuses, templates and reminders'],
 }
 
 /* ── Live counts (CRM) ─────────────────────────────────────────────────── */
@@ -157,8 +175,9 @@ export function SaveShortcutButton({ saved, onToggle, sectionLabel }) {
 const MODULE_DESC = {
   crm: 'Patients, leads and referrals',
   ops: 'Providers, staff and vendors',
-  mkt: 'Outreach and campaigns',
+  mkt: 'Campaigns, consent and outreach',
   tc: 'Hours, timesheets and payroll',
+  pm: 'Projects, tasks and templates',
 }
 
 /** Module mark: the module logo on a white tile. */

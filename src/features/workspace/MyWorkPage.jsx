@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
 import { useAuth } from '../../shared/auth/AuthContext'
-import { Alert, Avatar, Button, ConfirmModal, Loading, Modal, Pill, useAsync, useToast } from '../crm/ui'
+import { Alert, Avatar, Button, ConfirmModal, Loading, Modal, Pill, fmtDate, useAsync, useToast } from '../crm/ui'
+import { canOpen } from '../../shared/security/roles'
+import { pm } from '../projects/projectsApi'
 import { Chip, Hero, SelectField, StatTile, TextArea, TextField, relativeDay, useNewParam, useTeam } from './kit'
 import { PRIORITIES, TASK_STATUSES, todayIso, workspace } from './workspaceApi'
 
@@ -21,6 +24,10 @@ export default function MyWorkPage() {
   const [editing, setEditing] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [dragId, setDragId] = useState(null)
+
+  // Tasks given to me in the Projects module (only when the practice has it and my role can open it)
+  const projectsOn = canOpen(user?.role, user?.accessServices, 'projects')
+  const pmTasks = useAsync(() => (projectsOn ? pm.tasks({ mine: true, open: true }) : Promise.resolve([])), [projectsOn])
 
   useNewParam((params) => setEditing({ ...EMPTY, assigneeUserId: params.assignee || '' }))
 
@@ -114,6 +121,32 @@ export default function MyWorkPage() {
         />
         <Button type="submit" size="sm" disabled={!quick.trim()}>Add</Button>
       </form>
+
+      {projectsOn && (pmTasks.data || []).length > 0 && (
+        <section className="mb-4 rounded-[5px] border border-mist-200 bg-white">
+          <div className="flex items-center justify-between border-b border-mist-200 px-4 py-2.5">
+            <h2 className="m-0 text-[14px] font-semibold text-ink-950">
+              From Projects <span className="ml-1 text-[12.5px] font-medium text-mist-500">{pmTasks.data.length} open</span>
+            </h2>
+            <Link to="/app/projects/my-tasks" className="text-[12.5px] font-semibold text-brand-700 hover:underline">See all</Link>
+          </div>
+          <ul className="m-0 list-none divide-y divide-mist-100 p-0">
+            {pmTasks.data.slice(0, 5).map((t) => (
+              <li key={t.id}>
+                <Link to={`/app/projects/${t.projectId}?task=${t.id}`} className="flex items-center gap-3 px-4 py-2.5 no-underline hover:bg-mist-25">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-semibold text-ink-950">{t.title}</span>
+                    <span className="block truncate text-[12px] text-mist-600">{t.projectName} · {t.statusName}</span>
+                  </span>
+                  <span className={`whitespace-nowrap text-[12px] ${t.overdue ? 'font-semibold text-danger-600' : 'text-mist-600'}`}>
+                    {t.dueDate ? fmtDate(t.dueDate) : 'No due date'}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">

@@ -25,16 +25,16 @@ export const ROLE_META = {
  */
 const CRM_PAGES = ['crmdash', 'calls', 'patients', 'recalls', 'referrals', 'opportunities', 'appointments', 'crmtasks']
 const OPS_ALL = ['creds', 'staff', 'vendors', 'docvault', 'resources', 'training', 'inventory']
-const MKT_ALL = ['leads', 'cms', 'email', 'social', 'agents']
+const MKT_ALL = ['leads', 'cms', 'email', 'reviews', 'social', 'agents']
 const ALWAYS = ['dash', 'inbox']
 const OWNER_ADMIN_ONLY = ['settings', 'billing', 'team', 'access', 'setup', 'voip', 'mail', 'mobile', 'brand']
-const EVERYTHING = [...CRM_PAGES, ...OPS_ALL, ...MKT_ALL, 'timeclock', 'tcadmin', 'crmadmin']
-const BASIC = ['resources', 'training', 'inventory', 'timeclock']
+const EVERYTHING = [...CRM_PAGES, ...OPS_ALL, ...MKT_ALL, 'timeclock', 'tcadmin', 'crmadmin', 'mktadmin', 'projects', 'pmadmin']
+const BASIC = ['resources', 'training', 'inventory', 'timeclock', 'projects']
 const PERMS = {
   OWNER: [...ALWAYS, ...EVERYTHING, ...OWNER_ADMIN_ONLY],
   ADMIN: [...ALWAYS, ...EVERYTHING, ...OWNER_ADMIN_ONLY],
-  MANAGER: [...ALWAYS, ...CRM_PAGES, ...OPS_ALL, ...MKT_ALL, 'timeclock', 'tcadmin', 'crmadmin'],
-  FRONT: [...ALWAYS, ...CRM_PAGES, ...BASIC],
+  MANAGER: [...ALWAYS, ...CRM_PAGES, ...OPS_ALL, ...MKT_ALL, 'timeclock', 'tcadmin', 'crmadmin', 'mktadmin', 'projects', 'pmadmin'],
+  FRONT: [...ALWAYS, ...CRM_PAGES, 'reviews', ...BASIC],
   CLINICAL: [...ALWAYS, ...CRM_PAGES, ...BASIC],
   PROVIDER: [...ALWAYS, ...CRM_PAGES, ...BASIC],
   BILLING: [...ALWAYS, ...BASIC],
@@ -46,9 +46,12 @@ const PERMS = {
 /* Practice settings from the server: the signed-in role's list, and (for owner/admin screens) every role's. */
 let sessionPerms = null
 let practicePerms = null
+/* The signed-in owner doesn't track their own time (Time Clock setting): hide the "own time" pages. */
+let ownTimeOff = false
 
 /** Called by AuthContext with /auth/me: what the signed-in person's role may use. */
-export function setSessionPermissions(role, permissions) {
+export function setSessionPermissions(role, permissions, tracksOwnTime = true) {
+  ownTimeOff = tracksOwnTime === false
   sessionPerms = role && Array.isArray(permissions) && permissions.length ? { role: normalizeRole(role), set: new Set(permissions) } : null
 }
 
@@ -114,6 +117,8 @@ const FEATURE_SERVICE = {
   training: 'ops',
   timeclock: 'tc',
   tcadmin: 'tc',
+  projects: 'pm',
+  pmadmin: 'pm',
   inventory: 'ops',
   patients: 'crm',
   noshows: 'crm',
@@ -122,6 +127,8 @@ const FEATURE_SERVICE = {
   cms: 'mkt',
   email: 'mkt',
   social: 'mkt',
+  reviews: 'mkt',
+  mktadmin: 'mkt',
   agents: 'mkt',
   setup: null,
   voip: null,
@@ -143,13 +150,13 @@ function normalizeEnabledServices(enabledServices) {
 function resolveEnabledServices(enabledServices) {
   const normalized = normalizeEnabledServices(enabledServices)
   if (enabledServices == null && normalized.length === 0) {
-    return ['crm', 'ops', 'mkt', 'tc']
+    return ['crm', 'ops', 'mkt', 'tc', 'pm']
   }
   return normalized
 }
 
 /**
- * Module catalog — the four products a practice can pick at signup.
+ * Module catalog — the five products a practice can pick at signup.
  * The sidebar, home dashboard and the Apps & modules page all read from here,
  * so a module the practice did not choose never shows up anywhere.
  */
@@ -179,10 +186,10 @@ export const MODULES = [
     name: 'Marketing',
     fullName: 'Digital marketing',
     icon: 'megaphone',
-    home: '/app/provider-leads',
+    home: '/app/marketing',
     accent: '#D69508',
-    tagline: 'Provider outreach, email campaigns, social posts and AI agents.',
-    features: ['CMS provider search', 'Email campaigns', 'Social scheduling', 'AI outreach agents'],
+    tagline: 'Text and email campaigns with consent built in, reviews, provider outreach and social posts.',
+    features: ['Consent and opt-out tracking', 'Text and email campaigns', 'Review requests', 'NPI provider search'],
   },
   {
     id: 'tc',
@@ -194,6 +201,16 @@ export const MODULES = [
     tagline: 'Clock in/out, timesheets, PTO and payroll export.',
     features: ['Web & mobile punch', 'Timesheet approval', 'PTO requests', 'Payroll export'],
   },
+  {
+    id: 'pm',
+    name: 'Projects',
+    fullName: 'Projects',
+    icon: 'board',
+    home: '/app/projects',
+    accent: '#4F7FD8',
+    tagline: 'Plan work as tasks: give each one to someone, set dates and move it along a board.',
+    features: ['Board and list views', 'Ready-made practice templates', 'Checklists and comments', 'Due date reminders'],
+  },
 ]
 
 export const MODULE_BY_ID = Object.fromEntries(MODULES.map((m) => [m.id, m]))
@@ -204,6 +221,7 @@ export const SECTION_MODULE = {
   Operations: 'ops',
   'Marketing & outreach': 'mkt',
   'Time clock': 'tc',
+  Projects: 'pm',
 }
 
 /** Module ids this practice turned on (falls back to all only when the server sent nothing). */
@@ -296,25 +314,42 @@ export const NAV_SECTIONS = [
   {
     title: 'Marketing & outreach',
     items: [
-      { id: 'leads', label: 'Provider leads', to: '/app/provider-leads', perm: 'leads', service: 'mkt' },
-      { id: 'cms', label: 'CMS provider search', to: '/app/cms-search', perm: 'cms', service: 'mkt' },
-      { id: 'email', label: 'Email campaigns', to: '/app/email-campaigns', perm: 'email', service: 'mkt' },
+      { id: 'mkt-overview', label: 'Marketing overview', to: '/app/marketing', perm: 'email', service: 'mkt' },
+      { id: 'email', label: 'Campaigns', to: '/app/email-campaigns', perm: 'email', service: 'mkt' },
+      { id: 'mkt-automations', label: 'Automations', to: '/app/marketing/automations', perm: 'email', service: 'mkt' },
+      { id: 'mkt-audiences', label: 'Audiences & templates', to: '/app/marketing/audiences', perm: 'email', service: 'mkt' },
+      { id: 'mkt-consent', label: 'Consent & opt-outs', to: '/app/marketing/consent', perm: 'email', service: 'mkt' },
+      { id: 'mkt-reviews', label: 'Reviews', to: '/app/marketing/reviews', perm: 'reviews', service: 'mkt' },
+      { id: 'leads', label: 'Provider outreach', to: '/app/provider-leads', perm: 'leads', service: 'mkt' },
+      { id: 'cms', label: 'Find providers', to: '/app/cms-search', perm: 'cms', service: 'mkt' },
       { id: 'social', label: 'Social posts', to: '/app/social', perm: 'social', service: 'mkt' },
       { id: 'agents', label: 'AI agents', to: '/app/agents', perm: 'agents', service: 'mkt' },
+      { id: 'mkt-settings', label: 'Marketing settings', to: '/app/marketing/settings', perm: 'mktadmin', service: 'mkt' },
     ],
   },
   {
     title: 'Time clock',
     items: [
-      { id: 'timeclock', label: 'Clock in & out', to: '/app/timeclock', perm: 'timeclock', service: 'tc' },
-      { id: 'tc-timesheet', label: 'My timesheet', to: '/app/timeclock/timesheet', perm: 'timeclock', service: 'tc' },
+      { id: 'timeclock', label: 'Clock in & out', to: '/app/timeclock', perm: 'timeclock', service: 'tc', ownTime: true },
+      { id: 'tc-timesheet', label: 'My timesheet', to: '/app/timeclock/timesheet', perm: 'timeclock', service: 'tc', ownTime: true },
       { id: 'tc-timeoff', label: 'Time off', to: '/app/timeclock/time-off', perm: 'timeclock', service: 'tc' },
       { id: 'tc-schedule', label: 'Schedule', to: '/app/timeclock/schedule', perm: 'timeclock', service: 'tc' },
+      { id: 'tc-attendance', label: 'My attendance', to: '/app/timeclock/attendance', perm: 'timeclock', service: 'tc', ownTime: true },
       { id: 'tc-team', label: "Who's working", to: '/app/timeclock/team', perm: 'tcadmin', service: 'tc' },
+      { id: 'tc-attendance-team', label: 'Attendance', to: '/app/timeclock/attendance/team', perm: 'tcadmin', service: 'tc' },
       { id: 'tc-approvals', label: 'Timesheet approvals', to: '/app/timeclock/approvals', perm: 'tcadmin', service: 'tc' },
-      { id: 'tc-payroll', label: 'Payroll export', to: '/app/timeclock/payroll', perm: 'tcadmin', service: 'tc' },
+      { id: 'tc-policies', label: 'Time off policies', to: '/app/timeclock/time-off-policies', perm: 'tcadmin', service: 'tc' },
+      { id: 'tc-payroll', label: 'Payroll', to: '/app/timeclock/payroll', perm: 'tcadmin', service: 'tc' },
       { id: 'tc-payrates', label: 'Pay rates', to: '/app/timeclock/pay-rates', perm: 'tcadmin', service: 'tc' },
       { id: 'tc-settings', label: 'Time clock settings', to: '/app/timeclock/settings', perm: 'tcadmin', service: 'tc' },
+    ],
+  },
+  {
+    title: 'Projects',
+    items: [
+      { id: 'pm-projects', label: 'Projects', to: '/app/projects', perm: 'projects', service: 'pm' },
+      { id: 'pm-my-tasks', label: 'My tasks', to: '/app/projects/my-tasks', perm: 'projects', service: 'pm' },
+      { id: 'pm-settings', label: 'Customize', to: '/app/projects/settings', perm: 'pmadmin', service: 'pm' },
     ],
   },
 ]
@@ -339,6 +374,11 @@ export function permissionsFor(role) {
   return new Set(PERMS[r] || PERMS.MEMBER)
 }
 
+/** An owner whose practice doesn't track the owner's time: no clock-in, own timesheet or own attendance. */
+export function hidesOwnTime(role) {
+  return ownTimeOff && normalizeRole(role) === 'OWNER'
+}
+
 export function navForRole(role, enabledServices = []) {
   const perms = permissionsFor(role)
   const allowed = new Set(resolveEnabledServices(enabledServices))
@@ -347,6 +387,7 @@ export function navForRole(role, enabledServices = []) {
     ...section,
     items: section.items.filter((item) => {
       if (!perms.has(item.perm)) return false
+      if (item.ownTime && hidesOwnTime(role)) return false
       const required = FEATURE_SERVICE[item.perm] ?? item.service ?? null
       return required == null || allowed.has(required)
     }),
@@ -496,6 +537,7 @@ const EXTRA_PATHS = [
   ['/app/staff/', 'staff'],
   ['/app/vendors/', 'vendors'],
   ['/app/timeclock/', 'timeclock'],
+  ['/app/projects/', 'projects'],
   ['/app/billing', 'billing'],
   ['/app/modules', 'settings'],
   ['/app/setup', 'setup'],

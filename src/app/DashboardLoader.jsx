@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { LogoCRM, LogoMarketing, LogoOps, LogoTimeClock } from '../shared/ui/ModuleLogos'
+import { LogoCRM, LogoMarketing, LogoOps, LogoProjects, LogoTimeClock } from '../shared/ui/ModuleLogos'
 
 /*
  * First-dashboard loader ("dashboard builder"), shown once right after signup over the real,
@@ -48,8 +48,13 @@ const BUILD = {
     page: [['kpi', 4], ['kpi', 4], ['kpi', 4], ['donut', 4], ['bars', 8]],
     lines: ['Setting up clock in and clock out', 'Creating timesheets and time off', 'Preparing approvals and payroll export'],
   },
+  pm: {
+    name: 'Projects', full: 'Projects', Icon: LogoProjects, nav: [2, 1],
+    page: [['kpi', 4], ['kpi', 4], ['kpi', 4], ['table', 12]],
+    lines: ['Setting up projects and the task board', 'Adding practice templates', 'Preparing reminders and My tasks'],
+  },
 }
-const ORDER = ['crm', 'ops', 'mkt', 'tc']
+const ORDER = ['crm', 'ops', 'mkt', 'tc', 'pm']
 
 /* ── Skeleton pieces ─────────────────────────────────────────────────── */
 // `fly` marks an element that enters from outside the screen; data-from picks the edge.

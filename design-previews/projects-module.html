@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Projects module – simple mockup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --brand-50:#EDFBFC;--brand-500:#22A8AF;--brand-600:#1E8E94;--brand-700:#187279;
+    --ink-900:#1B1F4B;--ink-950:#11143A;
+    --mist-25:#FAFBFE;--mist-50:#F4F5FA;--mist-100:#ECEEF6;--mist-200:#DEE1EE;--mist-300:#C6CADF;--mist-400:#9DA2C0;--mist-500:#727799;--mist-600:#5A5F85;--mist-700:#464A6E;
+    --green-bg:#E8F7EF;--green:#1F8A4C;--amber-bg:#FFF4E0;--amber:#B26A00;--red-bg:#FDECEC;--red:#C2382F;--blue-bg:#EAF1FD;--blue:#2F5FC4;--violet-bg:#F1ECFD;--violet:#6A44C2;--gray-bg:#F1F2F7;--gray:#727799;
+    --r:5px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Figtree,"Segoe UI",system-ui,sans-serif;background:var(--mist-50);color:var(--ink-900);font-size:14px}
+  button{font-family:inherit;cursor:pointer}
+
+  .mock{position:sticky;top:0;z-index:30;display:flex;gap:6px;align-items:center;background:var(--ink-950);color:#fff;padding:8px 16px;font-size:12.5px;flex-wrap:wrap}
+  .mock b{margin-right:6px;opacity:.8}
+  .mock button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:var(--r);padding:4px 10px;font-size:12.5px}
+  .mock button.on{background:#fff;color:var(--ink-950);border-color:#fff;font-weight:600}
+  .mock .sp{margin-left:auto;display:flex;gap:6px;align-items:center}
+
+  .shell{display:flex;min-height:calc(100vh - 42px)}
+  .side{width:210px;background:#fff;border-right:1px solid var(--mist-200);padding:16px 10px;flex-shrink:0}
+  .logo{font-family:Poppins;font-weight:600;font-size:18px;color:var(--ink-950);padding:4px 10px 16px}
+  .nav a{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:var(--r);color:var(--mist-700);text-decoration:none;font-size:13.5px;margin-bottom:2px;cursor:pointer}
+  .nav a:hover{background:var(--mist-50)}
+  .nav a.on{background:var(--mist-100);color:var(--ink-950);font-weight:600}
+  .nav a .c{font-size:11.5px;color:var(--mist-500);font-weight:500}
+  .nav .sub a{padding-left:22px;font-size:13px}
+  .nav .grp{font-size:12px;color:var(--mist-500);padding:14px 10px 6px;font-weight:600}
+  .nav .off{display:none}
+  main{flex:1;padding:24px 32px 80px;min-width:0}
+  .screen{display:none}.screen.on{display:block}
+
+  .hdr{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+  h1{margin:0;font-family:Poppins;font-weight:500;font-size:24px;letter-spacing:-.02em;color:var(--ink-950)}
+  h2{margin:0 0 4px;font-family:Poppins;font-weight:500;font-size:17px;color:var(--ink-950)}
+  .sub{margin:4px 0 0;color:var(--mist-600);font-size:13.5px}
+  .back{display:inline-block;font-size:12.5px;color:var(--mist-600);margin-bottom:6px;cursor:pointer}
+  .back:hover{color:var(--brand-700)}
+  .btn{border:1px solid transparent;border-radius:var(--r);padding:8px 14px;font-size:13px;font-weight:600;background:var(--brand-600);color:#fff;white-space:nowrap}
+  .btn:hover{background:var(--brand-700)}
+  .btn.sec{background:#fff;color:var(--ink-900);border-color:var(--mist-300)}
+  .btn.sec:hover{background:var(--mist-50)}
+  .btn.ghost{background:transparent;color:var(--brand-700);padding:6px 8px}
+  .btn.ghost:hover{background:var(--brand-50)}
+  .btn.danger{background:#fff;color:var(--red);border-color:#F3C3BF}
+  .btn.sm{padding:5px 10px;font-size:12.5px}
+  .row{display:flex;gap:8px;align-items:center}
+  .grow{flex:1}
+
+  .toolbar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  .search{border:1px solid var(--mist-300);border-radius:var(--r);padding:7px 10px;font-size:13px;width:220px;background:#fff;font-family:inherit}
+  .sel{border:1px solid var(--mist-300);border-radius:var(--r);padding:7px 10px;font-size:13px;background:#fff;font-family:inherit;color:var(--ink-900)}
+  .seg{display:flex;border:1px solid var(--mist-300);border-radius:var(--r);overflow:hidden}
+  .seg button{border:0;background:#fff;padding:6px 14px;font-size:13px;color:var(--mist-700)}
+  .seg button.on{background:var(--mist-100);color:var(--ink-950);font-weight:600}
+
+  .tbl{background:#fff;border:1px solid var(--mist-200);border-radius:var(--r);overflow:hidden}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{background:var(--mist-25);text-align:left;font-weight:600;color:var(--mist-600);font-size:12px;padding:9px 12px;border-bottom:1px solid var(--mist-200);border-right:1px solid var(--mist-100);white-space:nowrap}
+  td{padding:9px 12px;border-bottom:1px solid var(--mist-100);border-right:1px solid var(--mist-100);vertical-align:middle;white-space:nowrap}
+  td.wrap{white-space:normal}
+  tr:last-child td{border-bottom:0}
+  th:last-child,td:last-child{border-right:0}
+  tbody tr.click{cursor:pointer}
+  tbody tr.click:hover td{background:var(--mist-25)}
+  .tone{box-shadow:inset 0 0 0 3px #fff,inset 7px 0 0 0 var(--acc);padding-left:16px;background:var(--bg)!important;font-weight:600;color:var(--fg)}
+  .t-green{--acc:#3DB36F;--bg:var(--green-bg);--fg:var(--green)}
+  .t-amber{--acc:#F0A530;--bg:var(--amber-bg);--fg:var(--amber)}
+  .t-red{--acc:#E5605A;--bg:var(--red-bg);--fg:var(--red)}
+  .t-blue{--acc:#5B8BEA;--bg:var(--blue-bg);--fg:var(--blue)}
+  .t-violet{--acc:#9272E0;--bg:var(--violet-bg);--fg:var(--violet)}
+  .t-gray{--acc:var(--mist-400);--bg:var(--gray-bg);--fg:var(--gray)}
+  .pill{display:inline-block;font-size:11.5px;font-weight:600;border-radius:var(--r);padding:2px 8px;background:var(--bg);color:var(--fg);white-space:nowrap}
+  .person{display:flex;align-items:center;gap:8px}
+  .av{width:24px;height:24px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:10px;flex-shrink:0}
+  .av.none{background:#fff!important;border:1.5px dashed var(--mist-300);color:var(--mist-500)!important}
+  .nm{font-weight:600;color:var(--ink-950)}
+  .muted{color:var(--mist-500)}
+  .small{font-size:12px}
+  .over{color:var(--red);font-weight:600}
+  .prog{display:flex;align-items:center;gap:8px;min-width:140px}
+  .prog .bar{flex:1;height:6px;border-radius:999px;background:var(--mist-100);overflow:hidden}
+  .prog .bar i{display:block;height:100%;background:var(--brand-500)}
+  .prog span{font-size:12px;color:var(--mist-600)}
+
+  /* board */
+  .board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;align-items:start;overflow-x:auto;padding-bottom:6px}
+  .col{background:var(--mist-100);border-radius:var(--r);padding:8px;min-height:240px}
+  .col.drop{outline:2px dashed var(--brand-500);outline-offset:-2px}
+  .chead{display:flex;align-items:center;gap:8px;padding:4px 4px 8px;font-size:13px}
+  .chead b{color:var(--ink-950)}
+  .chead .dot{width:8px;height:8px;border-radius:999px;background:var(--acc)}
+  .chead .n{color:var(--mist-500);font-size:12px}
+  .card{background:#fff;border:1px solid var(--mist-200);border-radius:var(--r);padding:10px;margin-bottom:8px;cursor:grab}
+  .card:hover{border-color:var(--mist-300)}
+  .card.dragging{opacity:.4}
+  .card .t{font-weight:600;color:var(--ink-950);font-size:13px;margin-bottom:8px;line-height:1.35}
+  .card .b{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mist-600)}
+  .card .b .av{margin-left:auto}
+  .addcard{display:block;width:100%;text-align:left;background:none;border:0;color:var(--mist-600);font-size:12.5px;padding:6px 4px;border-radius:var(--r)}
+  .addcard:hover{background:var(--mist-200);color:var(--ink-950)}
+
+  /* modal */
+  .scrim{position:fixed;inset:0;background:rgba(17,20,58,.28);display:none;z-index:40}
+  .scrim.show{display:block}
+  .modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:620px;max-width:calc(100vw - 32px);max-height:calc(100vh - 60px);background:#fff;border:1px solid var(--mist-200);border-radius:var(--r);z-index:41;display:none;flex-direction:column}
+  .modal.show{display:flex}
+  .mh{padding:16px 20px;border-bottom:1px solid var(--mist-200);display:flex;align-items:center;gap:10px}
+  .mh h2{margin:0}
+  .close{margin-left:auto;background:none;border:0;font-size:22px;color:var(--mist-500);line-height:1}
+  .mb{padding:18px 20px;overflow:auto}
+  .mf{border-top:1px solid var(--mist-200);padding:12px 20px;display:flex;gap:8px;align-items:center}
+  .field{display:block;font-size:12.5px;font-weight:600;color:var(--ink-900);margin-bottom:14px}
+  .field input,.field select,.field textarea{display:block;width:100%;margin-top:5px;border:1px solid var(--mist-300);border-radius:var(--r);padding:8px 10px;font-size:13px;font-family:inherit;background:#fff;color:var(--ink-900);font-weight:400}
+  .field textarea{min-height:70px;resize:vertical}
+  .field small{display:block;font-weight:400;color:var(--mist-500);margin-top:4px;font-size:11.5px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .more{border-top:1px solid var(--mist-100);padding-top:12px;margin-top:4px}
+  .lbl{font-size:12.5px;font-weight:600;color:var(--ink-900);margin:0 0 6px}
+  .check{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--mist-200);border-top:0;font-size:13px}
+  .check:first-child{border-top:1px solid var(--mist-200);border-radius:var(--r) var(--r) 0 0}
+  .check:last-child{border-radius:0 0 var(--r) var(--r)}
+  .check.isdone span{color:var(--mist-500);text-decoration:line-through}
+  .cmt{font-size:13px;margin:10px 0;color:var(--mist-700)}
+  .cmt b{color:var(--ink-950)}
+  .cmt .muted{font-size:12px;margin-left:6px}
+  input[type=checkbox]{accent-color:var(--brand-600);width:15px;height:15px}
+
+  /* settings */
+  .card2{background:#fff;border:1px solid var(--mist-200);border-radius:var(--r);padding:18px 20px;margin-bottom:16px}
+  .strow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--mist-100)}
+  .strow:last-child{border-bottom:0}
+  .strow input[type=text]{border:1px solid var(--mist-300);border-radius:var(--r);padding:6px 10px;font-size:13px;font-family:inherit;width:220px}
+  .swatch{display:flex;gap:4px}
+  .swatch i{width:18px;height:18px;border-radius:999px;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1px var(--mist-200)}
+  .swatch i.on{box-shadow:0 0 0 2px var(--ink-900)}
+  .arrow{background:#fff;border:1px solid var(--mist-200);border-radius:var(--r);width:26px;height:26px;color:var(--mist-600)}
+  .toggle{position:relative;width:34px;height:20px;border-radius:999px;background:var(--mist-300);border:0;flex-shrink:0}
+  .toggle::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:999px;background:#fff;transition:left .15s}
+  .toggle.on{background:var(--brand-600)}
+  .toggle.on::after{left:16px}
+  .hint{font-size:12px;color:var(--mist-500)}
+
+  /* modules */
+  .mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:22px}
+  .mod{background:#fff;border:1px solid var(--mist-200);border-radius:var(--r);padding:14px 16px}
+  .mod.dim{background:var(--mist-25)}
+  .mod .row b{font-size:14.5px;color:var(--ink-950)}
+  .mod p{margin:6px 0 0;font-size:12.5px;color:var(--mist-600);line-height:1.5}
+  .link-tbl td{white-space:normal;vertical-align:top}
+  .link-tbl td:first-child{white-space:nowrap;font-weight:600;color:var(--ink-950)}
+  .needs{font-size:11.5px;color:var(--mist-500)}
+  tr.inactive td{color:var(--mist-400)}
+  tr.inactive td:first-child{color:var(--mist-400)}
+</style>
+</head>
+<body>
+
+<div class="mock">
+  <b>Mockup</b>
+  <button data-go="projects" class="on">1 · Projects</button>
+  <button data-go="board">2 · Project board</button>
+  <button data-go="task">3 · Add / edit task</button>
+  <button data-go="mytasks">4 · My tasks</button>
+  <button data-go="settings">5 · Customize</button>
+  <button data-go="modules">6 · Modules alone or together</button>
+  <span class="sp">Practice has:
+    <button data-plan="all" class="on">All 5 modules</button>
+    <button data-plan="pm">Projects only</button>
+  </span>
+</div>
+
+<div class="shell">
+  <aside class="side">
+    <div class="logo">Utessa</div>
+    <div class="nav" id="nav">
+      <a data-nav="home">Home</a>
+      <a class="m-other">CRM</a>
+      <a class="m-other">Operations</a>
+      <a class="m-other">Marketing</a>
+      <a class="m-other">Time Clock</a>
+      <a data-nav="projects" data-go="projects" class="on">Projects</a>
+      <div class="sub">
+        <a data-nav="mytasks" data-go="mytasks">My tasks <span class="c" id="myCount">4</span></a>
+        <a data-nav="projects2" data-go="projects">All projects <span class="c">5</span></a>
+        <a data-nav="settings" data-go="settings">Customize</a>
+      </div>
+      <div class="grp">Workspace</div>
+      <a>Calendar</a>
+      <a>Team</a>
+      <a data-go="modules" data-nav="modules">Apps & modules</a>
+    </div>
+  </aside>
+
+  <main>
+    <!-- 1 PROJECTS -->
+    <section class="screen on" id="s-projects">
+      <div class="hdr">
+        <div><h1>Projects</h1><p class="sub">5 projects · 3 tasks are late</p></div>
+        <button class="btn" data-open="project">New project</button>
+      </div>
+      <div class="toolbar">
+        <input class="search" placeholder="Search projects" />
+        <select class="sel"><option>Active</option><option>Completed</option><option>All</option></select>
+        <span class="grow"></span>
+        <div class="seg"><button class="on">All</button><button>My projects</button></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Project</th><th>Owner</th><th>Start</th><th>End</th><th>Progress</th><th>Late tasks</th></tr></thead>
+        <tbody id="projRows"></tbody>
+      </table></div>
+    </section>
+
+    <!-- 2 BOARD / LIST -->
+    <section class="screen" id="s-board">
+      <span class="back" data-go="projects">← All projects</span>
+      <div class="hdr">
+        <div><h1>Open the Westside clinic</h1><p class="sub">Owner Sarah Khan · Jan 4 – Mar 31, 2027</p></div>
+        <div class="row">
+          <button class="btn sec" data-open="project">Edit project</button>
+          <button class="btn" data-newtask>Add task</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="seg" id="viewSeg"><button class="on" data-view="board">Board</button><button data-view="list">List</button></div>
+        <input class="search" placeholder="Search tasks" id="q" />
+        <select class="sel" id="fWho"><option value="">Anyone</option><option value="me">Assigned to me</option></select>
+        <span class="grow"></span>
+        <span class="hint">Drag a card to change its status</span>
+      </div>
+      <div id="v-board"><div class="board" id="board"></div></div>
+      <div id="v-list" style="display:none"><div class="tbl"><table>
+        <thead><tr><th>Task</th><th>Assigned to</th><th>Status</th><th>Start</th><th>End</th><th>Priority</th></tr></thead>
+        <tbody id="listRows"></tbody>
+      </table></div></div>
+    </section>
+
+    <!-- 4 MY TASKS -->
+    <section class="screen" id="s-mytasks">
+      <div class="hdr">
+        <div><h1>My tasks</h1><p class="sub">Tasks assigned to you, from every project</p></div>
+        <button class="btn" data-newtask>Add task</button>
+      </div>
+      <div class="toolbar">
+        <div class="seg"><button class="on">Open</button><button>Done</button></div>
+        <select class="sel"><option>All projects</option><option>Open the Westside clinic</option></select>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Task</th><th>Project</th><th>Status</th><th>Start</th><th>End</th></tr></thead>
+        <tbody id="myRows"></tbody>
+      </table></div>
+    </section>
+
+    <!-- 5 CUSTOMIZE -->
+    <section class="screen" id="s-settings">
+      <div class="hdr"><div><h1>Customize projects</h1><p class="sub">For the whole practice. Owner and admin only.</p></div></div>
+      <div class="card2">
+        <h2>Task statuses</h2>
+        <p class="hint" style="margin:0 0 10px">These are the board columns. Rename, recolour, reorder or add your own. “Done” always means finished.</p>
+        <div id="statusRows"></div>
+        <div class="row" style="margin-top:10px"><button class="btn sec sm" id="addStatus">Add status</button></div>
+      </div>
+      <div class="card2">
+        <h2>Task form</h2>
+        <p class="hint" style="margin:0 0 10px">Title, assigned to, status, start and end date are always on the form. Turn the extras on or off.</p>
+        <div id="fieldRows"></div>
+      </div>
+      <div class="card2">
+        <h2>Reminders</h2>
+        <div class="strow"><button class="toggle on" data-tg></button><span class="grow">Email and bell alert when a task is assigned to someone</span></div>
+        <div class="strow"><button class="toggle on" data-tg></button><span class="grow">Remind the person one day before the end date</span></div>
+        <div class="strow"><button class="toggle on" data-tg></button><span class="grow">Alert the person and the project owner when a task is late</span></div>
+      </div>
+      <div class="card2">
+        <h2>Who can do what</h2>
+        <p class="hint" style="margin:0">Set on Team › Roles and permissions, like every other module: <b>Projects</b> (work on tasks) and <b>Manage projects</b> (create, edit and delete projects, customize).</p>
+      </div>
+    </section>
+
+    <!-- 6 MODULES -->
+    <section class="screen" id="s-modules">
+      <div class="hdr"><div><h1>Apps & modules</h1><p class="sub">Each module is its own product. Buy one, or combine them. Turned-on modules connect by themselves.</p></div></div>
+      <div class="mods" id="mods"></div>
+      <h2>What connects when modules are combined</h2>
+      <p class="hint" style="margin:0 0 10px">A connection only shows when both modules are on. With one module, nothing is missing and nothing is broken.</p>
+      <div class="tbl"><table class="link-tbl">
+        <thead><tr><th>Modules</th><th>What you get</th></tr></thead>
+        <tbody id="links"></tbody>
+      </table></div>
+      <h2 style="margin-top:22px">Always included, with any module</h2>
+      <div class="tbl"><table class="link-tbl"><tbody>
+        <tr><td>Home</td><td>Greeting, your tasks for today and alerts from the modules you have</td></tr>
+        <tr><td>Calendar</td><td>Your events, plus task end dates, shifts and appointments from your modules</td></tr>
+        <tr><td>Team</td><td>Invite people, roles and permissions</td></tr>
+        <tr><td>Alerts</td><td>One bell for every module</td></tr>
+      </tbody></table></div>
+    </section>
+  </main>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<!-- TASK FORM -->
+<div class="modal" id="m-task" role="dialog" aria-label="Task">
+  <div class="mh"><h2 id="tTitle">Add task</h2><button class="close" data-close>×</button></div>
+  <div class="mb">
+    <label class="field">Task name<input id="fName" placeholder="What needs to be done?" /></label>
+    <div class="grid2">
+      <label class="field">Assigned to<select id="fAssignee"></select><small id="awayNote"></small></label>
+      <label class="field">Status<select id="fStatus"></select></label>
+    </div>
+    <div class="grid2">
+      <label class="field">Start date<input id="fStart" type="date" /></label>
+      <label class="field">End date<input id="fEnd" type="date" /><small>Backlog tasks can have no dates</small></label>
+    </div>
+    <label class="field">Notes<textarea id="fNotes" placeholder="Details (optional)"></textarea></label>
+    <div class="more" id="extras">
+      <div class="grid2">
+        <label class="field" data-extra="priority">Priority<select id="fPri"><option>Normal</option><option>High</option><option>Low</option></select></label>
+        <label class="field" data-extra="project">Project<select><option>Open the Westside clinic</option><option>Credentialing: Dr. Imran Ali</option></select></label>
+      </div>
+      <div data-extra="checklist" style="margin-bottom:14px">
+        <div class="row" style="justify-content:space-between"><p class="lbl">Checklist</p><button class="btn ghost sm" id="addCheck">Add item</button></div>
+        <div id="checks"></div>
+      </div>
+      <div data-extra="files" style="margin-bottom:14px">
+        <div class="row" style="justify-content:space-between"><p class="lbl">Files</p><button class="btn ghost sm">Upload</button></div>
+        <p class="hint" style="margin:0">ISP contract – Westside.pdf</p>
+      </div>
+      <div data-extra="comments" id="cmtBlock">
+        <p class="lbl">Comments</p>
+        <div class="cmt"><b>Sarah Khan</b><span class="muted">Dec 3</span><br>Can the ISP install before the 18th?</div>
+        <div class="cmt"><b>David Chen</b><span class="muted">Dec 3</span><br>Booked for Dec 16.</div>
+        <label class="field" style="margin:0"><input placeholder="Write a comment. Type @ to mention someone." /></label>
+      </div>
+    </div>
+  </div>
+  <div class="mf"><button class="btn danger sm" id="delTask">Delete</button><span class="grow"></span><button class="btn sec" data-close>Cancel</button><button class="btn" id="saveTask">Save</button></div>
+</div>
+
+<!-- PROJECT FORM -->
+<div class="modal" id="m-project" role="dialog" aria-label="Project">
+  <div class="mh"><h2>New project</h2><button class="close" data-close>×</button></div>
+  <div class="mb">
+    <label class="field">Project name<input value="" placeholder="e.g. Open the Eastside clinic" /></label>
+    <div class="grid3">
+      <label class="field">Owner<select><option>Sarah Khan</option><option>Maria Lopez</option><option>David Chen</option></select></label>
+      <label class="field">Start date<input type="date" value="2027-01-04" /></label>
+      <label class="field">End date<input type="date" value="2027-03-31" /></label>
+    </div>
+    <label class="field">Start from<select><option>Empty project</option><option>Template: Open a new location (24 tasks)</option><option>Template: New provider credentialing (12 tasks)</option><option>Template: New staff onboarding (15 tasks)</option><option>Copy of: Open the Westside clinic</option></select><small>A template adds its tasks with dates counted from the start date</small></label>
+    <label class="field">Who can see it<select><option>Everyone with Projects access</option><option>Only people with tasks in it</option></select></label>
+  </div>
+  <div class="mf"><span class="grow"></span><button class="btn sec" data-close>Cancel</button><button class="btn" data-close>Create project</button></div>
+</div>
+
+<script>
+const P = {SK:['Sarah Khan','#E7E2FB','#5B3FB5'],ML:['Maria Lopez','#FDE7D8','#A2531C'],DC:['David Chen','#DDF0FB','#1E6FA8'],AN:['Aisha Noor','#DDF5E7','#1F7A47'],JR:['James Reed','#FBE3EA','#A33358']};
+const ME='SK';
+const av = k => k ? `<span class="av" title="${P[k][0]}" style="background:${P[k][1]};color:${P[k][2]}">${k}</span>` : `<span class="av none" title="Not assigned">?</span>`;
+const who = k => k ? `<span class="person">${av(k)}${P[k][0]}</span>` : `<span class="person">${av('')}<span class="muted">Not assigned</span></span>`;
+const COLORS = {gray:'#9DA2C0',blue:'#5B8BEA',violet:'#9272E0',amber:'#F0A530',green:'#3DB36F',red:'#E5605A'};
+
+let statuses = [
+  {id:'backlog',name:'Backlog',color:'gray'},
+  {id:'todo',name:'To do',color:'violet'},
+  {id:'prog',name:'In progress',color:'blue'},
+  {id:'done',name:'Done',color:'green',locked:true},
+];
+const fields = [['priority','Priority',true],['project','Move to another project',true],['checklist','Checklist',true],['files','Files',true],['comments','Comments and @mentions',true]];
+const today = '2026-12-10';
+let nextId = 20;
+let tasks = [
+  {id:1,name:'Sign the lease',a:'SK',s:'done',st:'2026-11-10',en:'2026-11-20',pri:'High'},
+  {id:2,name:'Set the opening budget',a:'DC',s:'done',st:'2026-11-15',en:'2026-11-22',pri:'Normal'},
+  {id:3,name:'Install network and phones',a:'DC',s:'prog',st:'2026-12-01',en:'2026-12-18',pri:'High'},
+  {id:4,name:'Order exam room equipment',a:'ML',s:'prog',st:'2026-11-25',en:'2026-12-08',pri:'High'},
+  {id:5,name:'Interview front desk candidates',a:'AN',s:'prog',st:'2026-12-05',en:'2026-12-15',pri:'Normal'},
+  {id:6,name:'Signage permit from the city',a:'SK',s:'todo',st:'2026-12-14',en:'2027-01-05',pri:'Low'},
+  {id:7,name:'Update CMS enrollment for the new address',a:'ML',s:'todo',st:'2026-12-20',en:'2027-01-10',pri:'High'},
+  {id:8,name:'Add the location to payer contracts',a:'SK',s:'todo',st:'2027-01-02',en:'2027-01-20',pri:'Normal'},
+  {id:9,name:'CLIA waiver',a:'',s:'backlog',st:'',en:'',pri:'Normal'},
+  {id:10,name:'Plan the opening day event',a:'',s:'backlog',st:'',en:'',pri:'Low'},
+  {id:11,name:'Week-one staff training',a:'AN',s:'backlog',st:'',en:'',pri:'Normal'},
+];
+const fmt = d => d ? new Date(d+'T00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}) : '—';
+const late = t => t.en && t.en < today && t.s!=='done';
+const stat = id => statuses.find(s=>s.id===id) || statuses[0];
+const tone = c => ({gray:'t-gray',blue:'t-blue',violet:'t-violet',amber:'t-amber',green:'t-green',red:'t-red'})[c];
+const priTone = p => p==='High'?'t-red':p==='Low'?'t-gray':'t-blue';
+
+function filtered(){
+  const q=document.getElementById('q').value.toLowerCase(), w=document.getElementById('fWho').value;
+  return tasks.filter(t=>(!q||t.name.toLowerCase().includes(q))&&(!w||t.a===ME));
+}
+function renderProjects(){
+  const d = tasks.filter(t=>t.s==='done').length, l = tasks.filter(late).length;
+  const rows = [
+    ['Open the Westside clinic','SK','Jan 4','Mar 31',d,tasks.length,l,true],
+    ['Credentialing: Dr. Imran Ali','ML','Dec 1','Jan 15',5,12,1],
+    ['Switch to new EHR','DC','Nov 15','Feb 28',9,30,1],
+    ['Onboard 3 front desk hires','ML','Dec 1','Dec 22',8,15,0],
+    ['2027 HIPAA risk assessment','SK','Jan 10','Apr 30',0,14,0],
+  ];
+  document.getElementById('projRows').innerHTML = rows.map(([n,o,s,e,dn,t,lt])=>`<tr class="click" data-go="board">
+    <td><span class="nm">${n}</span></td><td>${who(o)}</td><td>${s}</td><td>${e}</td>
+    <td><div class="prog"><div class="bar"><i style="width:${Math.round(dn/t*100)}%"></i></div><span>${dn} of ${t} done</span></div></td>
+    <td>${lt?`<span class="over">${lt}</span>`:'<span class="muted">—</span>'}</td></tr>`).join('');
+}
+function renderBoard(){
+  const ts = filtered();
+  document.getElementById('board').innerHTML = statuses.map(s=>{
+    const list = ts.filter(t=>t.s===s.id);
+    return `<div class="col" data-col="${s.id}">
+      <div class="chead"><span class="dot" style="--acc:${COLORS[s.color]}"></span><b>${s.name}</b><span class="n">${list.length}</span></div>
+      ${list.map(t=>`<div class="card" draggable="true" data-task="${t.id}">
+        <div class="t">${t.name}</div>
+        <div class="b">${t.en?`<span class="${late(t)?'over':''}">${fmt(t.st)} – ${fmt(t.en)}${late(t)?' · late':''}</span>`:'<span class="muted">No dates</span>'}${av(t.a)}</div>
+      </div>`).join('')}
+      <button class="addcard" data-newtask="${s.id}">+ Add task</button>
+    </div>`;}).join('');
+  document.getElementById('listRows').innerHTML = statuses.flatMap(s=>ts.filter(t=>t.s===s.id)).map(t=>`<tr class="click" data-task="${t.id}">
+    <td class="wrap"><span class="nm">${t.name}</span></td><td>${who(t.a)}</td><td class="tone ${tone(stat(t.s).color)}">${stat(t.s).name}</td>
+    <td>${fmt(t.st)}</td><td class="${late(t)?'over':''}">${fmt(t.en)}${late(t)?' · late':''}</td><td class="tone ${priTone(t.pri)}">${t.pri}</td></tr>`).join('');
+  const mine = tasks.filter(t=>t.a===ME && t.s!=='done');
+  document.getElementById('myCount').textContent = mine.length;
+  document.getElementById('myRows').innerHTML = mine.map(t=>`<tr class="click" data-task="${t.id}">
+    <td class="wrap"><span class="nm">${t.name}</span></td><td class="muted">Open the Westside clinic</td><td class="tone ${tone(stat(t.s).color)}">${stat(t.s).name}</td>
+    <td>${fmt(t.st)}</td><td class="${late(t)?'over':''}">${fmt(t.en)}</td></tr>`).join('');
+  renderProjects();
+}
+
+// task form
+let editing = null;
+const checks = [['Order firewall',1],['Book ISP install',1],['Run cable to exam rooms',0]];
+function renderChecks(){ document.getElementById('checks').innerHTML = checks.map(([n,d],i)=>`<div class="check ${d?'isdone':''}"><input type="checkbox" data-chk="${i}" ${d?'checked':''}><span>${n}</span></div>`).join(''); }
+function openTask(id, status){
+  editing = id ? tasks.find(t=>t.id===id) : null;
+  const t = editing || {name:'',a:'',s:status||'todo',st:'',en:'',pri:'Normal'};
+  document.getElementById('tTitle').textContent = editing ? 'Edit task' : 'Add task';
+  document.getElementById('fName').value = t.name;
+  document.getElementById('fAssignee').innerHTML = `<option value="">Not assigned</option>`+Object.entries(P).map(([k,[n]])=>`<option value="${k}" ${k===t.a?'selected':''}>${n}</option>`).join('');
+  document.getElementById('fStatus').innerHTML = statuses.map(s=>`<option value="${s.id}" ${s.id===t.s?'selected':''}>${s.name}</option>`).join('');
+  document.getElementById('fStart').value = t.st; document.getElementById('fEnd').value = t.en;
+  document.getElementById('fPri').value = t.pri;
+  document.getElementById('delTask').style.visibility = editing?'visible':'hidden';
+  document.getElementById('cmtBlock').style.display = editing && fieldOn('comments') ? '' : 'none';
+  fields.forEach(([k,,on])=>document.querySelectorAll(`[data-extra="${k}"]`).forEach(el=>{ if(k!=='comments') el.style.display = on?'':'none'; }));
+  awayCheck(); renderChecks(); show('m-task');
+}
+const fieldOn = k => fields.find(f=>f[0]===k)[2];
+function awayCheck(){
+  const a = document.getElementById('fAssignee').value;
+  document.getElementById('awayNote').innerHTML = (a==='ML' && plan==='all') ? '<span style="color:#B26A00">Maria is on time off Dec 22 – 26 (from Time Clock)</span>' : '';
+}
+function saveTask(){
+  const v = {name:document.getElementById('fName').value.trim()||'New task',a:document.getElementById('fAssignee').value,s:document.getElementById('fStatus').value,st:document.getElementById('fStart').value,en:document.getElementById('fEnd').value,pri:document.getElementById('fPri').value};
+  if(editing) Object.assign(editing,v); else tasks.push({id:nextId++,...v});
+  closeAll(); renderBoard();
+}
+
+// customize
+function renderStatuses(){
+  document.getElementById('statusRows').innerHTML = statuses.map((s,i)=>`<div class="strow">
+    <button class="arrow" data-up="${i}" ${i===0?'disabled':''}>↑</button><button class="arrow" data-down="${i}" ${i===statuses.length-1?'disabled':''}>↓</button>
+    <input type="text" value="${s.name}" data-rename="${i}">
+    <span class="swatch">${Object.entries(COLORS).map(([c,h])=>`<i style="background:${h}" class="${s.color===c?'on':''}" data-color="${i}:${c}"></i>`).join('')}</span>
+    <span class="grow hint">${tasks.filter(t=>t.s===s.id).length} tasks</span>
+    ${s.locked?'<span class="hint">Always last step</span>':`<button class="btn ghost sm" data-delst="${i}">Remove</button>`}
+  </div>`).join('');
+}
+function renderFields(){
+  document.getElementById('fieldRows').innerHTML = fields.map(([k,n,on],i)=>`<div class="strow"><button class="toggle ${on?'on':''}" data-field="${i}"></button><span class="grow">${n}</span></div>`).join('');
+}
+
+// modules
+let plan = 'all';
+const MODS = [
+  ['Projects','Projects with a board and list, tasks with who, start and end date, My tasks.'],
+  ['CRM','Leads, patients, calls, referrals, appointments and follow-ups.'],
+  ['Operations','Providers, credentials, staff, vendors and the document vault.'],
+  ['Marketing','Text and email campaigns, reviews and provider outreach.'],
+  ['Time Clock','Clock in and out, timesheets, time off, schedule and payroll.'],
+];
+const LINKS = [
+  ['Projects + Time Clock','When you assign a task, you see if the person is off that day. Approved time off shows on their tasks.','tc'],
+  ['Projects + Operations','Start a project from a provider (credentialing) or a new staff member (onboarding). The project shows on their profile. Files can be saved to the document vault.','ops'],
+  ['Projects + CRM','Turn a CRM follow-up into a project task. Practice work only, no patient health details in tasks.','crm'],
+  ['Projects + Marketing','A campaign can have its own project for the work behind it.','mkt'],
+  ['CRM + Marketing','Campaigns use CRM patients and consent (already built).','x'],
+  ['Time Clock + Operations','Staff records and schedule rules share the same people (already built).','x'],
+];
+function renderModules(){
+  document.getElementById('mods').innerHTML = MODS.map(([n,d],i)=>{const on = plan==='all'||i===0; return `<div class="mod ${on?'':'dim'}">
+    <div class="row"><b>${n}</b><span class="grow"></span><span class="pill ${on?'t-green':'t-gray'}">${on?'On':'Off'}</span></div><p>${d}</p>
+    ${on?'':'<p><button class="btn sec sm">Add to plan</button></p>'}</div>`;}).join('');
+  document.getElementById('links').innerHTML = LINKS.map(([m,d,k])=>{const on = plan==='all'; return `<tr class="${on?'':'inactive'}"><td>${m}</td><td>${d}${on?'':' <span class="needs">— shows when both are on</span>'}</td></tr>`;}).join('');
+  document.querySelectorAll('.m-other').forEach(a=>a.classList.toggle('off',plan!=='all'));
+}
+
+// navigation
+function show(id){ document.getElementById('scrim').classList.add('show'); document.getElementById(id).classList.add('show'); }
+function closeAll(){ document.querySelectorAll('.modal,.scrim').forEach(e=>e.classList.remove('show')); }
+function go(w){
+  closeAll();
+  document.querySelectorAll('.mock [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===w));
+  const scr = w==='task'?'board':w;
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id==='s-'+scr));
+  const navKey = {projects:'projects2',board:'projects2',mytasks:'mytasks',settings:'settings',modules:'modules'}[scr];
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.nav===navKey||(a.dataset.nav==='projects'&&scr!=='modules')));
+  if(w==='task') openTask(3);
+  window.scrollTo(0,0);
+}
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if(t.closest('[data-close]')||t.id==='scrim'){ closeAll(); return; }
+  const pl=t.closest('[data-plan]'); if(pl){ plan=pl.dataset.plan; document.querySelectorAll('[data-plan]').forEach(b=>b.classList.toggle('on',b===pl)); renderModules(); return; }
+  const v=t.closest('[data-view]'); if(v){ document.querySelectorAll('#viewSeg button').forEach(b=>b.classList.toggle('on',b===v)); document.getElementById('v-board').style.display=v.dataset.view==='board'?'':'none'; document.getElementById('v-list').style.display=v.dataset.view==='list'?'':'none'; return; }
+  const nt=t.closest('[data-newtask]'); if(nt){ openTask(null, nt.dataset.newtask||'todo'); return; }
+  if(t.closest('[data-open="project"]')){ show('m-project'); return; }
+  if(t.id==='saveTask'){ saveTask(); return; }
+  if(t.id==='delTask'){ tasks=tasks.filter(x=>x!==editing); closeAll(); renderBoard(); return; }
+  if(t.id==='addCheck'){ checks.push(['New item',0]); renderChecks(); return; }
+  const ck=t.closest('[data-chk]'); if(ck){ checks[+ck.dataset.chk][1]=ck.checked?1:0; renderChecks(); return; }
+  const up=t.closest('[data-up]'); if(up){ const i=+up.dataset.up; [statuses[i-1],statuses[i]]=[statuses[i],statuses[i-1]]; renderStatuses(); renderBoard(); return; }
+  const dn=t.closest('[data-down]'); if(dn){ const i=+dn.dataset.down; [statuses[i+1],statuses[i]]=[statuses[i],statuses[i+1]]; renderStatuses(); renderBoard(); return; }
+  const col=t.closest('[data-color]'); if(col){ const [i,c]=col.dataset.color.split(':'); statuses[+i].color=c; renderStatuses(); renderBoard(); return; }
+  const ds=t.closest('[data-delst]'); if(ds){ const s=statuses[+ds.dataset.delst]; tasks.forEach(x=>{if(x.s===s.id)x.s=statuses[0].id===s.id?statuses[1].id:statuses[0].id}); statuses.splice(+ds.dataset.delst,1); renderStatuses(); renderBoard(); return; }
+  if(t.id==='addStatus'){ statuses.splice(statuses.length-1,0,{id:'s'+(nextId++),name:'In review',color:'amber'}); renderStatuses(); renderBoard(); return; }
+  const fd=t.closest('[data-field]'); if(fd){ fields[+fd.dataset.field][2]=!fields[+fd.dataset.field][2]; renderFields(); return; }
+  const tg=t.closest('[data-tg]'); if(tg){ tg.classList.toggle('on'); return; }
+  const sg=t.closest('.seg button'); if(sg){ [...sg.parentElement.children].forEach(b=>b.classList.toggle('on',b===sg)); }
+  const tk=t.closest('[data-task]'); if(tk && !t.closest('input')){ openTask(+tk.dataset.task); return; }
+  const g=t.closest('[data-go]'); if(g){ go(g.dataset.go); return; }
+});
+document.addEventListener('input',e=>{
+  const r=e.target.closest('[data-rename]'); if(r){ statuses[+r.dataset.rename].name=r.value||'Untitled'; renderBoard(); }
+  if(e.target.id==='q') renderBoard();
+});
+document.addEventListener('change',e=>{ if(e.target.id==='fWho') renderBoard(); if(e.target.id==='fAssignee') awayCheck(); });
+
+let dragId=null;
+document.addEventListener('dragstart',e=>{ const c=e.target.closest('.card'); if(c){ dragId=+c.dataset.task; c.classList.add('dragging'); }});
+document.addEventListener('dragend',()=>document.querySelectorAll('.dragging,.drop').forEach(x=>x.classList.remove('dragging','drop')));
+document.addEventListener('dragover',e=>{ const c=e.target.closest('.col'); if(!c) return; e.preventDefault(); document.querySelectorAll('.col.drop').forEach(x=>x!==c&&x.classList.remove('drop')); c.classList.add('drop'); });
+document.addEventListener('drop',e=>{ const c=e.target.closest('.col'); if(!c||dragId==null) return; e.preventDefault(); tasks.find(x=>x.id===dragId).s=c.dataset.col; dragId=null; renderBoard(); renderStatuses(); });
+
+renderBoard(); renderStatuses(); renderFields(); renderModules();
+</script>
+</body>
+</html>

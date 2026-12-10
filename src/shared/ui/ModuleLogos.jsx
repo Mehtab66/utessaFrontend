@@ -5,6 +5,7 @@
  *   CRM         patient + heart (patient relationships)
  *   Marketing   megaphone
  *   Time Clock  punch clock / stopwatch
+ *   Projects    board with columns of cards
  * Everything uses currentColor, so the rail decides the colour (grey idle, white when active).
  */
 
@@ -73,6 +74,17 @@ export function LogoTimeClock({ className = 'h-5 w-5' }) {
       <path d="M9.8 2.8h4.4M12 2.8V6" />
       <path d="M18.4 6.3l1.3-1.3" />
       <path d="M12 9.6v3.9l2.6 1.7" />
+    </Svg>
+  )
+}
+
+/** Projects — a board with three columns of cards */
+export function LogoProjects({ className = 'h-5 w-5' }) {
+  return (
+    <Svg className={className}>
+      <rect x="3.5" y="4" width="17" height="16" rx="2" />
+      <path d="M9.2 4v16M14.8 4v16" />
+      <path d="M5.6 7.5h1.6M5.6 10.5h1.6M11.2 7.5h1.6M16.8 7.5h1.6M16.8 10.5h1.6M16.8 13.5h1.6" />
     </Svg>
   )
 }

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, Avatar, Button, DataTable, PageHeader, Pill, SearchInput, Toolbar, useToast } from '../crm/ui'
+import { Alert, Avatar, Button, DataTable, PageHeader, Pill, SearchInput, Tabs, Toolbar, useToast } from '../crm/ui'
 import Icon from '../../shared/ui/Icon'
 import { roleLabel } from '../../shared/security/roles'
 import { tc } from './timeclockApi'
 import { SHEET_STATUS, SheetStatus, addDays, flagText, fmtHours, fmtMins, fmtPay, fmtRange, matchSearch } from './tcShared'
+import { PAYROLL_FORMATS, PayrollIdModal, PayrollRulesTab, PeriodBanner } from './PayrollAuto'
 
 /** Small icon and one-line description for each column in the + list. */
 const PAYROLL_COLUMN_INFO = {
@@ -12,7 +13,7 @@ const PAYROLL_COLUMN_INFO = {
   regularMinutes: ['number', 'Regular hours, in decimal'],
   overtimeMinutes: ['number', 'Overtime hours, in decimal'],
   ptoMinutes: ['number', 'Paid time off, in decimal'],
-  paidMinutes: ['number', 'Regular + overtime + time off'],
+  paidMinutes: ['number', 'Regular + overtime + double time + time off'],
   shifts: ['number', 'Number of shifts worked'],
   timesheetStatus: ['status', 'Approved, waiting or not sent'],
   hourlyRate: ['number', 'Hourly pay rate'],
@@ -21,9 +22,30 @@ const PAYROLL_COLUMN_INFO = {
 
 const INPUT = 'h-8 rounded-lg border border-mist-200 bg-white px-2.5 text-[13px] outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-400/15'
 
-/** Hours per person for a pay period (or any range up to 62 days), with a CSV for the payroll provider. */
+/** Payroll: the pay period export, and the rules that run payroll on their own. */
 export default function PayrollPage() {
+  const [tab, setTab] = useState('period')
+  const [tz, setTz] = useState('UTC')
+  useEffect(() => { tc.settings().then((s) => setTz(s.timezone)).catch(() => {}) }, [])
+  return (
+    <div>
+      <PageHeader
+        title="Payroll"
+        subtitle="Hours in decimal and gross pay, ready for your payroll provider. Overtime follows your time clock settings."
+      />
+      <div className="mb-4">
+        <Tabs value={tab} onChange={setTab} tabs={[{ value: 'period', label: 'Pay period' }, { value: 'auto', label: 'Automation' }]} />
+      </div>
+      {tab === 'period' ? <PayrollExport tz={tz} /> : <PayrollRulesTab tz={tz} />}
+    </div>
+  )
+}
+
+/** Hours per person for a pay period (or any range up to 62 days), with a file for the payroll provider. */
+function PayrollExport({ tz }) {
   const navigate = useNavigate()
+  const [format, setFormat] = useState('')
+  const [idFor, setIdFor] = useState(null)
   const [range, setRange] = useState({ from: '', to: '' })
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -37,6 +59,7 @@ export default function PayrollPage() {
     try {
       const d = await tc.payroll(from || undefined, to || undefined)
       setData(d)
+      setFormat((f) => f || d.format || 'GENERIC')
       setRange({ from: d.from, to: d.to })
       setError('')
     } catch (e) {
@@ -65,7 +88,7 @@ export default function PayrollPage() {
   async function downloadCsv() {
     setDownloading(true)
     try {
-      const res = await fetch(tc.payrollCsvUrl(data.from, data.to), { credentials: 'include', headers: { 'X-Requested-With': 'Utessa' } })
+      const res = await fetch(tc.payrollCsvUrl(data.from, data.to, format), { credentials: 'include', headers: { 'X-Requested-With': 'Utessa' } })
       if (!res.ok) {
         const body = await res.json().catch(() => null)
         throw new Error(body?.message || 'Could not download the CSV.')
@@ -74,12 +97,13 @@ export default function PayrollPage() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `payroll-${data.from}-to-${data.to}.csv`
+      a.download = `payroll-${format === 'GENERIC' ? '' : `${format.toLowerCase()}-`}${data.from}-to-${data.to}.csv`
       document.body.appendChild(a)
       a.click()
       a.remove()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-      showToast('CSV downloaded')
+      showToast('Payroll file downloaded')
+      if (data.closed && !data.closed.exportedAt) load(data.from, data.to)
     } catch (e) {
       showToast(e.message, 'error')
     } finally {
@@ -96,7 +120,7 @@ export default function PayrollPage() {
   const searching = Boolean(q.trim())
   const sum = (k) => shown.reduce((s, r) => s + (r[k] || 0), 0)
   const t = !data ? null : searching
-    ? { regularMinutes: sum('regularMinutes'), overtimeMinutes: sum('overtimeMinutes'), ptoMinutes: sum('ptoMinutes'), paidMinutes: sum('paidMinutes'), breakMinutes: sum('breakMinutes'), paidBreakMinutes: sum('paidBreakMinutes') }
+    ? { regularMinutes: sum('regularMinutes'), overtimeMinutes: sum('overtimeMinutes'), doubleTimeMinutes: sum('doubleTimeMinutes'), ptoMinutes: sum('ptoMinutes'), paidMinutes: sum('paidMinutes'), breakMinutes: sum('breakMinutes'), paidBreakMinutes: sum('paidBreakMinutes') }
     : data.totals
   const grossShown = !data ? 0 : searching ? shown.reduce((s, r) => s + Number(r.grossPay || 0), 0) : Number(data.grossPay || 0)
 
@@ -116,7 +140,15 @@ export default function PayrollPage() {
       ),
     },
     { key: 'regularMinutes', label: 'Regular', align: 'right', render: (r) => <span className="font-mono">{fmtHours(r.regularMinutes)}</span> },
-    { key: 'overtimeMinutes', label: 'Overtime', align: 'right', render: (r) => <span className={`font-mono ${r.overtimeMinutes ? 'font-semibold text-sun-700' : ''}`}>{fmtHours(r.overtimeMinutes)}</span> },
+    {
+      key: 'overtimeMinutes', label: 'Overtime', align: 'right',
+      render: (r) => (
+        <span className="flex flex-col items-end">
+          <span className={`font-mono ${r.overtimeMinutes ? 'font-semibold text-sun-700' : ''}`}>{fmtHours(r.overtimeMinutes)}</span>
+          {r.doubleTimeMinutes > 0 && <span className="text-[11.5px] font-semibold text-sun-700">+ {fmtHours(r.doubleTimeMinutes)} double</span>}
+        </span>
+      ),
+    },
     { key: 'ptoMinutes', label: 'Time off', align: 'right', render: (r) => <span className="font-mono">{fmtHours(r.ptoMinutes)}</span> },
     { key: 'paidMinutes', label: 'Total paid', align: 'right', render: (r) => <span className="font-mono font-semibold">{fmtHours(r.paidMinutes)}</span> },
     { key: 'shifts', label: 'Shifts', align: 'right' },
@@ -149,7 +181,12 @@ export default function PayrollPage() {
     { key: 'email', label: 'Email', desc: 'Work email, for matching in payroll', type: 'email' },
     { key: 'regularPay', label: 'Regular pay', desc: 'Regular hours x rate', type: 'number', align: 'right', sortValue: (r) => Number(r.regularPay || 0), render: (r) => <span className="font-mono">{fmtPay(r.regularPay)}</span> },
     { key: 'overtimePay', label: 'Overtime pay', desc: `Overtime hours x rate x ${data?.otMultiplier ?? 1.5}`, type: 'number', align: 'right', sortValue: (r) => Number(r.overtimePay || 0), render: (r) => <span className="font-mono">{fmtPay(r.overtimePay)}</span> },
+    { key: 'doubleTimeMinutes', label: 'Double time', desc: 'Hours past the daily double-time limit', type: 'number', align: 'right', render: (r) => <span className="font-mono">{fmtHours(r.doubleTimeMinutes)}</span> },
+    { key: 'doubleTimePay', label: 'Double time pay', desc: `Double time hours x rate x ${data?.dtMultiplier ?? 2}`, type: 'number', align: 'right', sortValue: (r) => Number(r.doubleTimePay || 0), render: (r) => <span className="font-mono">{fmtPay(r.doubleTimePay)}</span> },
+    { key: 'payrollId', label: 'Employee ID', desc: 'The ID your payroll provider uses', type: 'text', render: (r) => r.payrollId || <span className="text-mist-400">—</span> },
     { key: 'ptoPay', label: 'Time off pay', desc: 'Paid time off hours x rate', type: 'number', align: 'right', sortValue: (r) => Number(r.ptoPay || 0), render: (r) => <span className="font-mono">{fmtPay(r.ptoPay)}</span> },
+    { key: 'holidayWorkedMinutes', label: 'Holiday hours worked', desc: 'Hours worked on company holidays', type: 'number', align: 'right', render: (r) => <span className="font-mono">{fmtHours(r.holidayWorkedMinutes)}</span> },
+    { key: 'holidayPay', label: 'Holiday premium', desc: 'Extra pay for working on a company holiday (from the time off policy)', type: 'number', align: 'right', sortValue: (r) => Number(r.holidayPay || 0), render: (r) => <span className="font-mono">{fmtPay(r.holidayPay)}</span> },
     { key: 'breakMinutes', label: 'Unpaid breaks', desc: 'Meal breaks and long rest breaks (not paid)', type: 'number', align: 'right', render: (r) => <span className="font-mono">{fmtHours(r.breakMinutes)}</span> },
     { key: 'paidBreakMinutes', label: 'Paid breaks', desc: 'Rest breaks (inside worked hours)', type: 'number', align: 'right', render: (r) => <span className="font-mono">{fmtHours(r.paidBreakMinutes)}</span> },
     { key: 'flags', label: 'Needs a look', desc: 'Late, no-shows, automatic clock-outs, missed meal breaks', type: 'status', sortValue: (r) => flagText(r.flags), render: (r) => flagText(r.flags) || '—' },
@@ -159,16 +196,6 @@ export default function PayrollPage() {
   return (
     <div>
       {toast}
-      <PageHeader
-        title="Payroll export"
-        subtitle="Hours in decimal and gross pay, ready for your payroll provider. Overtime follows your time clock settings."
-        actions={(
-          <>
-            <Button variant="secondary" onClick={() => navigate('/app/timeclock/pay-rates')}>Pay rates</Button>
-            <Button onClick={downloadCsv} disabled={!data || downloading || !data.rows.length}><Icon name="download" className="h-4 w-4" /> {downloading ? 'Preparing…' : q.trim() ? 'Download CSV (everyone)' : 'Download CSV'}</Button>
-          </>
-        )}
-      />
       <Alert>{error}</Alert>
 
       <Toolbar>
@@ -186,6 +213,13 @@ export default function PayrollPage() {
           <Button variant="secondary" size="sm" onClick={() => shiftPeriod(1)} aria-label="Next pay period"><Icon name="chevronRight" className="h-4 w-4" /></Button>
         )}
         <Button size="sm" variant="ghost" onClick={() => load()}>Current pay period</Button>
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => navigate('/app/timeclock/pay-rates')}>Pay rates</Button>
+          <select aria-label="Payroll provider" className={INPUT} value={format} onChange={(e) => setFormat(e.target.value)}>
+            {PAYROLL_FORMATS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+          </select>
+          <Button size="sm" onClick={downloadCsv} disabled={!data || downloading || !data.rows.length}><Icon name="download" className="h-4 w-4" /> {downloading ? 'Preparing…' : q.trim() ? 'Download file (everyone)' : 'Download file'}</Button>
+        </span>
       </Toolbar>
 
       {data && (
@@ -193,7 +227,11 @@ export default function PayrollPage() {
           {data.payPeriod ? 'Pay period' : 'Custom range'} {fmtRange(data.from, data.to)} · {data.rows.length} {data.rows.length === 1 ? 'person' : 'people'} with time
         </p>
       )}
-      {unapproved > 0 && (
+      {data?.payPeriod && (
+        <PeriodBanner closed={data.closed} periodStart={data.from} periodEnd={data.to} tz={tz} canClose
+          onChanged={(msg) => { showToast(msg); load(data.from, data.to) }} />
+      )}
+      {unapproved > 0 && !data.closed && (
         <Alert tone="warn">{unapproved} timesheet{unapproved === 1 ? ' isn’t' : 's aren’t'} approved yet. Approve them before you run payroll so nobody&apos;s hours change afterwards.</Alert>
       )}
       {missingRates > 0 && (
@@ -214,6 +252,7 @@ export default function PayrollPage() {
         defaultColumns={['name', 'regularMinutes', 'overtimeMinutes', 'ptoMinutes', 'paidMinutes', 'shifts', 'hourlyRate', 'grossPay', 'timesheetStatus']}
         columnTabs={[{ key: 'details', label: 'Payroll', caption: 'Hours in decimal for each person' }]}
         rows={shown.map((r) => ({ ...r, id: r.userId }))}
+        actions={(rows) => (rows.length === 1 ? [{ label: 'Set employee ID', onClick: () => setIdFor(rows[0]) }] : [])}
         loading={loading && !data}
         empty={searching && data?.rows.length ? 'Nobody matches this search.' : 'Nobody recorded time in this range.'}
         totals={t && shown.length > 0 && {
@@ -221,7 +260,8 @@ export default function PayrollPage() {
             ? `Total · ${shown.length} of ${data.rows.length} people`
             : `Total · ${data.rows.length} ${data.rows.length === 1 ? 'person' : 'people'}`,
           regularMinutes: <span className="font-mono">{fmtHours(t.regularMinutes)}</span>,
-          overtimeMinutes: <span className={`font-mono ${t.overtimeMinutes ? 'text-sun-700' : ''}`}>{fmtHours(t.overtimeMinutes)}</span>,
+          overtimeMinutes: <span className={`font-mono ${t.overtimeMinutes ? 'text-sun-700' : ''}`}>{fmtHours(t.overtimeMinutes)}{t.doubleTimeMinutes ? ` + ${fmtHours(t.doubleTimeMinutes)}` : ''}</span>,
+          doubleTimeMinutes: <span className="font-mono">{fmtHours(shown.reduce((s, r) => s + (r.doubleTimeMinutes || 0), 0))}</span>,
           ptoMinutes: <span className="font-mono">{fmtHours(t.ptoMinutes)}</span>,
           breakMinutes: <span className="font-mono">{fmtHours(t.breakMinutes)}</span>,
           paidBreakMinutes: <span className="font-mono">{fmtHours(t.paidBreakMinutes)}</span>,
@@ -230,6 +270,7 @@ export default function PayrollPage() {
           shifts: shown.reduce((s, r) => s + (r.shifts || 0), 0),
         }}
       />
+      <PayrollIdModal row={idFor} onClose={() => setIdFor(null)} onSaved={() => { setIdFor(null); showToast('Employee ID saved'); load(data.from, data.to) }} />
     </div>
   )
 }

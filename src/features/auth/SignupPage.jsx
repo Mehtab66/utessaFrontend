@@ -329,12 +329,13 @@ export default function SignupPage() {
             <span>Run your whole practice</span>
             <span> from one place</span>
           </h2>
-          <p>Try CRM, Operations, Marketing and Time Clock free for 14 days. HIPAA-ready with a signed BAA, and no credit card to start.</p>
+          <p>Try CRM, Operations, Marketing, Time Clock and Projects free for 14 days. HIPAA-ready with a signed BAA, and no credit card to start.</p>
           <ul className="auth-pills">
             <li><i style={{ background: '#5CE1E6' }} />CRM</li>
             <li><i style={{ background: '#C9CDF2' }} />Operations</li>
             <li><i style={{ background: '#FFD23F' }} />Marketing</li>
             <li><i style={{ background: '#3BC4CA' }} />Time Clock</li>
+            <li><i style={{ background: '#8FB0EE' }} />Projects</li>
           </ul>
         </div>
         <img

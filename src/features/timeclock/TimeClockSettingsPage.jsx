@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Card, Loading, PageHeader, useToast } from '../crm/ui'
+import { Alert, AppLink, Button, Card, Loading, PageHeader, useToast } from '../crm/ui'
 import { tc } from './timeclockApi'
 import { fmtRange } from './tcShared'
+import { useAuth } from '../../shared/auth/AuthContext'
 
 const INPUT = 'mt-1 w-full rounded-lg border border-mist-300 bg-white px-3 py-2 text-sm text-navy outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 disabled:bg-mist-25 disabled:text-mist-600'
 const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
@@ -17,6 +18,7 @@ function timeZones(current) {
 
 /** Pay period, overtime, rounding and staff self-corrections. Managers can read; owners and admins edit. */
 export default function TimeClockSettingsPage() {
+  const { refresh } = useAuth()
   const [settings, setSettings] = useState(null)
   const [form, setForm] = useState(null)
   const [error, setError] = useState('')
@@ -57,15 +59,12 @@ export default function TimeClockSettingsPage() {
         otMultiplier: Number(form.otMultiplier),
         lateGraceMinutes: Number(form.lateGraceMinutes),
         earlyClockInMinutes: form.earlyLimit ? Number(form.earlyClockInMinutes) : -1,
-        trackBalances: form.trackBalances,
-        ptoAccrualPerHours: form.ptoAccrue ? Number(form.ptoAccrualPerHours) : 0,
-        ptoCapHours: form.ptoCap ? Number(form.ptoCapHours) : 0,
-        sickAccrualPerHours: form.sickAccrue ? Number(form.sickAccrualPerHours) : 0,
-        sickCapHours: form.sickCap ? Number(form.sickCapHours) : 0,
         emailAlerts: form.emailAlerts,
+        ownerTracksTime: form.ownerTracksTime,
       })
       setSettings(s)
       setForm(toForm(s))
+      refresh() // the owner's menu shows or hides the "My time" pages
       showToast('Settings saved')
     } catch (err) {
       setError(err.message || 'Could not save settings.')
@@ -234,37 +233,17 @@ export default function TimeClockSettingsPage() {
           </label>
         </Card>
 
-        <Card title="Time off balances" subtitle="Hours are earned when a timesheet is approved">
-          <div className="grid gap-3">
-            <Check checked={form.trackBalances} onChange={set('trackBalances')} disabled={readOnly} title="Limit time off to the balance"
-              hint="Vacation and personal use paid time off; sick uses sick time. Holiday, bereavement and unpaid leave don't use a balance." />
-            <Check checked={form.ptoAccrue} onChange={set('ptoAccrue')} disabled={readOnly} title="Earn paid time off from hours worked" />
-            {form.ptoAccrue && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-[13px] font-medium text-ink-900">
-                  1 hour for every … hours worked
-                  <input type="number" min="1" step="0.5" className={INPUT} value={form.ptoAccrualPerHours} onChange={set('ptoAccrualPerHours')} disabled={readOnly} />
-                </label>
-                <label className="text-[13px] font-medium text-ink-900">
-                  <span className="flex items-center gap-2"><input type="checkbox" checked={form.ptoCap} onChange={set('ptoCap')} disabled={readOnly} /> Cap (hours)</span>
-                  <input type="number" min="1" className={INPUT} value={form.ptoCapHours} onChange={set('ptoCapHours')} disabled={readOnly || !form.ptoCap} />
-                </label>
-              </div>
-            )}
-            <Check checked={form.sickAccrue} onChange={set('sickAccrue')} disabled={readOnly} title="Earn sick time from hours worked" hint="Many states require 1 hour per 30 hours worked." />
-            {form.sickAccrue && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-[13px] font-medium text-ink-900">
-                  1 hour for every … hours worked
-                  <input type="number" min="1" step="0.5" className={INPUT} value={form.sickAccrualPerHours} onChange={set('sickAccrualPerHours')} disabled={readOnly} />
-                </label>
-                <label className="text-[13px] font-medium text-ink-900">
-                  <span className="flex items-center gap-2"><input type="checkbox" checked={form.sickCap} onChange={set('sickCap')} disabled={readOnly} /> Cap (hours)</span>
-                  <input type="number" min="1" className={INPUT} value={form.sickCapHours} onChange={set('sickCapHours')} disabled={readOnly || !form.sickCap} />
-                </label>
-              </div>
-            )}
-          </div>
+        <Card title="Time off" subtitle="Earning rules, holidays and approvals">
+          <p className="m-0 text-[13px] text-mist-600">
+            How paid time off and sick time are earned, company holidays, blackout dates and automatic approval are set on the{' '}
+            <AppLink to="/app/timeclock/time-off-policies" className="font-semibold text-brand-700 hover:underline">Time off policies</AppLink> page.
+            HR and managers can change them there.
+          </p>
+        </Card>
+
+        <Card title="Practice owner" subtitle="Most owners manage the time clock but don't clock in themselves">
+          <Check checked={form.ownerTracksTime} onChange={set('ownerTracksTime')} disabled={readOnly} title="Owners track their own time"
+            hint="Turn on if an owner works shifts and is paid through payroll. Off: owners don't see the Clock in, My timesheet and My attendance pages, and are left out of schedules, timesheets, attendance points and the payroll file. They still manage everything." />
         </Card>
 
         <Card title="Alerts" subtitle="Shown under the bell in the top bar">
@@ -309,16 +288,8 @@ function toForm(s) {
     lateGraceMinutes: String(s.lateGraceMinutes ?? 5),
     earlyLimit: s.earlyClockInMinutes != null,
     earlyClockInMinutes: num(s.earlyClockInMinutes, '15'),
-    trackBalances: Boolean(s.trackBalances),
-    ptoAccrue: s.ptoAccrualPerHours != null,
-    ptoAccrualPerHours: num(s.ptoAccrualPerHours, '20'),
-    ptoCap: s.ptoCapHours != null,
-    ptoCapHours: num(s.ptoCapHours, '80'),
-    sickAccrue: s.sickAccrualPerHours != null,
-    sickAccrualPerHours: num(s.sickAccrualPerHours, '30'),
-    sickCap: s.sickCapHours != null,
-    sickCapHours: num(s.sickCapHours, '40'),
     emailAlerts: s.emailAlerts ?? true,
+    ownerTracksTime: Boolean(s.ownerTracksTime),
     timezone: s.timezone,
     payPeriod: s.payPeriod,
     periodAnchor: s.periodAnchor || '',

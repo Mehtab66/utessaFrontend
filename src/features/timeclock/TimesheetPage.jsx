@@ -6,6 +6,7 @@ import { tc } from './timeclockApi'
 import {
   EntryFlags, EntryModal, HistoryModal, PeriodNav, ReasonModal, SheetStatus, fmtClock, fmtDateTime, fmtDay, fmtMins, flagText, todayIn,
 } from './tcShared'
+import { FixModal, FixesCard } from './PayrollAuto'
 
 /**
  * A pay period day by day. Yourself by default; managers open someone else's with ?user=<id>.
@@ -23,6 +24,7 @@ export default function TimesheetPage() {
   const [deleting, setDeleting] = useState(null)
   const [historyId, setHistoryId] = useState(null)
   const [deciding, setDeciding] = useState(null) // 'submit' | 'approve' | 'reject'
+  const [asking, setAsking] = useState(null) // fix request: { entry } or { date }
   const [toast, showToast] = useToast()
 
   const load = useCallback(async () => {
@@ -79,8 +81,16 @@ export default function TimesheetPage() {
       <Alert>{error}</Alert>
 
       <StatusBanner sheet={sheet} tz={tz} />
-      {!sheet.self && flagText(sheet.flags) && (
-        <Alert tone="warn">Check before approving: {flagText(sheet.flags)}.</Alert>
+      {sheet.periodClosed && (
+        <Alert tone="ok">This pay period is closed and went to payroll. Time can't change unless a manager reopens the period.</Alert>
+      )}
+      {!sheet.self && sheet.status !== 'APPROVED' && (sheet.issues?.length > 0 || flagText(sheet.flags)) && (
+        <Alert tone="warn">
+          {sheet.issues?.length > 0 ? `Not approved automatically: ${sheet.issues.join(', ').toLowerCase()}.` : `Check before approving: ${flagText(sheet.flags)}.`}
+        </Alert>
+      )}
+      {sheet.self && sheet.canAskFix && !sheet.canEdit && (
+        <p className="m-0 mb-3 text-[13px] text-mist-600">Something wrong? Use “Ask to fix” on a shift, or “Ask to add” on a day you worked without clocking in.</p>
       )}
 
       <div className="overflow-hidden rounded-[5px] border border-mist-200 bg-white">
@@ -101,10 +111,16 @@ export default function TimesheetPage() {
                 </div>
                 <div className="flex items-center gap-3 text-[13px]">
                   {d.overtimeMinutes > 0 && <Pill tone="amber">{fmtMins(d.overtimeMinutes)} OT</Pill>}
+                  {d.doubleTimeMinutes > 0 && <Pill tone="red">{fmtMins(d.doubleTimeMinutes)} double time</Pill>}
                   <span className={`font-mono font-semibold ${d.workedMinutes ? 'text-ink-950' : 'text-mist-300'}`}>{fmtMins(d.workedMinutes)}</span>
                   {sheet.canEdit && !future && (
                     <button type="button" onClick={() => setEditing({ date: d.date })} className="rounded-md px-1.5 py-1 text-[12.5px] font-semibold text-brand-700 hover:bg-brand-50" aria-label={`Add a shift on ${fmtDay(d.date)}`}>
                       <Icon name="plus" className="inline h-3.5 w-3.5" /> Add
+                    </button>
+                  )}
+                  {sheet.self && sheet.canAskFix && !sheet.canEdit && !future && (
+                    <button type="button" onClick={() => setAsking({ date: d.date })} className="rounded-md px-1.5 py-1 text-[12.5px] font-semibold text-brand-700 hover:bg-brand-50">
+                      Ask to add
                     </button>
                   )}
                 </div>
@@ -127,6 +143,9 @@ export default function TimesheetPage() {
                         <IconBtn label="History" icon="history" onClick={() => setHistoryId(e.id)} />
                         {sheet.canEdit && <IconBtn label="Correct" icon="edit" onClick={() => setEditing({ entry: e })} />}
                         {sheet.canEdit && e.clockOut && <IconBtn label="Delete" icon="trash" danger onClick={() => setDeleting(e)} />}
+                        {sheet.self && sheet.canAskFix && (!sheet.canEdit || e.autoClosed) && e.clockOut && (
+                          <button type="button" onClick={() => setAsking({ entry: e })} className="rounded-md px-1.5 py-1 text-[12.5px] font-semibold text-brand-700 hover:bg-white">Ask to fix</button>
+                        )}
                       </span>
                     </li>
                   ))}
@@ -143,10 +162,22 @@ export default function TimesheetPage() {
             <TotalCell label="Worked" value={fmtMins(t.workedMinutes)} note={[t.paidBreakMinutes ? `${fmtMins(t.paidBreakMinutes)} paid breaks` : null, t.breakMinutes ? `${fmtMins(t.breakMinutes)} unpaid breaks` : null].filter(Boolean).join(', ') || null} />
             <TotalCell label="Regular" value={fmtMins(t.regularMinutes)} />
             <TotalCell label="Overtime" value={fmtMins(t.overtimeMinutes)} tone={t.overtimeMinutes ? 'text-sun-700' : ''} />
+            {t.doubleTimeMinutes > 0 && <TotalCell label="Double time" value={fmtMins(t.doubleTimeMinutes)} tone="text-sun-700" />}
             <TotalCell label="Time off" value={fmtMins(t.ptoMinutes)} />
             <TotalCell label="Total paid" value={fmtMins(t.paidMinutes)} tone="text-brand-700" />
           </span>
         </div>
+      </div>
+
+      <div className="mt-4">
+        <FixesCard
+          fixes={sheet.fixes}
+          tz={tz}
+          showPerson={false}
+          title={sheet.self ? 'My fix requests' : 'Fix requests'}
+          subtitle={sheet.self ? 'Requests in this pay period and their answers.' : 'Tick a waiting request to approve or deny it.'}
+          onDone={(msg, failed) => { showToast(msg, failed ? 'error' : 'ok'); load() }}
+        />
       </div>
 
       {/* Workflow */}
@@ -186,6 +217,7 @@ export default function TimesheetPage() {
         onConfirm={async (reason) => { await tc.deleteEntry(deleting.id, reason); setDeleting(null); showToast('Shift deleted'); load() }}
       />
       <HistoryModal entryId={historyId} tz={tz} onClose={() => setHistoryId(null)} />
+      <FixModal state={asking} tz={tz} onClose={() => setAsking(null)} onSent={(msg) => { setAsking(null); showToast(msg); load() }} />
       <DecisionModal
         mode={deciding}
         sheet={sheet}
@@ -210,8 +242,10 @@ function StatusBanner({ sheet, tz }) {
     <Alert tone={tone}>
       <span className="flex flex-wrap items-center gap-2">
         <SheetStatus status={sheet.status} />
-        {sheet.status === 'SUBMITTED' && `Submitted ${fmtDateTime(sheet.submittedAt, tz)}. ${sheet.self ? 'Your manager will review it.' : 'Ready for your review.'}`}
-        {sheet.status === 'APPROVED' && `Approved by ${sheet.decidedByName || 'a manager'} on ${fmtDateTime(sheet.decidedAt, tz)}. The time is locked.`}
+        {sheet.status === 'SUBMITTED' && `${sheet.autoDecided ? 'Sent in automatically' : 'Submitted'} ${fmtDateTime(sheet.submittedAt, tz)}. ${sheet.self ? 'Your manager will review it.' : 'Ready for your review.'}`}
+        {sheet.status === 'APPROVED' && (sheet.autoDecided
+          ? `Approved automatically on ${fmtDateTime(sheet.decidedAt, tz)}: nothing needed checking. The time is locked.`
+          : `Approved by ${sheet.decidedByName || 'a manager'} on ${fmtDateTime(sheet.decidedAt, tz)}. The time is locked.`)}
         {sheet.status === 'REJECTED' && `Sent back by ${sheet.decidedByName || 'a manager'}${sheet.self ? '. Fix it and submit again.' : '.'}`}
       </span>
       {sheet.note && <span className="mt-1 block font-normal">“{sheet.note}”</span>}

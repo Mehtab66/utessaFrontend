@@ -5,6 +5,7 @@ import { roleLabel } from '../../shared/security/roles'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { tc } from './timeclockApi'
 import { PeriodNav, SHEET_STATUS, SheetStatus, fmtDateTime, fmtMins, flagText, matchSearch, todayIn } from './tcShared'
+import { FixesCard, PeriodBanner } from './PayrollAuto'
 
 /** Every team member's timesheet for one pay period: review, approve (one by one or all submitted). */
 export default function ApprovalsPage() {
@@ -108,7 +109,8 @@ export default function ApprovalsPage() {
             <SheetStatus status={r.status} />
             {r.hasOpenEntry && <Pill tone="amber">Still clocked in</Pill>}
           </span>
-          {r.submittedAt && r.status === 'SUBMITTED' && <span className="text-[11.5px] text-mist-500">Submitted {fmtDateTime(r.submittedAt, tz)}</span>}
+          {r.autoDecided && r.status === 'APPROVED' && <span className="text-[11.5px] text-mist-500">Approved automatically</span>}
+          {r.submittedAt && r.status === 'SUBMITTED' && <span className="text-[11.5px] text-mist-500">{r.autoDecided ? 'Sent in automatically' : 'Submitted'} {fmtDateTime(r.submittedAt, tz)}</span>}
         </span>
       ),
     },
@@ -119,17 +121,30 @@ export default function ApprovalsPage() {
       label: 'Overtime',
       align: 'right',
       sortValue: (r) => r.totals.overtimeMinutes,
-      render: (r) => <span className={`font-mono ${r.totals.overtimeMinutes ? 'font-semibold text-sun-700' : ''}`}>{fmtMins(r.totals.overtimeMinutes)}</span>,
+      render: (r) => (
+        <span className="flex flex-col items-end">
+          <span className={`font-mono ${r.totals.overtimeMinutes ? 'font-semibold text-sun-700' : ''}`}>{fmtMins(r.totals.overtimeMinutes)}</span>
+          {r.totals.doubleTimeMinutes > 0 && <span className="text-[11.5px] font-semibold text-sun-700">+ {fmtMins(r.totals.doubleTimeMinutes)} double</span>}
+        </span>
+      ),
     },
     { key: 'pto', label: 'Time off', align: 'right', sortValue: (r) => r.totals.ptoMinutes, render: (r) => <span className="font-mono">{fmtMins(r.totals.ptoMinutes)}</span> },
     { key: 'paid', label: 'Total paid', align: 'right', sortValue: (r) => r.totals.paidMinutes, render: (r) => <span className="font-mono font-semibold">{fmtMins(r.totals.paidMinutes)}</span> },
     {
       key: 'flags',
       label: 'Needs a look',
-      sortValue: (r) => r.flags?.late + r.flags?.leftEarly + r.flags?.noShow + r.flags?.autoClosed + r.flags?.mealWaived + r.flags?.breakOver,
+      sortValue: (r) => (r.issues?.length || 0) * 100 + r.flags?.late + r.flags?.leftEarly + r.flags?.breakOver,
       render: (r) => {
-        const text = flagText(r.flags)
-        return text ? <span className="text-[12.5px] font-semibold text-sun-700">{text}</span> : <span className="text-mist-400">—</span>
+        // Approved timesheets: nothing left to look at. Otherwise the reasons it wasn't approved automatically first.
+        if (r.status === 'APPROVED') return <span className="text-mist-400">—</span>
+        const other = flagText({ ...r.flags, autoClosed: 0, noShow: 0, mealWaived: 0 })
+        if (!r.issues?.length && !other) return <span className="text-mist-400">—</span>
+        return (
+          <span className="flex flex-col gap-0.5 text-[12.5px] font-semibold text-sun-700">
+            {r.issues?.map((x) => <span key={x}>{x}</span>)}
+            {other && <span className="font-normal text-mist-600">{other}</span>}
+          </span>
+        )
       },
     },
     {
@@ -148,12 +163,24 @@ export default function ApprovalsPage() {
       {toast}
       <PageHeader
         title="Timesheet approvals"
-        subtitle="Review each person's pay period, fix mistakes, then approve. Approved time is locked for payroll."
+        subtitle="After each pay period, timesheets with nothing to check are approved on their own. The rest wait here with the reason."
         actions={data && (
           <PeriodNav start={data.periodStart} end={data.periodEnd} prev={data.previousStart} next={data.nextStart} onChange={goPeriod} isCurrent={isCurrent} onToday={() => goPeriod(null)} />
         )}
       />
       <Alert>{error}</Alert>
+      {data && (
+        <PeriodBanner closed={data.closed} periodStart={data.periodStart} periodEnd={data.periodEnd} tz={tz}
+          canClose={data.rows.some((r) => r.shifts > 0) && data.rows.every((r) => r.status === 'APPROVED' || (r.shifts === 0 && !r.totals.ptoMinutes))}
+          onChanged={(msg) => { showToast(msg); load() }} />
+      )}
+      <FixesCard
+        fixes={data?.fixes}
+        tz={tz}
+        title="Time fixes waiting"
+        subtitle="People asked to fix their time. Tick one to approve or deny it. Fixes that match the schedule are applied on their own."
+        onDone={(msg, failed) => { showToast(msg, failed ? 'error' : 'ok'); load() }}
+      />
       <Toolbar
         right={(
           <Button onClick={approveAllSubmitted} disabled={busy || !shownSubmitted}>

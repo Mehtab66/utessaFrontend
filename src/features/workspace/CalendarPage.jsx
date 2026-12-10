@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
 import { useAuth } from '../../shared/auth/AuthContext'
-import { permissionsFor, serviceAllowed } from '../../shared/security/roles'
+import { canOpen, permissionsFor, serviceAllowed } from '../../shared/security/roles'
+import { pm } from '../projects/projectsApi'
 import { crm } from '../crm/crmApi'
 import { Alert, Button, ConfirmModal, Modal, useToast } from '../crm/ui'
 import { Hero, SelectField, TextArea, TextField, Toggle, useNewParam } from './kit'
 import { APPOINTMENT_COLOR, EVENT_CATEGORIES, workspace } from './workspaceApi'
 
+const PM_COLOR = '#4F7FD8'
 const CATEGORY = Object.fromEntries(EVENT_CATEGORIES.map((c) => [c.value, c]))
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -27,8 +29,10 @@ export default function CalendarPage() {
   const [confirm, setConfirm] = useState(null)
   const [selectedDay, setSelectedDay] = useState(() => dayKey(new Date()))
   const [showAppts, setShowAppts] = useState(true)
+  const [showTasks, setShowTasks] = useState(true)
 
   const crmOn = permissionsFor(user?.role).has('appointments') && serviceAllowed(user?.accessServices, 'appointments')
+  const pmOn = canOpen(user?.role, user?.accessServices, 'projects')
 
   /* 6-week grid starting on the Sunday before the 1st */
   const grid = useMemo(() => {
@@ -43,9 +47,10 @@ export default function CalendarPage() {
     const end = new Date(grid[41]); end.setDate(end.getDate() + 1)
     const to = end.toISOString()
     try {
-      const [events, appts] = await Promise.all([
+      const [events, appts, due] = await Promise.all([
         workspace.events(from, to),
         crmOn ? crm.appointments({ from, to }).catch(() => []) : Promise.resolve([]),
+        pmOn ? pm.tasks({ from: dayKey(grid[0]), to: dayKey(grid[41]) }).catch(() => []) : Promise.resolve([]),
       ])
       const mapped = [
         ...events.map((e) => ({ ...e, start: new Date(e.startsAt), end: new Date(e.endsAt), color: CATEGORY[e.category]?.color || '#727799' })),
@@ -57,12 +62,21 @@ export default function CalendarPage() {
             start, end: new Date(start.getTime() + (a.durationMinutes || 30) * 60000), color: APPOINTMENT_COLOR, patientId: a.patientId,
           }
         }),
+        // Project tasks show on their due date as all-day items
+        ...(due || []).map((t) => {
+          const start = new Date(`${t.dueDate}T00:00`)
+          return {
+            id: `task-${t.id}`, source: 'pm', allDay: true, title: t.title,
+            description: [t.projectName, (t.assignees || []).map((a) => a.name).join(', '), t.priority === 'STAT' ? 'STAT' : null, t.done ? 'Done' : t.overdue ? 'Overdue' : null].filter(Boolean).join(' · '),
+            start, end: new Date(start.getTime() + 86400000), color: t.overdue ? '#E5484D' : PM_COLOR, projectId: t.projectId, taskId: t.id,
+          }
+        }),
       ].sort((a, b) => a.start - b.start)
       setItems(mapped)
     } catch (err) {
       setError(err.message || 'Could not load the calendar.')
     }
-  }, [grid, crmOn])
+  }, [grid, crmOn, pmOn])
 
   useEffect(() => { load() }, [load])
 
@@ -74,7 +88,7 @@ export default function CalendarPage() {
   }, [])
   useNewParam(() => newEvent(null))
 
-  const visible = items.filter((i) => showAppts || i.source !== 'crm')
+  const visible = items.filter((i) => (showAppts || i.source !== 'crm') && (showTasks || i.source !== 'pm'))
   const byDay = useMemo(() => {
     const map = {}
     visible.forEach((it) => {
@@ -96,6 +110,10 @@ export default function CalendarPage() {
   }
 
   function open(item) {
+    if (item.source === 'pm') {
+      navigate(`/app/projects/${item.projectId}?task=${item.taskId}`)
+      return
+    }
     if (item.source === 'crm') {
       navigate(item.patientId ? `/app/crm/patients/${item.patientId}` : '/app/crm/appointments')
       return
@@ -204,7 +222,7 @@ export default function CalendarPage() {
                         <span className="block truncate text-[13px] font-semibold text-navy">{it.title}</span>
                         <span className="block text-[11.5px] text-mist-500">
                           {it.allDay ? 'All day' : `${fmtTime(it.start)} – ${fmtTime(it.end)}`}
-                          {it.source === 'crm' ? ' · CRM appointment' : ` · ${CATEGORY[it.category]?.label || ''}`}
+                          {it.source === 'crm' ? ' · CRM appointment' : it.source === 'pm' ? ' · Project task due' : ` · ${CATEGORY[it.category]?.label || ''}`}
                         </span>
                         {(it.location || it.description) && <span className="block truncate text-[11.5px] text-mist-500">{it.location || it.description}</span>}
                       </span>
@@ -226,6 +244,7 @@ export default function CalendarPage() {
               {crmOn && <li className="flex items-center gap-2 text-[12.5px] text-mist-600"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: APPOINTMENT_COLOR }} />Appointments</li>}
             </ul>
             {crmOn && <div className="mt-3"><Toggle checked={showAppts} onChange={setShowAppts} label="Show CRM appointments" hint="Patient visits from the CRM module" /></div>}
+            {pmOn && <div className="mt-3"><Toggle checked={showTasks} onChange={setShowTasks} label="Show project due dates" hint="Tasks from the Projects module" /></div>}
           </section>
         </aside>
       </div>

@@ -26,6 +26,8 @@ export default function ModulesPage() {
   const [error, setError] = useState('')
 
   const enabled = enabledModuleIds(user?.enabledServices)
+  // Turned on AND allowed by the plan. On a paid plan, a module outside the plan stays hidden from the sidebar.
+  const usable = new Set(user?.accessServices ? enabledModuleIds(user.accessServices) : enabled)
   const canManage = canManageModules(user?.role)
 
   async function apply() {
@@ -62,6 +64,7 @@ export default function ModulesPage() {
       <div className="grid gap-5 lg:grid-cols-2">
         {MODULES.map((m) => {
           const on = enabled.includes(m.id)
+          const blocked = on && !usable.has(m.id)
           return (
             <article key={m.id} className={`relative overflow-hidden rounded-2xl border bg-white transition ${on ? 'border-mist-200' : 'border-dashed border-mist-200'}`}>
               <div className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: on ? m.accent : '#ECEEF6' }} />
@@ -73,13 +76,22 @@ export default function ModulesPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="m-0 text-[18px] font-bold text-navy">{m.fullName}</h2>
-                      {on ? (
+                      {blocked ? (
+                        <span className="rounded-md bg-sun-50 px-2 py-0.5 text-[11px] font-bold text-sun-700">Not in your plan</span>
+                      ) : on ? (
                         <span className="inline-flex items-center gap-1 rounded-md bg-success-50 px-2 py-0.5 text-[11px] font-bold text-success-600"><Icon name="check" className="h-3 w-3" strokeWidth={3} /> Active</span>
                       ) : (
                         <span className="rounded-md bg-mist-50 px-2 py-0.5 text-[11px] font-bold text-mist-500">Not added</span>
                       )}
                     </div>
                     <p className="m-0 mt-1 text-[13.5px] text-mist-600">{m.tagline}</p>
+                    {blocked && (
+                      <p className="m-0 mt-2 text-[12.5px] font-semibold text-sun-700">
+                        {m.id === 'pm'
+                          ? "It's turned on, but your paid plan doesn't include it, and Projects can't be added to a plan yet. It stays hidden from the sidebar until then."
+                          : "It's turned on, but your paid plan doesn't include it, so it stays hidden from the sidebar. Add it to your plan in Billing."}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <ul className="m-0 mt-4 grid list-none gap-2 p-0 sm:grid-cols-2">
@@ -91,7 +103,8 @@ export default function ModulesPage() {
                   ))}
                 </ul>
                 <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-mist-100 pt-4">
-                  {on && <Button variant="secondary" size="sm" onClick={() => navigate(m.home)}>Open {m.name} <Icon name="arrowRight" className="h-3.5 w-3.5" /></Button>}
+                  {blocked && m.id !== 'pm' && <Button variant="secondary" size="sm" onClick={() => navigate('/app/billing')}>Open Billing</Button>}
+                  {on && !blocked && <Button variant="secondary" size="sm" onClick={() => navigate(m.home)}>Open {m.name} <Icon name="arrowRight" className="h-3.5 w-3.5" /></Button>}
                   {canManage && (on ? (
                     <Button variant="ghost" size="sm" className="ml-auto !text-danger-600" onClick={() => setPending({ module: m, turnOn: false })} disabled={enabled.length <= 1} title={enabled.length <= 1 ? 'Keep at least one module on' : undefined}>
                       Remove

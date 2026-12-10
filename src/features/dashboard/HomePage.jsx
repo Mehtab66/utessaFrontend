@@ -59,6 +59,7 @@ const ACTIONS = [
   { to: '/app/email-campaigns', label: 'Plan an email campaign', icon: 'mail', module: 'mkt', perm: 'email' },
   { to: '/app/timeclock', label: 'Open the time clock', icon: 'clock', module: 'tc', perm: 'timeclock' },
   { to: '/app/timeclock/approvals', label: 'Approve timesheets', icon: 'checkSquare', module: 'tc', perm: 'tcadmin' },
+  { to: '/app/projects/my-tasks', label: 'See my project tasks', icon: 'board', module: 'pm', perm: 'projects' },
   { to: '/app/my-work?new=1', label: 'Add a task', icon: 'checkSquare', always: true },
   { to: '/app/calendar?new=1', label: 'Schedule a team event', icon: 'calendar', always: true },
   { to: '/app/board?new=1', label: 'Post a team update', icon: 'board', always: true },

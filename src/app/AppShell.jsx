@@ -5,6 +5,7 @@ import { Wordmark } from '../shared/ui/Logo'
 import LogoLoader from '../shared/ui/LogoLoader'
 import { accessibleModuleIds, moduleHome, navForRole, permissionsFor, roleLabel, serviceAllowed } from '../shared/security/roles'
 import { tc as timeclock } from '../features/timeclock/timeclockApi'
+import { pm as projectsApi } from '../features/projects/projectsApi'
 import { workspace, WORKSPACE_CHANGED } from '../features/workspace/workspaceApi'
 import UiIcon from '../shared/ui/Icon'
 import PricingModal from '../features/dashboard/PricingModal'
@@ -12,7 +13,7 @@ import { billing } from '../features/billing/billingApi'
 import GlobalSearch from '../features/crm/GlobalSearch'
 import { RingCentralPhoneProvider } from '../features/crm/RingCentralPhone'
 import { ModuleSidebarCard, ModuleTopRow, SaveShortcutButton, TrialCard, useModuleModel, useSidebarCollapse } from './ModuleNav'
-import { LogoCRM, LogoMarketing, LogoOps, LogoTimeClock } from '../shared/ui/ModuleLogos'
+import { LogoCRM, LogoMarketing, LogoOps, LogoProjects, LogoTimeClock } from '../shared/ui/ModuleLogos'
 import DashboardLoader from './DashboardLoader'
 import { AssistantButton, AssistantPanel } from '../features/assistant/AssistantPanel'
 
@@ -81,8 +82,9 @@ const MAIN_SECTIONS = [
   { id: 'dashboard', label: 'Home', icon: IconHome, to: '/app', color: '#1E8E94' },
   { id: 'ops', label: 'Operations', icon: LogoOps, to: '/app/providers', color: '#2F5D78', module: 'ops' },
   { id: 'crm', label: 'CRM', icon: LogoCRM, to: '/app/crm', color: '#2BBFBF', module: 'crm' },
-  { id: 'mkt', label: 'Marketing', icon: LogoMarketing, to: '/app/provider-leads', color: '#7F88DD', module: 'mkt' },
+  { id: 'mkt', label: 'Marketing', icon: LogoMarketing, to: '/app/marketing', color: '#7F88DD', module: 'mkt' },
   { id: 'tc', label: 'Time Clock', icon: LogoTimeClock, to: '/app/timeclock', color: '#E5AE1B', module: 'tc' },
+  { id: 'pm', label: 'Projects', icon: LogoProjects, to: '/app/projects', color: '#4F7FD8', module: 'pm' },
 ]
 
 /*
@@ -129,6 +131,7 @@ const SECTION_TITLE_MAP = {
   crm: ['CRM'],
   mkt: ['Marketing & outreach'],
   tc: ['Time clock'],
+  pm: ['Projects'],
 }
 
 /* ─── AppShell ──────────────────────────────────────────────────────────── */
@@ -215,6 +218,7 @@ export default function AppShell() {
     if (['/app/provider-leads', '/app/cms-search', '/app/email-campaigns',
       '/app/social', '/app/agents', '/app/marketing'].some(x => p.startsWith(x))) { setActiveSection('mkt'); return }
     if (p.startsWith('/app/timeclock')) { setActiveSection('tc'); return }
+    if (p.startsWith('/app/projects')) { setActiveSection('pm'); return }
   }, [location.pathname])
 
   /* Close rail popovers on navigation */
@@ -272,7 +276,7 @@ export default function AppShell() {
   const canBilling = perms.has('billing')
   const canManageTeam = perms.has('team')
   const canModules = perms.has('settings')
-  const sections = useMemo(() => navForRole(user?.role, services), [user?.role, services])
+  const sections = useMemo(() => navForRole(user?.role, services), [user?.role, services, user?.tracksOwnTime])
   const enabledIds = useMemo(() => accessibleModuleIds(user?.role, services), [user?.role, services, sections])
 
   /* Time Clock alerts (timesheets to approve, time off answers, missed clock-outs, late) under the bell */
@@ -294,6 +298,34 @@ export default function AppShell() {
   }, [loadTcAlerts, tcOn, user?.userId, user?.organizationId])
   const readTcAlert = (id) => { timeclock.readAlert(id).then(setTcAlerts).catch(() => {}) }
   const readAllTcAlerts = () => { timeclock.readAllAlerts().then(setTcAlerts).catch(() => {}) }
+
+  /* Projects alerts (task given to you, comments, due soon, overdue) under the bell */
+  const pmOn = enabledIds.includes('pm')
+  const [pmAlerts, setPmAlerts] = useState(null)
+  const seenStat = useRef(null)
+  const loadPmAlerts = useCallback(async () => {
+    if (!pmOn) { setPmAlerts(null); return }
+    try {
+      const next = await projectsApi.alerts()
+      setPmAlerts(next)
+      // A new STAT alert plays a short sound (once per alert)
+      const stat = (next?.items || []).filter((a) => a.kind === 'STAT' && !a.read)
+      const first = seenStat.current == null
+      const fresh = stat.filter((a) => (first ? Date.now() - new Date(a.createdAt).getTime() < 10 * 60000 : !seenStat.current.has(a.id)))
+      seenStat.current = new Set([...(seenStat.current || []), ...stat.map((a) => a.id)])
+      if (fresh.length) playStatSound()
+    } catch {
+      setPmAlerts(null) /* alerts are optional */
+    }
+  }, [pmOn])
+  useEffect(() => {
+    loadPmAlerts()
+    if (!pmOn) return undefined
+    const t = setInterval(loadPmAlerts, 30000)
+    return () => clearInterval(t)
+  }, [loadPmAlerts, pmOn, user?.userId, user?.organizationId])
+  const readPmAlert = (id) => { projectsApi.readAlert(id).then(setPmAlerts).catch(() => {}) }
+  const readAllPmAlerts = () => { projectsApi.readAllAlerts().then(setPmAlerts).catch(() => {}) }
 
   /* A module added later (Apps & modules, Practice setup): replay the builder for just the
      new modules, over whatever page the user is on, then return them to it. */
@@ -363,7 +395,16 @@ export default function AppShell() {
     time: `Time clock · ${new Date(a.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`,
     to: a.link || '/app/timeclock',
   }))
-  const notifications = [...tcItems, ...buildNotifications(summary)]
+  const pmItems = (pmAlerts?.items || []).filter((a) => !a.read).slice(0, 6).map((a) => ({
+    id: `pm-${a.id}`,
+    pmId: a.id,
+    urgent: a.kind === 'OVERDUE' || a.kind === 'STAT',
+    stat: a.kind === 'STAT',
+    title: a.title,
+    time: `Projects · ${new Date(a.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`,
+    to: a.link || '/app/projects/my-tasks',
+  }))
+  const notifications = [...pmItems, ...tcItems, ...buildNotifications(summary)]
   const myWorkBadge = summary ? (summary.overdue || 0) + (summary.dueToday || 0) : 0
 
   /* Shortcuts — save any page, plus an automatic "recently viewed" trail */
@@ -482,17 +523,26 @@ export default function AppShell() {
               <div className="menu-panel absolute right-0 top-11 z-50 w-80">
                 <div className="flex items-center justify-between border-b border-mist-100 px-4 py-3">
                   <p className="text-sm font-bold text-ink-950">Notifications</p>
-                  {tcItems.length > 0 && (
-                    <button type="button" onClick={readAllTcAlerts} className="text-[11px] font-semibold text-info-600 hover:underline">Mark time clock alerts read</button>
+                  {(tcItems.length > 0 || pmItems.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => { if (tcItems.length) readAllTcAlerts(); if (pmItems.length) readAllPmAlerts() }}
+                      className="text-[11px] font-semibold text-info-600 hover:underline"
+                    >
+                      Mark all read
+                    </button>
                   )}
                 </div>
                 <ul className="divide-y divide-mist-100">
                   {notifications.map(n => (
                     <li key={n.id}>
-                      <Link to={n.to} onClick={() => { setNotifOpen(false); if (n.tcId) readTcAlert(n.tcId) }} className="flex items-start gap-3 px-4 py-3 no-underline hover:bg-mist-50">
+                      <Link to={n.to} onClick={() => { setNotifOpen(false); if (n.tcId) readTcAlert(n.tcId); if (n.pmId) readPmAlert(n.pmId) }} className="flex items-start gap-3 px-4 py-3 no-underline hover:bg-mist-50">
                         <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${n.urgent ? 'bg-danger-500' : 'bg-info-600'}`} />
                         <div>
-                          <p className="text-xs font-semibold text-ink-950">{n.title}</p>
+                          <p className="text-xs font-semibold text-ink-950">
+                            {n.stat && <span className="mr-1.5 rounded-[5px] bg-danger-600 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-white">STAT</span>}
+                            {n.title}
+                          </p>
                           <p className="text-[11px] text-mist-500">{n.time}</p>
                         </div>
                       </Link>
@@ -1164,4 +1214,28 @@ function UpNext({ events, onOpen }) {
       )}
     </button>
   )
+}
+
+/** Two short tones for a new STAT task. Browsers may block sound until the page has been clicked once. */
+function playStatSound() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext
+    if (!Ctx) return
+    const ctx = new Ctx()
+    ;[0, 0.22].forEach((at) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.value = 880
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + at)
+      gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + at + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.18)
+      osc.connect(gain).connect(ctx.destination)
+      osc.start(ctx.currentTime + at)
+      osc.stop(ctx.currentTime + at + 0.2)
+    })
+    setTimeout(() => ctx.close().catch(() => {}), 800)
+  } catch {
+    /* sound is optional */
+  }
 }

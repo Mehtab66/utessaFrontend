@@ -65,4 +65,5 @@ export const MODULE_INFO = {
   ops: { name: 'Operations', color: '#2F5D78', desc: 'Staff, vendors with BAA flags, providers, documents and dashboard.' },
   mkt: { name: 'Marketing & Outreach', color: '#7F88DD', desc: 'Review requests, email campaigns, social posting and text campaigns.' },
   tc: { name: 'Time Clock', color: '#E5AE1B', desc: 'Clock in and out, timesheets, mobile app and payroll export.' },
+  pm: { name: 'Projects', color: '#4F7FD8', desc: 'Projects and tasks on a board, practice templates, checklists and reminders.' },
 }
