@@ -63,6 +63,13 @@ import ProjectPage from '../features/projects/ProjectPage'
 import MyTasksPage from '../features/projects/MyTasksPage'
 import ProjectsSettingsPage from '../features/projects/ProjectsSettingsPage'
 import ProjectsTrashPage from '../features/projects/TrashPage'
+import DailyChecklistsPage from '../features/projects/DailyChecklistsPage'
+import ComplianceCalendarPage from '../features/projects/ComplianceCalendarPage'
+import HandoversPage from '../features/projects/HandoversPage'
+import ProjectsCalendarPage from '../features/projects/ProjectsCalendarPage'
+import WorkloadPage from '../features/projects/WorkloadPage'
+import ProjectsReportsPage from '../features/projects/ProjectsReportsPage'
+import ProjectsApprovalsPage from '../features/projects/ApprovalsPage'
 import PlatformShell from '../features/platform/PlatformShell'
 import PlatformHome from '../features/platform/PlatformHome'
 import TasksPage from '../features/platform/TasksPage'
@@ -224,6 +231,13 @@ export default function AppRouter() {
             <Route path="timeclock/pay-rates" element={<FeatureRoute permission="tcadmin" element={<PayRatesPage />} />} />
             <Route path="projects" element={<FeatureRoute permission="projects" element={<ProjectsPage />} />} />
             <Route path="projects/my-tasks" element={<FeatureRoute permission="projects" element={<MyTasksPage />} />} />
+            <Route path="projects/calendar" element={<FeatureRoute permission="projects" element={<ProjectsCalendarPage />} />} />
+            <Route path="projects/workload" element={<FeatureRoute permission="projects" element={<WorkloadPage />} />} />
+            <Route path="projects/reports" element={<FeatureRoute permission="projects" element={<ProjectsReportsPage />} />} />
+            <Route path="projects/approvals" element={<FeatureRoute permission="projects" element={<ProjectsApprovalsPage />} />} />
+            <Route path="projects/checklists" element={<FeatureRoute permission="projects" element={<DailyChecklistsPage />} />} />
+            <Route path="projects/compliance" element={<FeatureRoute permission="projects" element={<ComplianceCalendarPage />} />} />
+            <Route path="projects/handovers" element={<FeatureRoute permission="projects" element={<HandoversPage />} />} />
             <Route path="projects/settings" element={<FeatureRoute permission="pmadmin" element={<ProjectsSettingsPage />} />} />
             <Route path="projects/trash" element={<FeatureRoute permission="projects" element={<ProjectsTrashPage />} />} />
             <Route path="projects/:id" element={<FeatureRoute permission="projects" element={<ProjectPage key="project" />} />} />
