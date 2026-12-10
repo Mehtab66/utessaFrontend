@@ -103,6 +103,78 @@ export const pm = {
   alerts: () => api(`${BASE}/alerts`),
   readAlert: (id) => api(`${BASE}/alerts/${id}/read`, { method: 'POST' }),
   readAllAlerts: () => api(`${BASE}/alerts/read-all`, { method: 'POST' }),
+
+  // Phase 2 — healthcare ops
+  queues: () => api(`${BASE}/queues`),
+  createQueue: (body) => api(`${BASE}/queues`, { method: 'POST', body }),
+  updateQueue: (id, body) => api(`${BASE}/queues/${id}`, { method: 'PUT', body }),
+  deleteQueue: (id) => api(`${BASE}/queues/${id}`, { method: 'DELETE' }),
+  queueTasks: () => api(`${BASE}/queues/tasks`),
+  claimTask: (id) => api(`${BASE}/tasks/${id}/claim`, { method: 'POST' }),
+
+  slaPolicies: () => api(`${BASE}/sla-policies`),
+  createSla: (body) => api(`${BASE}/sla-policies`, { method: 'POST', body }),
+  updateSla: (id, body) => api(`${BASE}/sla-policies/${id}`, { method: 'PUT', body }),
+  deleteSla: (id) => api(`${BASE}/sla-policies/${id}`, { method: 'DELETE' }),
+
+  recurrences: (projectId) => api(`${BASE}/${projectId}/recurrences`),
+  createRecurrence: (projectId, body) => api(`${BASE}/${projectId}/recurrences`, { method: 'POST', body }),
+  updateRecurrence: (id, body) => api(`${BASE}/recurrences/${id}`, { method: 'PUT', body }),
+  deleteRecurrence: (id) => api(`${BASE}/recurrences/${id}`, { method: 'DELETE' }),
+
+  checklistTemplates: () => api(`${BASE}/checklist-templates`),
+  saveChecklistTemplate: (id, body) => api(id ? `${BASE}/checklist-templates/${id}` : `${BASE}/checklist-templates`, { method: id ? 'PUT' : 'POST', body }),
+  deleteChecklistTemplate: (id) => api(`${BASE}/checklist-templates/${id}`, { method: 'DELETE' }),
+  todaysChecklists: () => api(`${BASE}/checklists/today`),
+  updateChecklistItem: (id, body) => api(`${BASE}/checklist-items/${id}`, { method: 'PUT', body }),
+
+  handovers: () => api(`${BASE}/handovers`),
+  createHandover: (body) => api(`${BASE}/handovers`, { method: 'POST', body }),
+  acknowledgeHandover: (id) => api(`${BASE}/handovers/${id}/acknowledge`, { method: 'POST' }),
+
+  compliance: (params) => api(`${BASE}/compliance${qs(params)}`),
+  saveCompliance: (id, body) => api(id ? `${BASE}/compliance/${id}` : `${BASE}/compliance`, { method: id ? 'PUT' : 'POST', body }),
+  deleteCompliance: (id) => api(`${BASE}/compliance/${id}`, { method: 'DELETE' }),
+
+  // Phase 3 — views and reports
+  calendar: (from, to) => api(`${BASE}/views/calendar${qs({ from, to })}`),
+  timeline: (projectId) => api(`${BASE}/${projectId}/timeline`),
+  addDep: (projectId, body) => api(`${BASE}/${projectId}/deps`, { method: 'POST', body }),
+  removeDep: (id) => api(`${BASE}/deps/${id}`, { method: 'DELETE' }),
+  workload: (params) => api(`${BASE}/views/workload${qs(params)}`),
+  filters: () => api(`${BASE}/filters`),
+  saveFilter: (id, body) => api(id ? `${BASE}/filters/${id}` : `${BASE}/filters`, { method: id ? 'PUT' : 'POST', body }),
+  deleteFilter: (id) => api(`${BASE}/filters/${id}`, { method: 'DELETE' }),
+  taskTime: (taskId) => api(`${BASE}/tasks/${taskId}/time`),
+  addTime: (body) => api(`${BASE}/time`, { method: 'POST', body }),
+  deleteTime: (id) => api(`${BASE}/time/${id}`, { method: 'DELETE' }),
+  customFields: () => api(`${BASE}/custom-fields`),
+  saveCustomField: (id, body) => api(id ? `${BASE}/custom-fields/${id}` : `${BASE}/custom-fields`, { method: id ? 'PUT' : 'POST', body }),
+  deleteCustomField: (id) => api(`${BASE}/custom-fields/${id}`, { method: 'DELETE' }),
+  customValues: (entityType, entityId) => api(`${BASE}/custom-values/${entityType}/${entityId}`),
+  saveCustomValues: (entityType, entityId, body) => api(`${BASE}/custom-values/${entityType}/${entityId}`, { method: 'PUT', body }),
+  projectStatuses: (projectId) => api(`${BASE}/${projectId}/statuses`),
+  saveProjectStatuses: (projectId, statuses) => api(`${BASE}/${projectId}/statuses`, { method: 'PUT', body: { statuses } }),
+  dashboard: () => api(`${BASE}/reports/dashboard`),
+  reportByProject: () => api(`${BASE}/reports/by-project`),
+  exportUrl: (type, format) => `${API_ROOT}${BASE}/export${qs({ type, format })}`,
+
+  // Phase 4 — automation
+  automationRules: () => api(`${BASE}/automation/rules`),
+  saveAutomationRule: (id, body) => api(id ? `${BASE}/automation/rules/${id}` : `${BASE}/automation/rules`, { method: id ? 'PUT' : 'POST', body }),
+  deleteAutomationRule: (id) => api(`${BASE}/automation/rules/${id}`, { method: 'DELETE' }),
+  approvals: (status) => api(`${BASE}/approvals${qs({ status })}`),
+  approve: (id, note) => api(`${BASE}/approvals/${id}/approve`, { method: 'POST', body: { note: note || null } }),
+  reject: (id, note) => api(`${BASE}/approvals/${id}/reject`, { method: 'POST', body: { note: note || null } }),
+  imports: () => api(`${BASE}/imports`),
+  importJob: (id) => api(`${BASE}/imports/${id}`),
+  importTasks: (projectId, file) => {
+    const form = new FormData()
+    form.append('file', file)
+    return upload(`${BASE}/${projectId}/import/tasks`, form)
+  },
+  aiSummary: (taskId) => api(`${BASE}/tasks/${taskId}/ai/summary`, { method: 'POST' }),
+  aiDeadlineRisk: (taskId) => api(`${BASE}/tasks/${taskId}/ai/deadline-risk`, { method: 'POST' }),
 }
 
 export const PROJECT_STATUSES = [

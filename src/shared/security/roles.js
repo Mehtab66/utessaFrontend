@@ -349,6 +349,13 @@ export const NAV_SECTIONS = [
     items: [
       { id: 'pm-projects', label: 'Projects', to: '/app/projects', perm: 'projects', service: 'pm' },
       { id: 'pm-my-tasks', label: 'My tasks', to: '/app/projects/my-tasks', perm: 'projects', service: 'pm' },
+      { id: 'pm-calendar', label: 'Calendar', to: '/app/projects/calendar', perm: 'projects', service: 'pm' },
+      { id: 'pm-workload', label: 'Workload', to: '/app/projects/workload', perm: 'projects', service: 'pm' },
+      { id: 'pm-reports', label: 'Reports', to: '/app/projects/reports', perm: 'projects', service: 'pm' },
+      { id: 'pm-approvals', label: 'Approvals', to: '/app/projects/approvals', perm: 'projects', service: 'pm' },
+      { id: 'pm-checklists', label: 'Daily checklists', to: '/app/projects/checklists', perm: 'projects', service: 'pm' },
+      { id: 'pm-compliance', label: 'Compliance calendar', to: '/app/projects/compliance', perm: 'projects', service: 'pm' },
+      { id: 'pm-handovers', label: 'Shift handover', to: '/app/projects/handovers', perm: 'projects', service: 'pm' },
       { id: 'pm-settings', label: 'Customize', to: '/app/projects/settings', perm: 'pmadmin', service: 'pm' },
     ],
   },
