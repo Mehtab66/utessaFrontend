@@ -709,15 +709,30 @@ table.border-collapse tr:hover td.tone-cell {
 .ta-bubble.is-me { align-self: flex-end; width: 46%; border-radius: 8px 8px 2px 8px; }
 .ta-bubble.is-me i { background: rgba(255, 255, 255, 0.6); }
 .ta-stars { color: #F4B81B; font-size: 13px; letter-spacing: 1px; animation: tour-fade 0.4s ease both; }
-.ta-float { position: absolute; z-index: 2; animation: ta-pop 0.45s 0.2s cubic-bezier(.2, .9, .3, 1.3) both, ta-bob 4s 0.7s ease-in-out infinite; }
-.ta-float-2 { animation-delay: 0.3s, 1.3s; }
-.ta-float-3 { animation-delay: 0.4s, 1.9s; }
+/* People walk in from their edge, then keep drifting on one of three paths (never parked in one spot). */
+.ta-float { position: absolute; z-index: 2; --ta-delay: 0.2s; animation: ta-pop 0.45s var(--ta-delay) cubic-bezier(.2, .9, .3, 1.3) both; }
+.ta-from-left { animation: ta-in-left 0.6s var(--ta-delay) cubic-bezier(.2, .9, .3, 1.15) both, var(--ta-path) 7s calc(var(--ta-delay) + 0.6s) ease-in-out infinite; }
+.ta-from-right { animation: ta-in-right 0.6s var(--ta-delay) cubic-bezier(.2, .9, .3, 1.15) both, var(--ta-path) 7s calc(var(--ta-delay) + 0.6s) ease-in-out infinite; }
+.ta-from-top { animation: ta-in-top 0.6s var(--ta-delay) cubic-bezier(.2, .9, .3, 1.15) both, var(--ta-path) 7s calc(var(--ta-delay) + 0.6s) ease-in-out infinite; }
+.ta-from-bottom { animation: ta-in-bottom 0.6s var(--ta-delay) cubic-bezier(.2, .9, .3, 1.15) both, var(--ta-path) 7s calc(var(--ta-delay) + 0.6s) ease-in-out infinite; }
+.ta-drift-0 { --ta-path: ta-drift-a; }
+.ta-drift-1 { --ta-path: ta-drift-b; }
+.ta-drift-2 { --ta-path: ta-drift-c; }
+@keyframes ta-in-left { from { opacity: 0; transform: translateX(-70px) rotate(-8deg); } to { opacity: 1; transform: none; } }
+@keyframes ta-in-right { from { opacity: 0; transform: translateX(70px) rotate(8deg); } to { opacity: 1; transform: none; } }
+@keyframes ta-in-top { from { opacity: 0; transform: translateY(-60px); } to { opacity: 1; transform: none; } }
+@keyframes ta-in-bottom { from { opacity: 0; transform: translateY(60px); } to { opacity: 1; transform: none; } }
+@keyframes ta-drift-a { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(14px, -6px); } 50% { transform: translate(22px, 4px); } 75% { transform: translate(8px, 8px); } }
+@keyframes ta-drift-b { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(-16px, 6px); } 60% { transform: translate(-6px, -8px); } 80% { transform: translate(-18px, -2px); } }
+@keyframes ta-drift-c { 0%, 100% { transform: translate(0, 0) rotate(0deg); } 35% { transform: translate(10px, 10px) rotate(4deg); } 70% { transform: translate(-10px, 4px) rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .ta-float { animation: none !important; } }
 .ta-avatar { display: grid; place-items: center; width: 40px; height: 40px; border: 3px solid #fff; border-radius: 9999px; color: var(--color-ink-950); font-size: 12px; font-weight: 700; box-shadow: 0 8px 18px -6px rgba(0, 0, 0, 0.5); }
 .ta-character { display: block; width: 54px; height: 54px; border: 3px solid #fff; border-radius: 9999px; box-shadow: 0 10px 22px -8px rgba(0, 0, 0, 0.55); }
 .ta-pointer { position: absolute; width: 14px; height: 14px; clip-path: polygon(0 0, 100% 45%, 45% 100%); }
 .ta-pointer-right { right: -12px; bottom: -8px; transform: rotate(0deg); }
 .ta-pointer-left { left: -12px; bottom: -8px; transform: scaleX(-1); }
 .ta-pointer-up { top: -10px; right: -8px; transform: rotate(-90deg); }
+.ta-pointer-down { bottom: -10px; right: -6px; transform: rotate(90deg); }
 .ta-done { position: absolute; inset: 0; display: grid; place-items: center; }
 .ta-done-badge { position: relative; z-index: 1; display: grid; place-items: center; width: 74px; height: 74px; border-radius: 9999px; color: #fff; background: #1FA971; box-shadow: 0 16px 30px -12px rgba(0, 0, 0, 0.6); animation: ta-pop 0.5s cubic-bezier(.2, .9, .3, 1.35) both; }
 .ta-confetti { position: absolute; width: 9px; height: 9px; border-radius: 2px; animation: ta-burst 0.9s cubic-bezier(.2, .9, .3, 1) both; }

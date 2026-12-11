@@ -5,7 +5,7 @@ import { api } from '../../shared/api/client'
 import { Button, ConfirmModal } from '../crm/ui'
 import { TOUR_MODULE_INFO, TOUR_ORDER, TOUR_PAGES } from './tourPages'
 import TourArt, { artFor } from './TourArt'
-import { castFor, castRoles } from './TourCharacters'
+import { castFor } from './TourCharacters'
 
 /*
  * Guided tour — a small card on the right side of the screen that walks through each module
@@ -142,16 +142,21 @@ export default function WelcomeTour({ scope = 'full', modules = [], pages = {}, 
   useEffect(() => {
     const a = spots.action
     const card = cardRef.current
-    if (!a || !card) { setCardTop(null); setCompact(false); return }
-    const full = card.offsetHeight + (compact ? ART_HEIGHT : 0)
+    if (!card) return
+    // Natural height (the card may be capped to the window, so add up its parts at full size).
+    const natural = [...card.children].reduce((n, el) => n + Math.max(el.offsetHeight, el.scrollHeight), 0)
+    const full = natural + (compact ? ART_HEIGHT : 0)
+    // In its usual bottom-right place the card has the window height minus its margins.
+    const tooTall = full > window.innerHeight - 40
+    if (!a) { setCardTop(null); setCompact(tooTall); return }
     const left = window.innerWidth - 20 - card.offsetWidth
     const overlaps = a.left + a.width > left && a.top + a.height > window.innerHeight - 20 - full
     const below = a.top + a.height + 14
     const room = window.innerHeight - 8
-    if (!overlaps) { setCardTop(null); setCompact(false) }
+    if (!overlaps) { setCardTop(null); setCompact(tooTall) }
     else if (below + full < room) { setCardTop(below); setCompact(false) }
     else if (below + full - ART_HEIGHT < room) { setCardTop(below); setCompact(true) }
-    else { setCardTop(null); setCompact(false) }
+    else { setCardTop(null); setCompact(tooTall) }
   }, [spots.action, index]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const goTo = useCallback((to) => {
@@ -200,7 +205,7 @@ export default function WelcomeTour({ scope = 'full', modules = [], pages = {}, 
     points = scope === 'full' && mods.length > 1 ? mods.map((m) => TOUR_MODULE_INFO[m].name) : null
   } else if (step.kind === 'page') {
     const content = TOUR_PAGES[step.item.id]
-    kicker = `${info.name} · For ${castRoles(step.item.id, step.mod)}`
+    kicker = null
     title = step.item.label
     text = content?.text || `This is ${step.item.label}. You can open it any time from the sidebar.`
     points = content?.points
@@ -226,30 +231,35 @@ export default function WelcomeTour({ scope = 'full', modules = [], pages = {}, 
         aria-modal="false"
         aria-labelledby="tour-title"
         ref={cardRef}
-        style={cardTop != null ? { top: cardTop, bottom: 'auto' } : undefined}
-        className="tour-card fixed bottom-5 right-5 z-[45] flex w-[400px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[5px] border border-mist-200 bg-white shadow-[0_28px_56px_-18px_rgba(17,20,58,0.4)]"
+        style={cardTop != null ? { top: cardTop, bottom: 'auto', maxHeight: `calc(100vh - ${cardTop}px - 8px)` } : undefined}
+        className="tour-card fixed bottom-5 right-5 z-[45] flex max-h-[calc(100vh-40px)] w-[400px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[5px] border border-mist-200 bg-white shadow-[0_28px_56px_-18px_rgba(17,20,58,0.4)]"
       >
-        <div className={compact ? 'relative h-12 bg-ink-900' : 'relative'}>
-          {!compact && <TourArt kind={artKind} color={info?.color || '#1E8E94'} mods={mods.map((m) => TOUR_MODULE_INFO[m])} cast={cast} stepKey={index} />}
+        {/* Small spaces: no picture and no empty dark strip, just the content with a light close button */}
+        <div className="relative shrink-0">
+          {!compact && <TourArt kind={artKind} color={info?.color || '#1E8E94'} mods={mods.map((m) => TOUR_MODULE_INFO[m])} cast={cast} stepKey={index} pageId={step.kind === 'page' ? step.item.id : null} />}
           {step.kind !== 'done' && (
             <button
               type="button"
               onClick={() => setConfirmSkip(true)}
               aria-label="Close tour"
               title="Close tour"
-              className="absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-[5px] bg-white/15 text-white backdrop-blur-sm transition-colors hover:bg-white/25"
+              className={`absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-[5px] transition-colors ${compact
+                ? 'text-mist-500 hover:bg-mist-50 hover:text-ink-950'
+                : 'bg-white/15 text-white backdrop-blur-sm hover:bg-white/25'}`}
             >
               <UiIcon name="x" className="h-4 w-4" />
             </button>
           )}
         </div>
 
-        <div key={index} className="tour-step px-6 pb-2 pt-5">
-          <p className="m-0 flex items-center gap-2 text-[12px] font-semibold text-mist-600">
-            {info && <span className="h-2 w-2 rounded-full" style={{ background: info.color }} />}
-            {kicker}
-          </p>
-          <h2 id="tour-title" className="m-0 mt-1.5 text-[20px] leading-tight text-ink-950">{title}</h2>
+        <div key={index} className={`tour-step min-h-0 overflow-y-auto px-6 pb-2 ${compact ? 'pr-14 pt-5' : 'pt-5'}`}>
+          {kicker && (
+            <p className="m-0 mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-mist-600">
+              {info && <span className="h-2 w-2 rounded-full" style={{ background: info.color }} />}
+              {kicker}
+            </p>
+          )}
+          <h2 id="tour-title" className="m-0 text-[20px] leading-tight text-ink-950">{title}</h2>
           <p className="m-0 mt-2 text-[14px] leading-relaxed text-mist-700">{text}</p>
 
           {points?.length > 0 && (
@@ -271,7 +281,7 @@ export default function WelcomeTour({ scope = 'full', modules = [], pages = {}, 
           )}
         </div>
 
-        <div className="flex items-end justify-between gap-4 px-6 pb-5 pt-4">
+        <div className="flex shrink-0 items-end justify-between gap-4 px-6 pb-5 pt-4">
           <div className="min-w-0 flex-1">
             <div className="h-1.5 w-full max-w-[150px] overflow-hidden rounded-full bg-mist-100">
               <span className="block h-full rounded-full bg-brand-600 transition-[width] duration-500" style={{ width: `${overall * 100}%` }} />

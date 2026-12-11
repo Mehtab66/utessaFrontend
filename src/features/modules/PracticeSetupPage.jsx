@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../shared/api/client'
 import { useAuth } from '../../shared/auth/AuthContext'
+import { GoogleCalendarSettingsCard } from '../calendar/GoogleConnect'
 
 const MODULE_OPTIONS = [
   { id: 'crm', label: 'CRM', description: 'Patient leads, callbacks, pipelines, and contact history.' },
@@ -159,6 +160,8 @@ export default function PracticeSetupPage() {
           {saving ? 'Saving…' : 'Save modules'}
         </button>
       </div>
+
+      <GoogleCalendarSettingsCard />
     </div>
   )
 }

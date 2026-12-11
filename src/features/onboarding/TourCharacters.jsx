@@ -77,11 +77,6 @@ const MODULE_CAST = {
 export function castFor(pageId, moduleId) {
   return CAST[pageId] || MODULE_CAST[moduleId] || ['frontdesk', 'doctor', 'manager']
 }
-/** "Front desk and Patients" — the people a page is mostly for, in words. */
-export function castRoles(pageId, moduleId) {
-  const roles = castFor(pageId, moduleId).filter((w) => w !== 'patient').slice(0, 2).map((w) => PEOPLE[w].role)
-  return roles.join(' and ')
-}
 
 const EARS = new Set(['short', 'cap', 'curly'])
 
@@ -284,11 +279,11 @@ function Extras({ p }) {
   )
 }
 
-export function Character({ who, className = '', pointer }) {
+export function Character({ who, className = '', pointer, style }) {
   const id = useId().replace(/:/g, '')
   const p = PEOPLE[who] || PEOPLE.doctor
   return (
-    <span className={`ta-float ${className}`} title={p.role}>
+    <span className={`ta-float ${className}`} title={p.role} style={style}>
       <svg viewBox="0 0 64 64" className="ta-character" aria-hidden="true">
         <defs>
           <radialGradient id={`bg${id}`} cx="35%" cy="25%" r="80%">

@@ -22,6 +22,44 @@ const ART_BY_PAGE = {
 const KIND = Object.fromEntries(Object.entries(ART_BY_PAGE).flatMap(([kind, ids]) => ids.map((id) => [id, kind])))
 export const artFor = (pageId) => KIND[pageId] || 'table'
 
+/*
+ * People appear only where a page is about people working together (calls, messages, booking, patients, staff).
+ * Settings, reports, uploads and search pages show the page picture alone.
+ */
+const PEOPLE_BY_KIND = { intro: 3, phone: 2, message: 2, calendar: 2, board: 2, clock: 1 }
+/* Table and list pages that are about people get one person. */
+const PEOPLE_PAGES = new Set([
+  'crm-leads', 'crm-patients', 'crm-referrals', 'crm-recalls', 'crm-tasks', 'creds', 'creds-privileges', 'staff', 'staff-onboarding',
+  'training', 'leads', 'tc-attendance-team', 'tc-approvals', 'pm-handovers', 'pm-my-tasks',
+])
+export function peopleCount(kind, pageId) {
+  if (kind in PEOPLE_BY_KIND) return PEOPLE_BY_KIND[kind]
+  return (kind === 'table' || kind === 'list') && PEOPLE_PAGES.has(pageId) ? 1 : 0
+}
+
+/*
+ * Where people stand: a few layouts per head-count, picked by step so they move around from step to step.
+ * side = the edge they walk in from (also where their pointer faces).
+ */
+const SPOTS = {
+  1: [
+    [{ style: { left: 8, top: 18 }, side: 'left' }],
+    [{ style: { right: 8, top: 18 }, side: 'right' }],
+    [{ style: { right: 16, bottom: 10 }, side: 'right' }],
+    [{ style: { left: 14, bottom: 10 }, side: 'left' }],
+  ],
+  2: [
+    [{ style: { left: 8, top: 16 }, side: 'left' }, { style: { right: 8, bottom: 12 }, side: 'right' }],
+    [{ style: { right: 10, top: 14 }, side: 'right' }, { style: { left: 12, bottom: 12 }, side: 'left' }],
+    [{ style: { left: '30%', top: 2 }, side: 'top' }, { style: { right: 8, top: 70 }, side: 'right' }],
+  ],
+  3: [
+    [{ style: { left: 58, top: 4 }, side: 'top' }, { style: { right: 70, top: 4 }, side: 'top' }, { style: { left: '44%', bottom: 8 }, side: 'bottom' }],
+    [{ style: { left: 6, top: 60 }, side: 'left' }, { style: { left: '42%', top: 2 }, side: 'top' }, { style: { right: 6, top: 60 }, side: 'right' }],
+  ],
+}
+const POINTER = { left: 'right', right: 'left', top: 'down', bottom: 'up' }
+
 const GREEN = '#1FA971'
 const SUN = '#F4B81B'
 const IRIS = '#6D74C9'
@@ -202,8 +240,11 @@ function Modules({ mods }) {
 const BODY = { table: Table, board: Board, calendar: Calendar, chart: Chart, list: List, phone: Phone, clock: Clock, settings: Settings, upload: Upload, search: Search, message: Message }
 
 /** kind: a page kind from artFor, or "intro" / "done". */
-export default function TourArt({ kind, color, mods = [], cast = ['frontdesk', 'doctor', 'manager'], stepKey }) {
+export default function TourArt({ kind, color, mods = [], cast = ['frontdesk', 'doctor', 'manager'], stepKey, pageId }) {
   const Body = BODY[kind]
+  const count = Math.min(cast.length, peopleCount(kind, pageId))
+  const layouts = SPOTS[count] || []
+  const spots = layouts.length ? layouts[(Number(stepKey) || 0) % layouts.length] : []
   return (
     <div className="ta-art" style={{ '--ta-color': color }}>
       <div key={stepKey} className="ta-inner">
@@ -217,10 +258,16 @@ export default function TourArt({ kind, color, mods = [], cast = ['frontdesk', '
         ) : (
           <>
             <div className="ta-window">{kind === 'intro' ? <Modules mods={mods} /> : <Body color={color} />}</div>
-            {/* the people who use this page most; the first one leads (a little larger) */}
-            <Character who={cast[0]} className="ta-lead left-[58px] top-[4px]" pointer="right" />
-            <Character who={cast[1]} className="right-[70px] top-[4px] ta-float-2" pointer="left" />
-            <Character who={cast[2]} className="bottom-[8px] left-[44%] ta-float-3" pointer="up" />
+            {/* the people who use this page most (only on pages about people); they walk in and drift around */}
+            {spots.map((spot, i) => (
+              <Character
+                key={`${stepKey}-${i}`}
+                who={cast[i]}
+                className={`${i === 0 ? 'ta-lead ' : ''}ta-from-${spot.side} ta-drift-${(i + (Number(stepKey) || 0)) % 3}`}
+                style={{ ...spot.style, '--ta-delay': `${0.15 + i * 0.12}s` }}
+                pointer={POINTER[spot.side]}
+              />
+            ))}
           </>
         )}
       </div>

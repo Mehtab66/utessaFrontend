@@ -5,6 +5,9 @@ import { useAuth } from '../../shared/auth/AuthContext'
 import Icon from '../../shared/ui/Icon'
 import { MODULES, accessibleModuleIds, canOpen, enabledModuleIds, moduleHome, navForRole, permissionsFor, isModulePaused } from '../../shared/security/roles'
 import { workspace } from '../workspace/workspaceApi'
+import { GoogleConnectPrompt } from '../calendar/GoogleConnect'
+import { TodayMeetingsList } from '../calendar/TodayMeetings'
+import { useTodayMeetings } from '../calendar/useTodayMeetings'
 import { relativeDay, timeAgo } from '../workspace/kit'
 
 const DOT = {
@@ -21,6 +24,7 @@ const WIDGETS = [
   { id: 'overview', label: 'Module overview', hint: 'Live numbers from the modules you use' },
   { id: 'pages', label: 'Your pages', hint: 'Every page your role can open' },
   { id: 'mywork', label: 'My work', hint: 'Tasks assigned to you' },
+  { id: 'meetings', label: "Today's meetings", hint: 'Your Google meetings today, with Join' },
   { id: 'calendar', label: 'Coming up', hint: 'Events in the next two weeks' },
   { id: 'attention', label: 'Needs attention', hint: 'Alerts from your modules' },
   { id: 'actions', label: 'Quick actions', hint: 'Shortcuts for common work' },
@@ -86,6 +90,7 @@ export default function HomePage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(false)
+  const todayMeetings = useTodayMeetings()
   const widgetKey = `utessa.home.${user?.userId}.widgets`
   const [shown, setShown] = useState(() => readWidgets(widgetKey))
 
@@ -146,6 +151,7 @@ export default function HomePage() {
           <b>Verify your email</b> to unlock patient-information features for this practice.
         </div>
       )}
+      <GoogleConnectPrompt />
 
       {/* Greeting header */}
       <div className="mb-7 mt-2 flex flex-wrap items-start justify-between gap-4">
@@ -254,6 +260,13 @@ export default function HomePage() {
                 )}
               </div>
             </div>
+          </Widget>
+        )}
+
+        {/* Today's meetings (only with Google Calendar connected) */}
+        {show('meetings') && todayMeetings.connected && (
+          <Widget {...wprops('meetings')} icon="calendar" title="Today's meetings" right={<Link to="/app/calendar" className="text-[14px] text-mist-600 no-underline hover:text-ink-950">Open calendar →</Link>}>
+            <TodayMeetingsList rows={todayMeetings.rows} />
           </Widget>
         )}
 

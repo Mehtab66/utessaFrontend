@@ -161,20 +161,6 @@ export default function SignupPage() {
           <h1>Create your account</h1>
           <p className="auth-subtitle">Start your 14-day free trial. No credit card required.</p>
 
-          <div className="auth-sso">
-            <button type="button" className="auth-sso-btn">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.7h3.5c2.1-1.9 3.3-4.7 3.3-8z"/>
-                <path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.5-2.7c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.6H2.1v2.8A11 11 0 0 0 12 23z"/>
-                <path fill="#FBBC05" d="M5.7 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.1a11 11 0 0 0 0 9.8l3.6-2.8z"/>
-                <path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.1-3.1A11 11 0 0 0 2.1 7.1l3.6 2.8C6.6 7.4 9.1 5.4 12 5.4z"/>
-              </svg>
-              Continue with Google
-            </button>
-          </div>
-
-          <div className="auth-divider">or sign up with email</div>
-
           <div className="auth-grid-2">
             <div className="auth-field">
               <label htmlFor="fullName">Full name</label>
@@ -399,54 +385,8 @@ export default function SignupPage() {
           line-height: 1.55;
           color: #5A5F85;
         }
-        .auth-sso {
-          display: grid;
-          grid-template-columns: 1fr;
-          gap: 12px;
-        }
         @media (max-width: 560px) {
-          .auth-sso { grid-template-columns: 1fr; }
           .auth-grid-2 { grid-template-columns: 1fr; }
-        }
-        .auth-sso-btn {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 10px;
-          height: 50px;
-          width: 100%;
-          border: 1px solid #DEE1EE;
-          border-radius: 5px;
-          background: #fff;
-          color: #1B1F4B;
-          font: inherit;
-          font-size: 15px;
-          font-weight: 600;
-          cursor: pointer;
-          transition: border-color 0.15s ease, background 0.15s ease;
-        }
-        .auth-sso-btn:hover {
-          background: #FAFBFE;
-          border-color: #C6CADF;
-        }
-        .auth-sso-btn svg {
-          width: 18px;
-          height: 18px;
-        }
-        .auth-divider {
-          display: flex;
-          align-items: center;
-          gap: 14px;
-          margin: 22px 0;
-          color: #9DA2C0;
-          font-size: 13px;
-        }
-        .auth-divider::before,
-        .auth-divider::after {
-          content: '';
-          flex: 1;
-          height: 1px;
-          background: #DEE1EE;
         }
         .auth-grid-2 {
           display: grid;

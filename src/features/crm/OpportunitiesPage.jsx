@@ -5,6 +5,7 @@ import { OPEN_OPP_STAGES, OPP_STAGES, PRIORITIES, crm, labelOf } from './crmApi'
 import { useCrmEditors } from './CrmEditors'
 import { Composer } from './PatientDetailPage'
 import OpportunityActivityTracker from './OpportunityActivityTracker'
+import { RecordMeetings } from '../calendar/RecordMeetings'
 import { AreaChart, Donut, STAGE_GROUPS, SegmentGauge, StackedBars, StatTile } from './OpportunityCharts'
 import {
   Alert, BarList, Button, Card, ConfirmModal, DataTable, DetailGrid, EnumPill, FilterSelect, Loading, PageHeader,
@@ -330,6 +331,7 @@ export function OpportunityDetailPage() {
       </section>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-4">
         <Card title="Activity" subtitle="Log calls, texts, emails, notes and meetings about this opportunity">
           <Composer
             patient={{ id: o.patientId }}
@@ -343,6 +345,16 @@ export function OpportunityDetailPage() {
             <Timeline items={timeline.data} loading={timeline.loading} empty="No activity on this opportunity yet." />
           </div>
         </Card>
+        <Card title="Meetings">
+          <RecordMeetings
+            kind="opportunity"
+            id={o.id}
+            link={{ patientId: o.patientId, patientName: o.patientName, opportunityId: o.id, opportunityName: o.name }}
+            toast={toast}
+            onChanged={() => timeline.reload()}
+          />
+        </Card>
+        </div>
         <div className="space-y-4">
           <Card title="Details">
             <DetailGrid items={[

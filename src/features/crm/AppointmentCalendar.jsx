@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../../shared/ui/Icon'
+import CalendarTimeGrid, { hourLabel } from '../../shared/ui/CalendarTimeGrid'
 import { APPT_MODES, APPT_STATUSES, APPT_TYPES, labelOf } from './crmApi'
 import { AppLink } from './ui'
 
 /*
  * Calendar views for the Appointments page (Google Calendar / Cal.com style):
- * a week or day time grid with appointments placed in their slots, and a month grid.
+ * a week or day time grid with appointments placed in their slots (shared CalendarTimeGrid), and a month grid.
  * Status is a thin left edge, details and actions open in a small popover.
  */
 
-const HOUR_PX = 72
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 // edge = status color, bg = block fill, text = name color, sub = time/type color (brand palette)
@@ -42,167 +42,56 @@ export function addDays(d, n) {
   return x
 }
 const sameDay = (a, b) => a.toDateString() === b.toDateString()
-const hoursOf = (d) => d.getHours() + d.getMinutes() / 60
 const fmtClock = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-const hourLabel = (h) => `${((h + 11) % 12) + 1} ${h < 12 ? 'am' : 'pm'}`
 // value for a datetime-local input, in local time
 export function localInput(d) {
   const p = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
-/** Side-by-side lanes for overlapping appointments within one day. */
-function layoutDay(items) {
-  const sorted = [...items].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))
-  const out = []
-  let cluster = []
-  let clusterEnd = -1
-  const flush = () => {
-    const lanes = []
-    cluster.forEach((ev) => {
-      let lane = lanes.findIndex((end) => end <= ev.start)
-      if (lane === -1) { lane = lanes.length; lanes.push(0) }
-      lanes[lane] = ev.end
-      ev.lane = lane
-    })
-    cluster.forEach((ev) => { ev.lanes = lanes.length; out.push(ev) })
-    cluster = []
-  }
-  sorted.forEach((a) => {
-    const s = new Date(a.startsAt)
-    const start = hoursOf(s)
-    const end = start + Math.max(a.durationMinutes || 30, 15) / 60
-    if (cluster.length && start >= clusterEnd) flush()
-    cluster.push({ a, start, end })
-    clusterEnd = Math.max(clusterEnd, end)
-  })
-  if (cluster.length) flush()
-  return out
-}
-
-/* ── Week / day time grid ───────────────────────────────────────────── */
+/* ── Week / day time grid (shared grid, appointment blocks) ───────────── */
 export function TimeGrid({ days, rows, onPick, onSlot }) {
-  const scrollRef = useRef(null)
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60000)
-    return () => clearInterval(t)
-  }, [])
-
-  // working hours 7am–8pm, stretched to fit any appointment outside them
-  const [h0, h1] = useMemo(() => {
-    let lo = 7
-    let hi = 20
-    rows.forEach((a) => {
-      const s = new Date(a.startsAt)
-      lo = Math.min(lo, Math.floor(hoursOf(s)))
-      hi = Math.max(hi, Math.ceil(hoursOf(s) + (a.durationMinutes || 30) / 60))
-    })
-    return [Math.max(0, lo), Math.min(24, hi)]
-  }, [rows])
-  const hours = Array.from({ length: h1 - h0 }, (_, i) => h0 + i)
-
-  const perDay = useMemo(
-    () => days.map((d) => layoutDay(rows.filter((a) => sameDay(new Date(a.startsAt), d)))),
-    [days, rows],
-  )
-
-  // open scrolled to 8am, or to now when today is visible
-  const dayKey = days[0]?.getTime()
-  useLayoutEffect(() => {
-    const el = scrollRef.current
-    if (!el) return
-    const showsToday = days.some((d) => sameDay(d, new Date()))
-    const target = showsToday ? hoursOf(new Date()) - 1.5 : 8
-    el.scrollTop = Math.max(0, (target - h0) * HOUR_PX)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dayKey, h0])
-
-  const cols = { gridTemplateColumns: `56px repeat(${days.length}, minmax(0, 1fr))` }
+  const items = useMemo(() => rows.map((a) => {
+    const start = new Date(a.startsAt)
+    return { key: a.id, a, start, end: new Date(start.getTime() + (a.durationMinutes || 30) * 60000) }
+  }), [rows])
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid overflow-y-hidden border-b border-mist-100 [scrollbar-gutter:stable]" style={cols}>
-        <div />
-        {days.map((d) => {
-          const today = sameDay(d, now)
-          return (
-            <div key={d.toDateString()} className="py-2 text-center">
-              <div className="text-[11.5px] text-mist-500">{DAY_NAMES[(d.getDay() + 6) % 7]}</div>
-              <div className={`mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-[16px] font-semibold ${today ? 'bg-brand-600 text-white' : 'text-ink-950'}`}>
-                {d.getDate()}
+    <CalendarTimeGrid
+      days={days}
+      items={items}
+      onSlot={onSlot}
+      slotLabel={(at) => `Schedule ${at.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} at ${hourLabel(at.getHours())}`}
+      renderItem={({ a, start: startAt, end: endAt }, { style, height }) => {
+        const st = styleOf(a.status)
+        const name = a.patientName || a.title || 'Appointment'
+        return (
+          <button
+            type="button"
+            onClick={(e) => onPick(a, e.currentTarget)}
+            title={`${name} · ${fmtClock(startAt)} – ${fmtClock(endAt)} · ${labelOf(APPT_STATUSES, a.status)}`}
+            className="absolute z-[1] flex flex-col overflow-hidden rounded-[5px] border-l-[3px] px-2 py-[3px] text-left shadow-[0_1px_2px_rgba(17,20,58,0.08)] transition hover:z-[2] hover:shadow-[0_4px_12px_-2px_rgba(17,20,58,0.18)] focus-visible:outline-2 focus-visible:outline-brand-500"
+            style={{ ...style, background: st.bg, borderLeftColor: st.edge }}
+          >
+            {height < 32 ? (
+              <div className="truncate text-[12px] leading-[16px]" style={{ color: st.text }}>
+                <span className={`font-semibold ${st.struck ? 'line-through' : ''}`}>{name}</span>
+                <span className="ml-1.5 text-[11px]" style={{ color: st.sub }}>{fmtClock(startAt)}</span>
               </div>
-            </div>
-          )
-        })}
-      </div>
-
-      <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-        <div className="relative grid" style={cols}>
-          <div>
-            {hours.map((h) => (
-              <div key={h} className="relative pr-2 text-right text-[11px] text-mist-400" style={{ height: HOUR_PX }}>
-                {h !== h0 && <span className="relative -top-2">{hourLabel(h)}</span>}
-              </div>
-            ))}
-          </div>
-          {days.map((d, di) => (
-            <div key={d.toDateString()} className="relative border-l border-mist-100">
-              {hours.map((h) => (
-                <button
-                  key={h}
-                  type="button"
-                  aria-label={`Schedule ${d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} at ${hourLabel(h)}`}
-                  onClick={() => { const s = new Date(d); s.setHours(h, 0, 0, 0); onSlot(s) }}
-                  className="block w-full border-b border-mist-50 transition-colors hover:bg-brand-50/50"
-                  style={{ height: HOUR_PX }}
-                />
-              ))}
-              {perDay[di].map(({ a, start, end, lane, lanes }) => {
-                const st = styleOf(a.status)
-                const top = (start - h0) * HOUR_PX
-                const height = Math.max((end - start) * HOUR_PX - 3, 24)
-                const width = 100 / lanes
-                const startAt = new Date(a.startsAt)
-                const endAt = new Date(startAt.getTime() + (a.durationMinutes || 30) * 60000)
-                const name = a.patientName || a.title || 'Appointment'
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    onClick={(e) => onPick(a, e.currentTarget)}
-                    title={`${name} · ${fmtClock(startAt)} – ${fmtClock(endAt)} · ${labelOf(APPT_STATUSES, a.status)}`}
-                    className="absolute z-[1] flex flex-col overflow-hidden rounded-[5px] border-l-[3px] px-2 py-[3px] text-left shadow-[0_1px_2px_rgba(17,20,58,0.08)] transition hover:z-[2] hover:shadow-[0_4px_12px_-2px_rgba(17,20,58,0.18)] focus-visible:outline-2 focus-visible:outline-brand-500"
-                    style={{ top: top + 1, height, left: `calc(${lane * width}% + 3px)`, width: `calc(${width}% - 6px)`, background: st.bg, borderLeftColor: st.edge }}
-                  >
-                    {height < 32 ? (
-                      <div className="truncate text-[12px] leading-[16px]" style={{ color: st.text }}>
-                        <span className={`font-semibold ${st.struck ? 'line-through' : ''}`}>{name}</span>
-                        <span className="ml-1.5 text-[11px]" style={{ color: st.sub }}>{fmtClock(startAt)}</span>
-                      </div>
-                    ) : (
-                      <>
-                        <div className={`truncate text-[12.5px] font-semibold leading-[15px] ${st.struck ? 'line-through' : ''}`} style={{ color: st.text }}>{name}</div>
-                        <div className="truncate text-[11px] leading-[14px]" style={{ color: st.sub }}>{fmtClock(startAt)} – {fmtClock(endAt)}</div>
-                        {height >= 56 && (
-                          <div className="mt-0.5 truncate text-[11px] leading-[14px]" style={{ color: st.sub }}>
-                            {labelOf(APPT_TYPES, a.appointmentType)}{a.providerName ? ` · ${a.providerName}` : ''}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </button>
-                )
-              })}
-              {sameDay(d, now) && hoursOf(now) >= h0 && hoursOf(now) <= h1 && (
-                <div className="pointer-events-none absolute left-0 right-0 z-10 h-[2px] bg-brand-600" style={{ top: (hoursOf(now) - h0) * HOUR_PX }}>
-                  <span className="absolute -left-1 -top-[3px] h-2 w-2 rounded-full bg-brand-600" />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+            ) : (
+              <>
+                <div className={`truncate text-[12.5px] font-semibold leading-[15px] ${st.struck ? 'line-through' : ''}`} style={{ color: st.text }}>{name}</div>
+                <div className="truncate text-[11px] leading-[14px]" style={{ color: st.sub }}>{fmtClock(startAt)} – {fmtClock(endAt)}</div>
+                {height >= 56 && (
+                  <div className="mt-0.5 truncate text-[11px] leading-[14px]" style={{ color: st.sub }}>
+                    {labelOf(APPT_TYPES, a.appointmentType)}{a.providerName ? ` · ${a.providerName}` : ''}
+                  </div>
+                )}
+              </>
+            )}
+          </button>
+        )
+      }}
+    />
   )
 }
 

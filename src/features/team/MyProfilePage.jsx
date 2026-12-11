@@ -6,6 +6,7 @@ import { DOC_CATALOG, EXPIRING_DOCS, ProfileHeader, UploadModal, dueState, fmtSi
 import { ENROLL_TONE } from '../operations/InsuranceCredentialingPage'
 import { PRIV_TONE } from '../operations/HospitalPrivilegesPage'
 import { myProfile } from './teamApi'
+import { GoogleAccountCard } from '../calendar/GoogleConnect'
 
 const STATUS_LABEL = { ACTIVE: 'Active', ONBOARDING: 'Onboarding', SUSPENDED: 'Suspended', INACTIVE: 'Inactive' }
 const STATUS_TONE = { ACTIVE: 'green', ONBOARDING: 'amber', SUSPENDED: 'red', INACTIVE: 'gray' }
@@ -42,6 +43,7 @@ export default function MyProfilePage() {
             Ask your practice owner or admin to link it on the Team page. Then your licenses, credentials and documents show here.
           </Empty>
         )}
+        <GoogleAccountCard className="mt-4" />
       </div>
     )
   }
@@ -154,6 +156,8 @@ export default function MyProfilePage() {
           actions={(sel) => (sel.length === 1 ? [{ label: 'Download', href: myProfile.fileUrl(sel[0].id, true), download: true }] : [])}
         />
       </Card>
+
+      <GoogleAccountCard className="mt-4" />
 
       <UploadModal
         open={uploadOpen}

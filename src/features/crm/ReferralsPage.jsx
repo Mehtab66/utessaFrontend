@@ -8,8 +8,9 @@ import {
 } from './crmApi'
 import { dueCol } from '../operations/opsShared'
 import { useCrmEditors } from './CrmEditors'
+import { RecordMeetings } from '../calendar/RecordMeetings'
 import {
-  Alert, Button, ConfirmModal, DataTable, EnumPill, FilterSelect, PageHeader, Pill, PromptModal, SearchInput,
+  Alert, Button, ConfirmModal, DataTable, EnumPill, FilterSelect, PageHeader, Pill, PromptModal, SearchInput, SidePanel,
   Tabs, Toolbar, bulkResult, deleteAction, fmtDate, fmtRelative, useAsync, useCrmRefs, useDebounced, useToast,
 } from './ui'
 import Select from '../../shared/ui/Select'
@@ -136,6 +137,7 @@ function ReferralQueue({ state, editors, toast }) {
   const [priority, setPriority] = useState('ALL')
   const [partner, setPartner] = useState('ALL')
   const [closing, setClosing] = useState(null)
+  const [meetingsFor, setMeetingsFor] = useState(null)
   const { partners } = useCrmRefs()
   const needle = useDebounced(q).toLowerCase()
 
@@ -173,6 +175,10 @@ function ReferralQueue({ state, editors, toast }) {
         rows={rows}
         loading={state.loading}
         onRowClick={(r) => editors.open.referral(r)}
+        actions={(sel) => [
+          sel.length === 1 && { label: 'Open', tone: 'primary', onClick: () => editors.open.referral(sel[0]) },
+          sel.length === 1 && { label: 'Meetings', onClick: () => setMeetingsFor(sel[0]) },
+        ]}
         empty="No referrals match. Log one when a fax, e-referral or call comes in."
         tableKey="referrals"
         columnInfo={REF_COLUMN_INFO}
@@ -229,6 +235,26 @@ function ReferralQueue({ state, editors, toast }) {
           ...REF_MORE_COLUMNS,
         ]}
       />
+      <SidePanel
+        open={Boolean(meetingsFor)}
+        onClose={() => setMeetingsFor(null)}
+        width="w-[640px]"
+        title="Meetings"
+        subtitle={meetingsFor ? `Referral · ${meetingsFor.patientName}${meetingsFor.serviceRequested ? ` · ${meetingsFor.serviceRequested}` : ''}` : null}
+      >
+        {meetingsFor && (
+          <RecordMeetings
+            key={meetingsFor.id}
+            kind="referral"
+            id={meetingsFor.id}
+            link={{
+              patientId: meetingsFor.patientId, patientName: meetingsFor.patientName, referralId: meetingsFor.id,
+              referralLabel: `Referral${meetingsFor.serviceRequested ? ` · ${meetingsFor.serviceRequested}` : ''}${meetingsFor.referralPartnerName ? ` from ${meetingsFor.referralPartnerName}` : ''}`,
+            }}
+            toast={toast}
+          />
+        )}
+      </SidePanel>
       <PromptModal
         open={Boolean(closing)}
         title={closing?.next === 'DECLINED' ? 'Decline referral' : 'Cancel referral'}

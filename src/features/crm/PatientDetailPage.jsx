@@ -8,6 +8,7 @@ import {
   crm, labelOf,
 } from './crmApi'
 import { useCrmEditors } from './CrmEditors'
+import { RecordMeetings } from '../calendar/RecordMeetings'
 import {
   Alert, Avatar, Button, Card, ConfirmModal, DataTable, DetailGrid, EnumPill, Field, Loading, Modal, Pill, PromptModal,
   StagePath, Tabs, Timeline, ageFrom, formatPhone, fmtDate, fmtDateTime, fmtMoney, fmtRelative, useAsync, useToast, AppLink,
@@ -145,8 +146,19 @@ export default function PatientDetailPage() {
                 { value: 'appointments', label: 'Appointments', count: appts.data?.length },
                 { value: 'tasks', label: 'Tasks', count: openTasks.length },
                 { value: 'referrals', label: 'Referrals', count: referrals.data?.length },
+                { value: 'meetings', label: 'Meetings' },
               ]}
             />
+
+            {tab === 'meetings' && (
+              <RecordMeetings
+                kind="patient"
+                id={p.id}
+                link={{ patientId: p.id, patientName: p.fullName, patientEmail: p.email, consentEmail: p.consentEmail, doNotContact: p.doNotContact }}
+                toast={toast}
+                onChanged={() => timeline.reload()}
+              />
+            )}
 
             {tab === 'activity' && (
               <>

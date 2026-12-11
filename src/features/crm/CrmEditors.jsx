@@ -5,6 +5,7 @@ import {
   TASK_TYPES, crm,
 } from './crmApi'
 import { Button, FormModal, fromLocalInput, nullify, toLocalInput, useCrmRefs } from './ui'
+import { calendarApi } from '../calendar/calendarApi'
 
 const yesNo = (v) => v === true || v === 'true'
 
@@ -89,6 +90,8 @@ const patientSections = (isEdit, isNewLead = false) => [
       { name: 'mrn', label: 'MRN / chart #', show: (v) => v.lifecycleStage === 'PATIENT' },
       { name: 'tags', label: 'Tags', placeholder: 'Comma separated, e.g. VIP, Spanish, Medicare' },
       { name: 'notes', label: 'Notes', type: 'textarea' },
+      { name: '__meet', label: 'Create a Google Meet link (on your Google Calendar)', type: 'checkbox', span: 2, show: (v) => v.mode === 'TELEHEALTH' && !v.id },
+      { name: '__invitePatient', label: 'Email the patient a Google invite (needs email consent on file)', type: 'checkbox', span: 2, show: (v) => v.mode === 'TELEHEALTH' && !v.id && v.__meet },
     ],
   },
 ]
@@ -403,9 +406,21 @@ export function useCrmEditors({ onSaved, toast } = {}) {
         initial={state?.initial}
         onClose={close}
         onSubmit={async (v) => {
-          const body = nullify({ ...v, startsAt: fromLocalInput(v.startsAt), durationMinutes: Number(v.durationMinutes) || 30 })
+          const { __meet: meet, __invitePatient: invitePatient, ...fields } = v
+          const body = nullify({ ...fields, startsAt: fromLocalInput(v.startsAt), durationMinutes: Number(v.durationMinutes) || 30 })
           const result = isEdit ? await crm.updateAppointment(state.row.id, body) : await crm.createAppointment(body)
-          await done('appointment', result, isEdit ? 'Appointment updated' : 'Appointment booked')
+          let message = isEdit ? 'Appointment updated' : 'Appointment booked'
+          if (!isEdit && meet && result?.mode === 'TELEHEALTH') {
+            try {
+              await calendarApi.appointmentMeeting(result.id, Boolean(invitePatient))
+              message = 'Appointment booked with a Google Meet link'
+            } catch (err) {
+              // The appointment is saved either way; say why the link wasn't made.
+              await done('appointment', result, `Appointment booked, but no Meet link: ${err.message}`)
+              return
+            }
+          }
+          await done('appointment', result, message)
         }}
       />
       <FormModal

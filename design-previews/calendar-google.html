@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Calendar with Google – mockup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --brand-50:#EDFBFC;--brand-100:#D2F4F6;--brand-500:#22A8AF;--brand-600:#1E8E94;--brand-700:#187279;
+    --ink-900:#1B1F4B;--ink-950:#11143A;
+    --mist-25:#FAFBFE;--mist-50:#F4F5FA;--mist-100:#ECEEF6;--mist-200:#DEE1EE;--mist-300:#C6CADF;--mist-400:#9DA2C0;--mist-500:#727799;--mist-600:#5A5F85;--mist-700:#464A6E;
+    --green-bg:#E8F7EF;--green:#1F8A4C;--amber-bg:#FFF4E0;--amber:#B26A00;--red-bg:#FDECEC;--red:#C2382F;
+    --r:5px;
+    --appt:#22A8AF;--pm:#4F7FD8;--mine:#8B5CF6;--g1:#16a765;--g2:#F59E0B;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Figtree,"Segoe UI",system-ui,sans-serif;background:var(--mist-50);color:var(--ink-900);font-size:14px}
+  button{font-family:inherit;cursor:pointer}
+  .shell{display:flex;min-height:100vh}
+  .side{width:200px;background:#fff;border-right:1px solid var(--mist-200);padding:16px 12px;flex-shrink:0}
+  .logo{font-family:Poppins;font-weight:600;font-size:18px;color:var(--ink-950);padding:4px 8px 18px}
+  .nav a{display:block;padding:8px 10px;border-radius:var(--r);color:var(--mist-700);text-decoration:none;font-size:13.5px;margin-bottom:2px}
+  .nav a.on{background:var(--mist-100);color:var(--ink-950);font-weight:600}
+  main{flex:1;padding:24px 28px 60px;min-width:0}
+  .note{background:#FFFBEA;border:1px dashed #E0C060;border-radius:var(--r);padding:10px 14px;font-size:12.5px;color:#6B5A10;margin-bottom:16px;line-height:1.5}
+  .note b{color:#4A3E05}
+
+  .hdr{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
+  h1{margin:0;font-family:Poppins;font-weight:500;font-size:24px;letter-spacing:-.02em;color:var(--ink-950)}
+  .sub{margin:4px 0 0;color:var(--mist-600);font-size:13.5px}
+  .btn{border:1px solid transparent;border-radius:var(--r);padding:7px 13px;font-size:13px;font-weight:600;background:var(--brand-600);color:#fff}
+  .btn:hover{background:var(--brand-700)}
+  .btn.sec{background:#fff;color:var(--ink-900);border-color:var(--mist-300)}
+  .btn.sec:hover{background:var(--mist-50)}
+  .btn.ghost{background:transparent;color:var(--brand-700);padding:5px 8px;border:0}
+  .btn.ghost:hover{background:var(--brand-50)}
+  .btn.sm{padding:5px 10px;font-size:12.5px}
+
+  .bar{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--mist-200);border-radius:var(--r);padding:8px 10px;margin-bottom:12px}
+  .bar .label{font-family:Poppins;font-weight:500;font-size:16px;color:var(--ink-950);margin:0 6px}
+  .arrow{width:30px;height:30px;border:1px solid var(--mist-300);border-radius:var(--r);background:#fff;color:var(--mist-700);font-size:15px}
+  .seg{display:inline-flex;border:1px solid var(--mist-300);border-radius:var(--r);overflow:hidden;margin-left:auto}
+  .seg button{border:0;background:#fff;padding:6px 12px;font-size:12.5px;font-weight:600;color:var(--mist-700);border-right:1px solid var(--mist-200)}
+  .seg button:last-child{border-right:0}
+  .seg button.on{background:var(--ink-950);color:#fff}
+
+  .layout{display:grid;grid-template-columns:230px 1fr;gap:12px;align-items:start}
+  .panel{background:#fff;border:1px solid var(--mist-200);border-radius:var(--r)}
+  .panel h3{margin:0;padding:10px 12px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mist-500);font-weight:600}
+  .cal-row{display:flex;align-items:center;gap:8px;padding:5px 12px;font-size:13px}
+  .cal-row input{margin:0;width:15px;height:15px}
+  .cal-row .sw{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+  .cal-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cal-row .ro{font-size:11px;color:var(--mist-500)}
+  .cal-row.off .nm{color:var(--mist-500)}
+  .acct{padding:8px 12px 10px;border-top:1px solid var(--mist-100);font-size:12px;color:var(--mist-600);line-height:1.5}
+  .acct b{color:var(--ink-900);font-weight:600}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:5px;vertical-align:1px}
+  .dot.err{background:var(--red)}
+  .warn{margin:6px 12px 10px;background:var(--amber-bg);color:var(--amber);border-radius:var(--r);padding:7px 9px;font-size:12px;line-height:1.4}
+
+  .mini{padding:8px 10px 10px}
+  .mini .t{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:13px;padding:0 2px 6px}
+  .mini table{width:100%;border-collapse:collapse;font-size:11.5px;text-align:center}
+  .mini th{color:var(--mist-500);font-weight:500;padding:2px 0}
+  .mini td{padding:3px 0;color:var(--mist-700)}
+  .mini td.o{color:var(--mist-300)}
+  .mini td.today span{background:var(--brand-600);color:#fff;border-radius:50%;display:inline-block;width:20px;height:20px;line-height:20px}
+  .mini td.wk{background:var(--brand-50)}
+
+  /* Week / Day grid */
+  .grid{background:#fff;border:1px solid var(--mist-200);border-radius:var(--r);overflow:hidden}
+  .gh{display:grid;border-bottom:1px solid var(--mist-200)}
+  .gh div{padding:8px 6px;font-size:12px;color:var(--mist-600);text-align:center;border-left:1px solid var(--mist-100)}
+  .gh div b{display:block;font-size:18px;font-family:Poppins;font-weight:500;color:var(--ink-950)}
+  .gh div.today b{color:var(--brand-600)}
+  .allday{display:grid;border-bottom:1px solid var(--mist-200);min-height:30px}
+  .allday > div{border-left:1px solid var(--mist-100);padding:3px;position:relative}
+  .allday .lbl{font-size:10.5px;color:var(--mist-500);text-align:right;padding:8px 6px 0 0;border-left:0}
+  .chip{font-size:11.5px;border-radius:3px;padding:2px 6px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+  .body{display:grid;position:relative;height:520px;overflow:hidden}
+  .hours{position:relative}
+  .hours div{height:52px;font-size:10.5px;color:var(--mist-500);text-align:right;padding-right:6px;transform:translateY(-6px)}
+  .col{position:relative;border-left:1px solid var(--mist-100);background:repeating-linear-gradient(to bottom,transparent 0,transparent 51px,var(--mist-100) 51px,var(--mist-100) 52px)}
+  .col.today{background-color:#FBFEFE}
+  .ev{position:absolute;left:3px;right:3px;border-radius:3px;padding:3px 6px;font-size:11.5px;line-height:1.25;overflow:hidden;cursor:pointer;border-left:3px solid}
+  .ev b{display:block;font-weight:600}
+  .ev.g{background:#EAF7F0;border-color:var(--g1);color:#0F5132}
+  .ev.t{background:#FEF5E6;border-color:var(--g2);color:#7A4A00}
+  .ev.a{background:var(--brand-50);border-color:var(--appt);color:var(--brand-700)}
+  .ev.m{background:#F3EEFE;border-color:var(--mine);color:#4B2A9C}
+  .ev.tentative{background-image:repeating-linear-gradient(45deg,transparent 0 6px,rgba(255,255,255,.7) 6px 12px)}
+  .ev.declined b{text-decoration:line-through;opacity:.7}
+  .ev.sel{outline:2px solid var(--ink-950)}
+  .ev .meet{display:inline-block;margin-top:2px;font-size:10.5px;font-weight:600;color:#0F5132;background:#fff;border-radius:3px;padding:0 4px}
+  .now{position:absolute;left:0;right:0;height:2px;background:var(--red)}
+  .now:before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--red)}
+
+  /* Month */
+  .month{background:#fff;border:1px solid var(--mist-200);border-radius:var(--r);display:grid;grid-template-columns:repeat(7,1fr)}
+  .month .dh{padding:7px;font-size:11.5px;color:var(--mist-500);border-bottom:1px solid var(--mist-200);text-align:center}
+  .month .d{min-height:96px;border-right:1px solid var(--mist-100);border-bottom:1px solid var(--mist-100);padding:4px 5px;font-size:12px}
+  .month .d .n{font-size:12px;color:var(--mist-600);margin-bottom:3px}
+  .month .d.o .n{color:var(--mist-300)}
+  .month .d.today .n span{background:var(--brand-600);color:#fff;border-radius:50%;display:inline-block;width:20px;height:20px;line-height:20px;text-align:center}
+  .mi{display:flex;gap:4px;align-items:center;font-size:11.5px;padding:1px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mi i{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .more{font-size:11px;color:var(--mist-500);padding-left:2px}
+
+  /* Agenda */
+  .agenda{background:#fff;border:1px solid var(--mist-200);border-radius:var(--r)}
+  .ad{display:grid;grid-template-columns:120px 1fr;border-bottom:1px solid var(--mist-100)}
+  .ad:last-child{border-bottom:0}
+  .ad .dl{padding:12px;font-size:12.5px;color:var(--mist-600)}
+  .ad .dl b{display:block;font-family:Poppins;font-weight:500;font-size:18px;color:var(--ink-950)}
+  .ar{display:grid;grid-template-columns:120px 10px 1fr auto;gap:10px;align-items:center;padding:9px 12px;border-left:1px solid var(--mist-100);font-size:13px}
+  .ar + .ar{border-top:1px solid var(--mist-100)}
+  .ar .tm{color:var(--mist-600);font-size:12.5px}
+  .ar i{width:10px;height:10px;border-radius:2px}
+  .ar .src{font-size:11.5px;color:var(--mist-500)}
+
+  /* Detail side panel */
+  .detail{position:fixed;right:0;top:0;bottom:0;width:380px;background:#fff;border-left:1px solid var(--mist-200);box-shadow:-8px 0 24px rgba(17,20,58,.08);padding:18px 20px;overflow:auto}
+  .detail .x{position:absolute;right:14px;top:12px;border:0;background:none;font-size:18px;color:var(--mist-500)}
+  .detail h2{margin:0 26px 4px 0;font-family:Poppins;font-weight:500;font-size:19px;color:var(--ink-950)}
+  .detail .when{color:var(--mist-700);font-size:13px;margin-bottom:12px}
+  .tag{display:inline-block;font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 7px;margin-right:4px}
+  .tag.g{background:var(--green-bg);color:var(--green)}
+  .tag.n{background:var(--mist-100);color:var(--mist-700)}
+  .sec{border-top:1px solid var(--mist-100);padding:12px 0}
+  .sec h4{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mist-500)}
+  .ppl div{display:flex;justify-content:space-between;font-size:13px;padding:3px 0}
+  .ppl span.s{font-size:11.5px;color:var(--mist-500)}
+  .ro-note{font-size:12px;color:var(--mist-600);background:var(--mist-50);border-radius:var(--r);padding:8px 10px;line-height:1.45}
+  .hidden{display:none}
+  .switch{display:flex;gap:6px;margin:0 0 16px;flex-wrap:wrap}
+  .switch button{border:1px solid var(--mist-300);background:#fff;border-radius:var(--r);padding:5px 10px;font-size:12px}
+  .switch button.on{background:var(--ink-950);color:#fff;border-color:var(--ink-950)}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="logo">Utessa</div>
+    <nav class="nav">
+      <a href="#">Home</a><a href="#">Inbox</a><a href="#">Tasks</a><a href="#" class="on">Calendar</a><a href="#">Notes</a><a href="#">Vault</a>
+    </nav>
+  </aside>
+  <main>
+    <div class="note">
+      <b>Mockup for Phase 2 — nothing here is built yet.</b> The Calendar page gets Day, Week, Month and Agenda views. Your Google calendars show next to your Utessa events,
+      appointments and project tasks. Google events are <b>read-only in Phase 2</b> (create and edit come in Phase 3). Only you see your Google events.
+      Click any event to see the side panel. Use these buttons to see other states:
+      <div class="switch" style="margin:8px 0 0">
+        <button class="on" data-state="ok">Synced</button>
+        <button data-state="err">Sync problem</button>
+        <button data-state="none">Not connected</button>
+      </div>
+    </div>
+
+    <div class="hdr">
+      <div><h1>Calendar</h1><p class="sub">Your events, appointments, tasks and Google calendars in one place.</p></div>
+      <button class="btn">New event</button>
+    </div>
+
+    <div class="bar">
+      <button class="btn sec sm">Today</button>
+      <button class="arrow">‹</button><button class="arrow">›</button>
+      <span class="label" id="label">Dec 13 – 19, 2026</span>
+      <div class="seg" id="views">
+        <button data-v="day">Day</button><button data-v="week" class="on">Week</button><button data-v="month">Month</button><button data-v="agenda">Agenda</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div style="display:grid;gap:12px">
+        <div class="panel mini">
+          <div class="t"><span>December 2026</span><span style="color:var(--mist-500)">‹ ›</span></div>
+          <table>
+            <tr><th>S</th><th>M</th><th>T</th><th>W</th><th>T</th><th>F</th><th>S</th></tr>
+            <tr><td class="o">29</td><td class="o">30</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr>
+            <tr><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td></tr>
+            <tr><td class="wk">13</td><td class="wk">14</td><td class="wk">15</td><td class="wk today"><span>16</span></td><td class="wk">17</td><td class="wk">18</td><td class="wk">19</td></tr>
+            <tr><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td></tr>
+            <tr><td>27</td><td>28</td><td>29</td><td>30</td><td>31</td><td class="o">1</td><td class="o">2</td></tr>
+          </table>
+        </div>
+
+        <div class="panel">
+          <h3>Utessa</h3>
+          <label class="cal-row"><input type="checkbox" checked><span class="sw" style="background:var(--mine)"></span><span class="nm">My events</span></label>
+          <label class="cal-row"><input type="checkbox" checked><span class="sw" style="background:var(--appt)"></span><span class="nm">Appointments</span></label>
+          <label class="cal-row" style="padding-bottom:10px"><input type="checkbox" checked><span class="sw" style="background:var(--pm)"></span><span class="nm">Project tasks</span></label>
+        </div>
+
+        <div class="panel" id="gpanel">
+          <h3>Google</h3>
+          <label class="cal-row"><input type="checkbox" checked><span class="sw" style="background:var(--g1)"></span><span class="nm">Dana Doctor</span></label>
+          <label class="cal-row"><input type="checkbox" checked><span class="sw" style="background:var(--g2)"></span><span class="nm">Team</span></label>
+          <label class="cal-row off"><input type="checkbox"><span class="sw" style="background:#9DA2C0"></span><span class="nm">US Holidays</span><span class="ro">view only</span></label>
+          <label class="cal-row off"><input type="checkbox"><span class="sw" style="background:#9DA2C0"></span><span class="nm">Sam Lee</span><span class="ro">busy only</span></label>
+          <div id="gwarn" class="warn hidden">Team calendar: Google asked Utessa to slow down. It will try again in a few minutes.</div>
+          <div class="acct" id="gacct">
+            <span class="dot"></span>Synced 2 min ago · <button class="btn ghost" style="padding:0 2px">Sync now</button><br>
+            <b>dana@practice.example</b><br>
+            <a href="#" style="color:var(--brand-700);text-decoration:none">Manage in My profile</a>
+          </div>
+        </div>
+
+        <div class="panel hidden" id="gnone" style="padding:12px">
+          <div style="font-weight:600;margin-bottom:4px">Google Calendar</div>
+          <div style="font-size:12.5px;color:var(--mist-600);line-height:1.45;margin-bottom:10px">Connect your Google account to see your Google meetings here. Only you will see them.</div>
+          <button class="btn sm">Connect Google</button>
+        </div>
+      </div>
+
+      <div>
+        <!-- WEEK -->
+        <div class="grid" id="v-week">
+          <div class="gh" style="grid-template-columns:52px repeat(7,1fr)">
+            <div style="border-left:0"></div>
+            <div>Sun<b>13</b></div><div>Mon<b>14</b></div><div>Tue<b>15</b></div><div class="today">Wed<b>16</b></div><div>Thu<b>17</b></div><div>Fri<b>18</b></div><div>Sat<b>19</b></div>
+          </div>
+          <div class="allday" style="grid-template-columns:52px repeat(7,1fr)">
+            <div class="lbl">all day</div>
+            <div></div>
+            <div><div class="chip" style="background:var(--pm)">Submit Q4 credentialing</div></div>
+            <div></div>
+            <div style="grid-column:5 / span 2"><div class="chip" style="background:var(--g1)">HIMSS regional conference</div></div>
+            <div></div><div></div>
+          </div>
+          <div class="body" style="grid-template-columns:52px repeat(7,1fr)">
+            <div class="hours"><div></div><div>9 AM</div><div>10 AM</div><div>11 AM</div><div>12 PM</div><div>1 PM</div><div>2 PM</div><div>3 PM</div><div>4 PM</div><div>5 PM</div></div>
+            <div class="col"></div>
+            <div class="col">
+              <div class="ev a" style="top:62px;height:44px"><b>Maria Gomez</b>New patient · 9:15</div>
+              <div class="ev g" style="top:260px;height:50px" data-d="huddle"><b>Weekly huddle</b>1:00 – 1:30 <span class="meet">Meet</span></div>
+            </div>
+            <div class="col">
+              <div class="ev m" style="top:104px;height:78px"><b>Payer call prep</b>10:00 – 11:30</div>
+              <div class="ev g tentative" style="top:312px;height:52px" data-d="vendor"><b>EHR vendor demo</b>2:00 – 3:00 · maybe</div>
+            </div>
+            <div class="col today">
+              <div class="ev g sel" style="top:52px;height:52px" data-d="billing"><b>Billing review</b>9:00 – 10:00 <span class="meet">Meet</span></div>
+              <div class="ev t" style="top:52px;height:52px;left:52%" data-d="billing2"><b>Ops sync</b>9:00 – 9:45</div>
+              <div class="ev a" style="top:156px;height:26px"><b>John Park · 11:00</b></div>
+              <div class="now" style="top:238px"></div>
+              <div class="ev g declined" style="top:364px;height:52px" data-d="declined"><b>Lunch & learn</b>3:00 – 4:00 · declined</div>
+            </div>
+            <div class="col">
+              <div class="ev t" style="top:208px;height:78px" data-d="team"><b>Team: front desk training</b>12:00 – 1:30</div>
+            </div>
+            <div class="col">
+              <div class="ev g" style="top:104px;height:52px" data-d="private"><b>Busy</b>10:00 – 11:00 · private</div>
+            </div>
+            <div class="col"></div>
+          </div>
+        </div>
+
+        <!-- DAY -->
+        <div class="grid hidden" id="v-day">
+          <div class="gh" style="grid-template-columns:52px 1fr"><div style="border-left:0"></div><div class="today">Wednesday<b>16</b></div></div>
+          <div class="allday" style="grid-template-columns:52px 1fr"><div class="lbl">all day</div><div><div class="chip" style="background:var(--g1);display:inline-block">HIMSS regional conference</div></div></div>
+          <div class="body" style="grid-template-columns:52px 1fr">
+            <div class="hours"><div></div><div>9 AM</div><div>10 AM</div><div>11 AM</div><div>12 PM</div><div>1 PM</div><div>2 PM</div><div>3 PM</div><div>4 PM</div><div>5 PM</div></div>
+            <div class="col today">
+              <div class="ev g sel" style="top:52px;height:52px;right:50%" data-d="billing"><b>Billing review</b>9:00 – 10:00 · Dana Doctor <span class="meet">Join Meet</span></div>
+              <div class="ev t" style="top:52px;height:52px;left:50%" data-d="billing2"><b>Ops sync</b>9:00 – 9:45 · Team</div>
+              <div class="ev a" style="top:156px;height:26px"><b>John Park · Follow-up · Dr. Shah</b></div>
+              <div class="now" style="top:238px"></div>
+              <div class="ev g declined" style="top:364px;height:52px" data-d="declined"><b>Lunch & learn</b>3:00 – 4:00 · you declined</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MONTH -->
+        <div class="month hidden" id="v-month">
+          <div class="dh">Sun</div><div class="dh">Mon</div><div class="dh">Tue</div><div class="dh">Wed</div><div class="dh">Thu</div><div class="dh">Fri</div><div class="dh">Sat</div>
+          <div class="d o"><div class="n">29</div></div><div class="d o"><div class="n">30</div></div>
+          <div class="d"><div class="n">1</div><div class="mi"><i style="background:var(--g1)"></i>9:00 Billing review</div></div>
+          <div class="d"><div class="n">2</div></div><div class="d"><div class="n">3</div><div class="mi"><i style="background:var(--appt)"></i>10:30 Ana Ruiz</div></div>
+          <div class="d"><div class="n">4</div></div><div class="d"><div class="n">5</div></div>
+          <div class="d"><div class="n">6</div></div><div class="d"><div class="n">7</div><div class="mi"><i style="background:var(--g1)"></i>1:00 Weekly huddle</div></div>
+          <div class="d"><div class="n">8</div><div class="mi"><i style="background:var(--mine)"></i>10:00 Payer call</div></div><div class="d"><div class="n">9</div></div>
+          <div class="d"><div class="n">10</div><div class="mi"><i style="background:var(--g2)"></i>12:00 Front desk</div></div><div class="d"><div class="n">11</div></div><div class="d"><div class="n">12</div></div>
+          <div class="d"><div class="n">13</div></div>
+          <div class="d"><div class="n">14</div><div class="mi"><i style="background:var(--pm)"></i>Submit Q4 credentialing</div><div class="mi"><i style="background:var(--appt)"></i>9:15 Maria Gomez</div><div class="mi"><i style="background:var(--g1)"></i>1:00 Weekly huddle</div></div>
+          <div class="d"><div class="n">15</div><div class="mi"><i style="background:var(--mine)"></i>10:00 Payer call prep</div><div class="mi"><i style="background:var(--g1)"></i>2:00 EHR vendor demo</div></div>
+          <div class="d today"><div class="n"><span>16</span></div><div class="mi"><i style="background:var(--g1)"></i>HIMSS conference</div><div class="mi"><i style="background:var(--g1)"></i>9:00 Billing review</div><div class="mi"><i style="background:var(--g2)"></i>9:00 Ops sync</div><div class="more">+2 more</div></div>
+          <div class="d"><div class="n">17</div><div class="mi"><i style="background:var(--g1)"></i>HIMSS conference</div><div class="mi"><i style="background:var(--g2)"></i>12:00 Front desk training</div></div>
+          <div class="d"><div class="n">18</div><div class="mi"><i style="background:var(--g1)"></i>10:00 Busy</div></div><div class="d"><div class="n">19</div></div>
+          <div class="d"><div class="n">20</div></div><div class="d"><div class="n">21</div><div class="mi"><i style="background:var(--g1)"></i>1:00 Weekly huddle</div></div><div class="d"><div class="n">22</div></div><div class="d"><div class="n">23</div></div><div class="d"><div class="n">24</div></div><div class="d"><div class="n">25</div></div><div class="d"><div class="n">26</div></div>
+        </div>
+
+        <!-- AGENDA -->
+        <div class="agenda hidden" id="v-agenda">
+          <div class="ad"><div class="dl"><b>16</b>Wed, Dec</div><div>
+            <div class="ar"><span class="tm">All day</span><i style="background:var(--g1)"></i><span>HIMSS regional conference</span><span class="src">Google · Dana Doctor</span></div>
+            <div class="ar"><span class="tm">9:00 – 10:00 AM</span><i style="background:var(--g1)"></i><span>Billing review <button class="btn sec sm" style="margin-left:6px">Join Meet</button></span><span class="src">Google · Dana Doctor</span></div>
+            <div class="ar"><span class="tm">9:00 – 9:45 AM</span><i style="background:var(--g2)"></i><span>Ops sync</span><span class="src">Google · Team</span></div>
+            <div class="ar"><span class="tm">11:00 AM</span><i style="background:var(--appt)"></i><span>John Park · Follow-up</span><span class="src">Appointment</span></div>
+            <div class="ar"><span class="tm">3:00 – 4:00 PM</span><i style="background:var(--g1)"></i><span style="text-decoration:line-through;color:var(--mist-500)">Lunch & learn</span><span class="src">You declined</span></div>
+          </div></div>
+          <div class="ad"><div class="dl"><b>17</b>Thu, Dec</div><div>
+            <div class="ar"><span class="tm">All day</span><i style="background:var(--g1)"></i><span>HIMSS regional conference</span><span class="src">Google · Dana Doctor</span></div>
+            <div class="ar"><span class="tm">12:00 – 1:30 PM</span><i style="background:var(--g2)"></i><span>Front desk training</span><span class="src">Google · Team</span></div>
+          </div></div>
+          <div class="ad"><div class="dl"><b>18</b>Fri, Dec</div><div>
+            <div class="ar"><span class="tm">10:00 – 11:00 AM</span><i style="background:var(--g1)"></i><span>Busy <span class="src">(private event)</span></span><span class="src">Google · Dana Doctor</span></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<aside class="detail" id="detail">
+  <button class="x" onclick="document.getElementById('detail').classList.add('hidden')">×</button>
+  <h2>Billing review</h2>
+  <div class="when">Wednesday, Dec 16 · 9:00 – 10:00 AM (Central)</div>
+  <div style="margin-bottom:12px"><span class="tag g">Google · Dana Doctor</span><span class="tag n">You accepted</span></div>
+  <div style="display:flex;gap:8px;margin-bottom:14px">
+    <button class="btn">Join Google Meet</button>
+    <button class="btn sec">Open in Google</button>
+  </div>
+  <div class="sec"><h4>Details</h4><div style="font-size:13px;line-height:1.5;color:var(--mist-700)">Agenda:<br>Claims &amp; denials<br>Payer follow-ups</div></div>
+  <div class="sec"><h4>Organizer</h4><div style="font-size:13px">You (dana@practice.example)</div></div>
+  <div class="sec ppl"><h4>Guests · 2</h4>
+    <div><span>Dana Doctor (you)</span><span class="s">Organizer · Yes</span></div>
+    <div><span>Sam</span><span class="s">Maybe</span></div>
+  </div>
+  <div class="sec"><div class="ro-note">This event comes from Google. To change it, open it in Google. Editing from Utessa comes in a later update.</div></div>
+</aside>
+
+<script>
+  const views = document.getElementById('views')
+  const label = { day: 'Wednesday, Dec 16, 2026', week: 'Dec 13 – 19, 2026', month: 'December 2026', agenda: 'Dec 16, 2026 onward' }
+  views.addEventListener('click', (e) => {
+    const v = e.target.dataset.v; if (!v) return
+    views.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.target))
+    ;['day', 'week', 'month', 'agenda'].forEach((k) => document.getElementById('v-' + k).classList.toggle('hidden', k !== v))
+    document.getElementById('label').textContent = label[v]
+  })
+  document.querySelectorAll('.ev[data-d]').forEach((el) => el.addEventListener('click', () => {
+    document.querySelectorAll('.ev.sel').forEach((x) => x.classList.remove('sel'))
+    el.classList.add('sel')
+    document.getElementById('detail').classList.remove('hidden')
+  }))
+  document.querySelectorAll('[data-state]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-state]').forEach((x) => x.classList.toggle('on', x === b))
+    const s = b.dataset.state
+    document.getElementById('gpanel').classList.toggle('hidden', s === 'none')
+    document.getElementById('gnone').classList.toggle('hidden', s !== 'none')
+    document.getElementById('gwarn').classList.toggle('hidden', s !== 'err')
+    document.querySelectorAll('.ev.g,.ev.t,.chip').forEach((x) => { if (x.classList.contains('chip') && x.style.background.includes('pm')) return; x.style.display = s === 'none' ? 'none' : '' })
+    document.querySelector('#gacct .dot').classList.toggle('err', s === 'err')
+  }))
+</script>
+</body>
+</html>

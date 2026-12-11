@@ -7,6 +7,7 @@ import { accessibleModuleIds, moduleHome, navForRole, permissionsFor, roleLabel,
 import { tc as timeclock } from '../features/timeclock/timeclockApi'
 import { pm as projectsApi } from '../features/projects/projectsApi'
 import { workspace, WORKSPACE_CHANGED } from '../features/workspace/workspaceApi'
+import { calendarApi } from '../features/calendar/calendarApi'
 import UiIcon from '../shared/ui/Icon'
 import PricingModal from '../features/dashboard/PricingModal'
 import { billing } from '../features/billing/billingApi'
@@ -317,6 +318,24 @@ export default function AppShell() {
   const readTcAlert = (id) => { timeclock.readAlert(id).then(setTcAlerts).catch(() => {}) }
   const readAllTcAlerts = () => { timeclock.readAllAlerts().then(setTcAlerts).catch(() => {}) }
 
+  /* Google Calendar alerts (reconnect needed, meetings not saved to Google). They clear themselves once fixed. */
+  const [calAlerts, setCalAlerts] = useState([])
+  const calOn = Boolean(isAuthenticated && !user?.superAdmin && user?.onboardingDone)
+  const loadCalAlerts = useCallback(async () => {
+    if (!calOn) return
+    try {
+      const next = await calendarApi.googleAlerts()
+      setCalAlerts(Array.isArray(next) ? next : [])
+    } catch {
+      setCalAlerts([]) /* alerts are optional */
+    }
+  }, [calOn])
+  useEffect(() => {
+    loadCalAlerts()
+    const t = setInterval(loadCalAlerts, 60000)
+    return () => clearInterval(t)
+  }, [loadCalAlerts, user?.userId, user?.organizationId])
+
   /* Projects alerts (task given to you, comments, due soon, overdue) under the bell */
   const pmOn = enabledIds.includes('pm')
   const [pmAlerts, setPmAlerts] = useState(null)
@@ -454,7 +473,14 @@ export default function AppShell() {
     time: `Projects · ${new Date(a.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`,
     to: a.link || '/app/projects/my-tasks',
   }))
-  const notifications = [...pmItems, ...tcItems, ...buildNotifications(summary)]
+  const calItems = (calOn ? calAlerts : []).map((a) => ({
+    id: `cal-${a.id}`,
+    urgent: a.kind === 'RECONNECT',
+    title: a.title,
+    time: `Calendar · ${a.detail}`,
+    to: a.link || '/app/calendar',
+  }))
+  const notifications = [...calItems, ...pmItems, ...tcItems, ...buildNotifications(summary)]
   const myWorkBadge = summary ? (summary.overdue || 0) + (summary.dueToday || 0) : 0
 
   /* Shortcuts — save any page, plus an automatic "recently viewed" trail */
@@ -573,7 +599,7 @@ export default function AppShell() {
           <div className="relative" ref={notifRef}>
             <button
               type="button"
-              onClick={() => { setNotifOpen(o => !o); setProfileOpen(false); setCreateOpen(false); loadSummary(); loadTcAlerts() }}
+              onClick={() => { setNotifOpen(o => !o); setProfileOpen(false); setCreateOpen(false); loadSummary(); loadTcAlerts(); loadCalAlerts() }}
               className="relative flex h-8 w-8 items-center justify-center rounded-lg text-mist-600 transition hover:bg-white hover:text-brand-700 hover:shadow-[0_1px_3px_rgba(17,20,58,0.1)]"
               aria-label="Notifications"
             >
