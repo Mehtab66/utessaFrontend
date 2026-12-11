@@ -264,6 +264,14 @@ function PagesMenu({ groups, counts, isActivePage }) {
 }
 
 /* ── Module model: groups, current page and counts (used by the shell) ─── */
+/** A module's pages in the order the sidebar shows them (its folders first, then the rest). */
+export function sidebarOrder(moduleId, items) {
+  const byId = Object.fromEntries(items.map((i) => [i.id, i]))
+  const grouped = (MODULE_GROUPS[moduleId] || []).flatMap((g) => g.items.map((id) => byId[id]).filter(Boolean))
+  const used = new Set(grouped.map((i) => i.id))
+  return [...grouped, ...items.filter((i) => !used.has(i.id))]
+}
+
 export function useModuleModel(module, items) {
   const location = useLocation()
   const { user } = useAuth()
@@ -322,6 +330,7 @@ export function ModuleSidebarCard({ module, model, collapsed, onToggleCollapsed 
   const { groups, activeItem, counts, totalPages, alerts } = model
   return (
     <aside
+      data-tour-nav
       aria-label={`${module.label} pages`}
       className={`hidden min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-mist-200 bg-white shadow-[var(--shadow-card)] transition-[width] duration-150 md:flex ${collapsed ? 'w-[64px]' : 'w-[260px]'}`}
     >

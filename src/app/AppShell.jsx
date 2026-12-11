@@ -12,8 +12,9 @@ import PricingModal from '../features/dashboard/PricingModal'
 import { billing } from '../features/billing/billingApi'
 import GlobalSearch from '../features/crm/GlobalSearch'
 import { RingCentralPhoneProvider } from '../features/crm/RingCentralPhone'
-import { ModuleSidebarCard, ModuleTopRow, SaveShortcutButton, TrialCard, useModuleModel, useSidebarCollapse } from './ModuleNav'
+import { ModuleSidebarCard, ModuleTopRow, SaveShortcutButton, TrialCard, sidebarOrder, useModuleModel, useSidebarCollapse } from './ModuleNav'
 import { LogoCRM, LogoMarketing, LogoOps, LogoProjects, LogoTimeClock } from '../shared/ui/ModuleLogos'
+import WelcomeTour, { saveToursSeen, savedTourProgress, takeLegacyToursSeen } from '../features/onboarding/WelcomeTour'
 import DashboardLoader from './DashboardLoader'
 import { AssistantButton, AssistantPanel } from '../features/assistant/AssistantPanel'
 
@@ -144,6 +145,19 @@ export default function AppShell() {
     if (!location.state?.firstDashboard) return false
     try { return !localStorage.getItem(welcomeSeenKey(user?.userId)) } catch { return true }
   })
+  /* Guided tour: every module page by page right after signup (once the builder is done), and
+     just one module's pages the first time someone opens that module. */
+  const [signupTour, setSignupTour] = useState(() => Boolean(location.state?.firstDashboard))
+  const [tour, setTour] = useState(null)
+  // Tours this person has seen: from the server (user.toursSeen), updated right away when one closes.
+  const [toursSeen, setToursSeen] = useState(() => new Set(user?.toursSeen || []))
+  // Only ever grows, so merge: a profile refresh can't bring back a tour whose save is still on its way.
+  useEffect(() => { setToursSeen((prev) => new Set([...prev, ...(user?.toursSeen || [])])) }, [user?.toursSeen])
+  useEffect(() => {
+    if (!user?.userId || user?.superAdmin) return
+    const legacy = takeLegacyToursSeen(user.userId)
+    if (legacy.length) saveToursSeen(legacy).then((all) => setToursSeen(new Set(all))).catch(() => {})
+  }, [user?.userId, user?.superAdmin])
   const [profileOpen, setProfileOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [pricingOpen, setPricingOpen] = useState(false)
@@ -377,6 +391,38 @@ export default function AppShell() {
   const [pagesCollapsed, togglePagesCollapsed] = useSidebarCollapse()
   const showModuleSidebar = moduleMode && moduleModel.showSidebar
 
+  /* Welcome tour — waits for any builder animation, then shows the signup tour once, or the
+     module tour the first time this user opens a module. */
+  const tourProgressKey = user?.userId ? `utessa.tourProgress.${user.userId}` : null
+  const tourModule = activeMeta?.module && enabledIds.includes(activeMeta.module) ? activeMeta.module : null
+  const loaderBusy = welcomeLoader || Boolean(addLoader)
+  useEffect(() => {
+    if (!user?.userId || user?.superAdmin || !user?.onboardingDone || loaderBusy || tour) return
+    if (signupTour) { setSignupTour(false); setTour({ scope: 'full', modules: enabledIds }); return }
+    // A tour left half-way (browser closed) picks up where it stopped.
+    const saved = savedTourProgress(tourProgressKey)
+    const savedMods = (saved?.modules || []).filter((m) => enabledIds.includes(m))
+    if (savedMods.length && !(saved.scope === 'full' ? toursSeen.has('welcome') : savedMods.every((m) => toursSeen.has(m)))) {
+      setTour({ scope: saved.scope, modules: saved.modules }); return
+    }
+    if (tourModule && !toursSeen.has(tourModule)) setTour({ scope: 'module', modules: [tourModule] })
+  }, [user?.userId, user?.superAdmin, user?.onboardingDone, loaderBusy, tour, signupTour, tourModule, toursSeen, enabledIds, tourProgressKey])
+  const markToursSeen = useCallback((ids) => {
+    setToursSeen((prev) => new Set([...prev, ...ids]))
+    saveToursSeen(ids).catch(() => { /* not saved: the tour may show once more, that's fine */ })
+  }, [])
+  const markModuleToured = useCallback((id) => markToursSeen([id]), [markToursSeen])
+  const finishTour = useCallback((to) => {
+    if (tour) markToursSeen(tour.scope === 'full' ? ['welcome', ...tour.modules] : tour.modules)
+    setTour(null)
+    if (to) navigate(to)
+  }, [tour, markToursSeen, navigate])
+  // The pages each module's tour walks through: the sidebar pages this role can open.
+  const tourPages = useMemo(() => Object.fromEntries(enabledIds.map((id) => [
+    id,
+    sidebarOrder(id, sections.filter(sec => (SECTION_TITLE_MAP[id] || []).some(t => t.toLowerCase() === sec.title.toLowerCase())).flatMap(sec => sec.items)),
+  ])), [enabledIds, sections])
+
   if (loading) return <BootScreen label="Checking your secure session…" />
   if (!isAuthenticated) return <Navigate to="/login" replace />
   if (user?.superAdmin) return <Navigate to="/platform" replace />
@@ -442,6 +488,20 @@ export default function AppShell() {
       {welcomeLoader && <DashboardLoader modules={enabledIds} onDone={finishWelcomeLoader} />}
       {!welcomeLoader && addLoader && (
         <DashboardLoader key={addLoader.modules.join(',')} mode="add" modules={addLoader.modules} existing={addLoader.existing} onDone={finishAddLoader} />
+      )}
+      {tour && (
+        <WelcomeTour
+          key={`${tour.scope}:${tour.modules.join(',')}`}
+          scope={tour.scope}
+          modules={tour.modules}
+          pages={tourPages}
+          progressKey={tourProgressKey}
+          firstName={(user.fullName || 'there').split(/\s+/)[0]}
+          canInvite={perms.has('team')}
+          onModuleDone={markModuleToured}
+          onFinish={finishTour}
+          onNavigate={navigate}
+        />
       )}
 
       {/* ══ TOP ROW: one full-width bar · logo inside it ═════════════════ */}
@@ -632,9 +692,10 @@ export default function AppShell() {
                     canModules && { label: 'Apps & modules', icon: 'apps', to: '/app/modules' },
                     canBilling && { label: 'Billing', icon: 'creditCard', to: '/app/billing' },
                     perms.has('setup') && { label: 'Settings', icon: 'settings', to: '/app/setup' },
+                    { label: 'Take the tour', icon: 'sparkles', action: () => setTour({ scope: 'full', modules: enabledIds }) },
                   ].filter(Boolean).map(item => (
                     <li key={item.label} className="px-1.5">
-                      <button type="button" role="menuitem" onClick={() => { setProfileOpen(false); navigate(item.to) }} className="menu-item">
+                      <button type="button" role="menuitem" onClick={() => { setProfileOpen(false); if (item.action) item.action(); else navigate(item.to) }} className="menu-item">
                         <UiIcon name={item.icon} />
                         {item.label}
                       </button>

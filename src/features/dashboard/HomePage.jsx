@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../../shared/api/client'
 import { useAuth } from '../../shared/auth/AuthContext'
 import Icon from '../../shared/ui/Icon'
-import { MODULES, accessibleModuleIds, canOpen, enabledModuleIds, moduleHome, navForRole, permissionsFor, roleLabel, isModulePaused } from '../../shared/security/roles'
+import { MODULES, accessibleModuleIds, canOpen, enabledModuleIds, moduleHome, navForRole, permissionsFor, isModulePaused } from '../../shared/security/roles'
 import { workspace } from '../workspace/workspaceApi'
 import { relativeDay, timeAgo } from '../workspace/kit'
 
@@ -101,7 +101,6 @@ export default function HomePage() {
   const otherModules = canModules ? MODULES.filter((m) => !practiceModules.includes(m.id)) : []
   const pageGroups = navForRole(user?.role, services)
   const pageCount = pageGroups.reduce((n, g) => n + g.items.length, 0)
-  const roleName = user?.roleName || roleLabel(user?.role)
   const sees = (perm) => canOpen(user?.role, services, perm)
 
   useEffect(() => {
@@ -153,9 +152,6 @@ export default function HomePage() {
         <div>
           <p className="m-0 text-[15px] text-mist-500">{today}</p>
           <h1 className="m-0 mt-1 text-[30px] font-semibold tracking-[-0.02em] text-ink-950">{greeting()}, {firstName}</h1>
-          <p className="m-0 mt-1 text-[13.5px] text-mist-600">
-            {roleName}{myModules.length ? ` · ${pageCount} page${pageCount === 1 ? '' : 's'} in ${myModules.map((m) => m.name).join(', ')}` : ' · Your workspace'}
-          </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {myModules.map((m) => (
               <PausableLink key={m.id} to={m.home} paused={isModulePaused(m.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-mist-200 bg-white px-3 py-1 text-[12px] font-semibold text-mist-600 no-underline transition hover:border-brand-200">
