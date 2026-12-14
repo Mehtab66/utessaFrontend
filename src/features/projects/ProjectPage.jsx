@@ -12,6 +12,7 @@ import {
   AvatarStack, BulkChangeModal, DueText, bodyOf, formOf, OptionPill, PriorityText, ProjectStatusPill, StatFlag, TaskPanel, useMeta, useOptions,
 } from './pmShared'
 import { ProjectDot, ProjectFormModal } from './ProjectsPage'
+import { ProjectMeetings } from '../calendar/ProjectMeetings'
 import { AuditTable, MilestonesTab, OverviewTab, PeopleTab, ProjectStatusesTab, RecurringTab, TimelineTab } from './ProjectParts'
 
 const DOT = {
@@ -729,6 +730,7 @@ export default function ProjectPage() {
     { value: 'milestones', label: 'Milestones', count: milestones.length },
     { value: 'recurring', label: 'Recurring' },
     { value: 'people', label: 'People', count: data.members.length },
+    { value: 'meetings', label: 'Meetings' },
     ...(isLead ? [{ value: 'statuses', label: 'Statuses' }, { value: 'audit', label: 'Audit trail' }] : []),
   ]
   const shownTab = tabs.some((t) => t.value === tab) ? tab : 'board'
@@ -906,6 +908,8 @@ export default function ProjectPage() {
           toast={toast}
         />
       )}
+
+      {shownTab === 'meetings' && <ProjectMeetings project={project} members={data.members} toast={toast} />}
 
       {shownTab === 'statuses' && isLead && <ProjectStatusesTab projectId={id} toast={toast} />}
 

@@ -28,18 +28,18 @@ const OPS_ALL = ['creds', 'staff', 'vendors', 'docvault', 'resources', 'training
 const MKT_ALL = ['leads', 'cms', 'email', 'reviews', 'social', 'agents']
 const ALWAYS = ['dash', 'inbox']
 const OWNER_ADMIN_ONLY = ['settings', 'billing', 'team', 'access', 'setup', 'voip', 'mail', 'mobile', 'brand']
-const EVERYTHING = [...CRM_PAGES, ...OPS_ALL, ...MKT_ALL, 'timeclock', 'tcadmin', 'crmadmin', 'mktadmin', 'projects', 'pmadmin']
+const EVERYTHING = [...CRM_PAGES, ...OPS_ALL, ...MKT_ALL, 'timeclock', 'tcadmin', 'crmadmin', 'mktadmin', 'projects', 'pmadmin', 'incidents']
 const BASIC = ['resources', 'training', 'inventory', 'timeclock', 'projects']
 const PERMS = {
   OWNER: [...ALWAYS, ...EVERYTHING, ...OWNER_ADMIN_ONLY],
   ADMIN: [...ALWAYS, ...EVERYTHING, ...OWNER_ADMIN_ONLY],
-  MANAGER: [...ALWAYS, ...CRM_PAGES, ...OPS_ALL, ...MKT_ALL, 'timeclock', 'tcadmin', 'crmadmin', 'mktadmin', 'projects', 'pmadmin'],
+  MANAGER: [...ALWAYS, ...CRM_PAGES, ...OPS_ALL, ...MKT_ALL, 'timeclock', 'tcadmin', 'crmadmin', 'mktadmin', 'projects', 'pmadmin', 'incidents'],
   FRONT: [...ALWAYS, ...CRM_PAGES, 'reviews', ...BASIC],
   CLINICAL: [...ALWAYS, ...CRM_PAGES, ...BASIC],
   PROVIDER: [...ALWAYS, ...CRM_PAGES, ...BASIC],
   BILLING: [...ALWAYS, ...BASIC],
   OUTREACH: [...ALWAYS, ...MKT_ALL, ...BASIC],
-  HR: [...ALWAYS, 'creds', 'staff', 'docvault', ...BASIC, 'tcadmin'],
+  HR: [...ALWAYS, 'creds', 'staff', 'docvault', ...BASIC, 'tcadmin', 'incidents'],
   MEMBER: [...ALWAYS, ...BASIC],
 }
 
@@ -123,6 +123,7 @@ const FEATURE_SERVICE = {
   patients: 'crm',
   noshows: 'crm',
   crmadmin: 'crm',
+  incidents: null,
   leads: 'mkt',
   cms: 'mkt',
   email: 'mkt',

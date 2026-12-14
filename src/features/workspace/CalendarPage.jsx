@@ -6,12 +6,12 @@ import { useAuth } from '../../shared/auth/AuthContext'
 import { canOpen, permissionsFor, serviceAllowed } from '../../shared/security/roles'
 import { pm } from '../projects/projectsApi'
 import { crm } from '../crm/crmApi'
-import { Alert, Button, ConfirmModal, Modal, Segmented, useToast } from '../crm/ui'
-import { Hero, SelectField, TextArea, TextField, Toggle, useNewParam } from './kit'
+import { Alert, Button, ConfirmModal, Loading, Modal, Pill, Segmented, SidePanel, useToast } from '../crm/ui'
+import { Hero, SelectField, TextArea, TextField, Toggle, useNewParam, useTeam } from './kit'
 import { APPOINTMENT_COLOR, EVENT_CATEGORIES, workspace } from './workspaceApi'
-import { calendarApi } from '../calendar/calendarApi'
-import { useGoogleStatus } from '../calendar/GoogleConnect'
-import { GOOGLE_FALLBACK_COLOR, GoogleCalendarList, GoogleEventPanel } from '../calendar/GoogleCalendarPanels'
+import { AI_NOTES_LABEL, KIND_LABEL, MEETING_KINDS, calendarApi, eventCallName, safeUrl } from '../calendar/calendarApi'
+import { useGoogleStatus, useMicrosoftStatus, useZoomStatus } from '../calendar/GoogleConnect'
+import { ConnectCalendarsCard, GOOGLE_FALLBACK_COLOR, GoogleCalendarList, GoogleEventPanel } from '../calendar/GoogleCalendarPanels'
 import { MeetingPanel } from '../calendar/MeetingPanel'
 
 const PM_COLOR = '#4F7FD8'
@@ -93,10 +93,17 @@ export default function CalendarPage() {
   const [editing, setEditing] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [googleEvent, setGoogleEvent] = useState(null)
+  const [openNotes, setOpenNotes] = useState(false)
+  const [teamOpen, setTeamOpen] = useState(false)
+  const team = useTeam()
   // Meeting form: { detail } to edit, { start, end } for a new meeting
   const [meeting, setMeeting] = useState(null)
   const { status: google, reload: reloadGoogle } = useGoogleStatus()
-  const googleOn = Boolean(google?.connected)
+  const { status: microsoft, reload: reloadMicrosoft } = useMicrosoftStatus()
+  const { status: zoom, reload: reloadZoom } = useZoomStatus()
+  const msOn = Boolean(microsoft?.connected)
+  // Google or Outlook: either one turns on meetings.
+  const googleOn = Boolean(google?.connected) || msOn
 
   const crmOn = permissionsFor(user?.role).has('appointments') && serviceAllowed(user?.accessServices, 'appointments')
   const pmOn = canOpen(user?.role, user?.accessServices, 'projects')
@@ -159,13 +166,15 @@ export default function CalendarPage() {
   useEffect(() => {
     if (!googleOn) return undefined
     let live = true
-    calendarApi.googleSync(120)
-      .then((res) => { if (live && (res.changed || res.removed)) loadGoogle() })
-      .catch(() => {})
-      .finally(() => { if (live) reloadGoogle() })
-    const t = setInterval(() => { loadGoogle(); reloadGoogle() }, 5 * 60000)
+    const syncs = [
+      google?.connected ? calendarApi.googleSync(120).finally(() => { if (live) reloadGoogle() }) : null,
+      msOn ? calendarApi.microsoftSync(120).finally(() => { if (live) reloadMicrosoft() }) : null,
+    ].filter(Boolean).map((p) => p.catch(() => ({})))
+    Promise.all(syncs).then((all) => { if (live && all.some((res) => res?.changed || res?.removed)) loadGoogle() })
+    const t = setInterval(() => { loadGoogle(); reloadGoogle(); reloadMicrosoft() }, 5 * 60000)
     return () => { live = false; clearInterval(t) }
-  }, [googleOn, loadGoogle, reloadGoogle])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [googleOn, msOn, loadGoogle, reloadGoogle, reloadMicrosoft])
 
   const newEvent = useCallback((at) => {
     const start = at ? new Date(at) : new Date()
@@ -174,15 +183,31 @@ export default function CalendarPage() {
     setEditing({ title: '', description: '', location: '', category: 'MEETING', allDay: false, startsAt: toLocalInput(start), endsAt: toLocalInput(end) })
   }, [])
   useNewParam(() => newEvent(null))
-  // ?event=<id> (from a bell alert) opens that Google meeting.
+  // ?event=<id> (from a bell alert) opens that meeting; &notes=1 opens its AI notes review.
+  // ?meetings=1 opens Team meetings; ?meet=<userId> starts a one-to-one with that team member (Team page).
   const location = useLocation()
+  const [meetWith, setMeetWith] = useState(null)
   useEffect(() => {
-    const id = new URLSearchParams(location.search).get('event')
-    if (!id) return
-    setGoogleEvent(id)
+    const q = new URLSearchParams(location.search)
+    const id = q.get('event')
+    const withId = q.get('meet')
+    if (!id && !withId && !q.get('meetings')) return
+    if (id) { setGoogleEvent(id); setOpenNotes(q.get('notes') === '1') }
+    if (q.get('meetings')) setTeamOpen(true)
+    if (withId) setMeetWith(withId)
     navigate(location.pathname, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search])
+  // The one-to-one waits for the team list (for the person's email) and a connected calendar.
+  useEffect(() => {
+    if (!meetWith || !team.length || !google || !microsoft) return
+    const m = team.find((x) => x.userId === meetWith)
+    setMeetWith(null)
+    if (!googleOn) { showToast('Connect Google or Outlook Calendar in My profile to book meetings.', 'error'); return }
+    if (!m?.email) return
+    setMeeting({ start: null, end: null, preset: { kind: 'ONE_TO_ONE', title: `${m.fullName?.split(' ')[0] || 'Catch-up'} / one-to-one`, guests: [{ email: m.email, name: m.fullName }] } })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meetWith, team, google, microsoft, googleOn])
   const newMeeting = (at) => {
     const start = at ? new Date(at) : null
     setMeeting({ start, end: start ? new Date(start.getTime() + 30 * 60000) : null })
@@ -247,12 +272,13 @@ export default function CalendarPage() {
       <Hero
         icon="calendar"
         title="Calendar"
-        subtitle={googleOn ? 'Your events, appointments, tasks and Google calendars in one place.' : crmOn ? 'Team meetings, huddles, trainings and time off — with CRM patient appointments layered in.' : 'Team meetings, huddles, trainings and time off for the whole practice.'}
+        subtitle={googleOn ? 'Your events, appointments, tasks and connected calendars in one place.' : crmOn ? 'Team meetings, huddles, trainings and time off — with CRM patient appointments layered in.' : 'Team meetings, huddles, trainings and time off for the whole practice.'}
         actions={
           <>
             <Button variant={googleOn ? 'secondary' : 'primary'} onClick={() => newEvent(view === 'day' ? (() => { const s = new Date(anchor); s.setHours(9, 0, 0, 0); return s })() : null)}>
               <Icon name="plus" className="h-4 w-4" /> {googleOn ? 'Practice event' : 'New event'}
             </Button>
+            {googleOn && <Button variant="secondary" onClick={() => setTeamOpen(true)}>Team meetings</Button>}
             {googleOn && <Button onClick={() => newMeeting(null)}><Icon name="plus" className="h-4 w-4" /> New meeting</Button>}
           </>
         }
@@ -277,6 +303,12 @@ export default function CalendarPage() {
             {pmOn && <Layer color={PM_COLOR} label="Project tasks" checked={layers.tasks} onChange={(v) => setLayers((l) => ({ ...l, tasks: v }))} />}
           </section>
           <GoogleCalendarList status={google} reloadStatus={reloadGoogle} onChanged={loadGoogle} onToast={showToast} />
+          <GoogleCalendarList provider="MICROSOFT" status={microsoft} reloadStatus={reloadMicrosoft} onChanged={loadGoogle} onToast={showToast} />
+          <ConnectCalendarsCard
+            google={google} microsoft={microsoft} zoom={zoom}
+            reloadGoogle={reloadGoogle} reloadMicrosoft={reloadMicrosoft} reloadZoom={reloadZoom}
+            onChanged={loadGoogle} onToast={showToast}
+          />
         </aside>
 
         <section className="min-w-0 overflow-hidden rounded-[5px] border border-mist-200 bg-white">
@@ -300,9 +332,16 @@ export default function CalendarPage() {
         </section>
       </div>
 
+      <TeamMeetingsPanel
+        open={teamOpen}
+        onClose={() => setTeamOpen(false)}
+        onOpen={(id, notes) => { setTeamOpen(false); setOpenNotes(Boolean(notes)); setGoogleEvent(id) }}
+        onNew={(kind) => { setTeamOpen(false); setMeeting({ start: null, end: null, preset: { kind } }) }}
+      />
       <GoogleEventPanel
         eventId={googleEvent}
-        onClose={() => setGoogleEvent(null)}
+        openNotes={openNotes}
+        onClose={() => { setGoogleEvent(null); setOpenNotes(false) }}
         onEdit={(detail) => { setGoogleEvent(null); setMeeting({ detail }) }}
         onChanged={loadGoogle}
         onToast={showToast}
@@ -312,11 +351,13 @@ export default function CalendarPage() {
         detail={meeting?.detail || null}
         start={meeting?.start || null}
         end={meeting?.end || null}
+        preset={meeting?.preset || null}
         onClose={() => setMeeting(null)}
         onChanged={loadGoogle}
         onSaved={(saved) => {
           setMeeting(null)
-          showToast(saved?.event?.writeStatus === 'PENDING' ? 'Saved. It will reach Google as soon as Google can be reached.' : 'Meeting saved to Google Calendar')
+          showToast(saved?.event?.writeStatus === 'PENDING' ? 'Saved. It will reach Google as soon as Google can be reached.'
+            : saved?.event?.provider === 'MICROSOFT' ? 'Meeting saved to Outlook' : 'Meeting saved to Google Calendar')
           loadGoogle()
         }}
       />
@@ -376,6 +417,93 @@ function MiniMonth({ anchor, days, view, onPick }) {
 const RESPONSE_NOTE = { tentative: 'maybe', declined: 'declined', needsAction: 'not answered' }
 const WRITE_NOTE = { PENDING: 'saving…', FAILED: 'not saved to Google' }
 
+const fmtMeetingDay = (d) => d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
+
+/**
+ * Team meetings (phase 6): meetings with a type that you organize or are invited to, from every practice member's
+ * calendar, filtered by type. Upcoming (next 60 days) or past (last 60 days).
+ */
+function TeamMeetingsPanel({ open, onClose, onOpen, onNew }) {
+  const [kind, setKind] = useState('')
+  const [when, setWhen] = useState('upcoming')
+  const [state, setState] = useState({ key: '', rows: null, error: '' })
+  const key = `${kind}|${when}`
+  useEffect(() => {
+    if (!open) return undefined
+    let live = true
+    const now = new Date()
+    const from = when === 'upcoming' ? now : new Date(now.getTime() - 60 * DAY_MS)
+    const to = when === 'upcoming' ? new Date(now.getTime() + 60 * DAY_MS) : now
+    calendarApi.teamMeetings({ kind, from: from.toISOString(), to: to.toISOString() })
+      .then((rows) => { if (live) setState({ key, rows: when === 'past' ? [...rows].reverse() : rows, error: '' }) })
+      .catch((err) => { if (live) setState({ key, rows: [], error: err.message || 'Could not load team meetings.' }) })
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, key])
+  const rows = state.key === key ? state.rows : null
+  const now = Date.now()
+  return (
+    <SidePanel
+      open={open}
+      onClose={onClose}
+      width="w-[560px]"
+      title="Team meetings"
+      subtitle="Team, one-to-one, management, provider and project meetings you organize or are invited to."
+      footer={<Button onClick={() => onNew(kind || 'TEAM')}><Icon name="plus" className="h-4 w-4" /> New {(KIND_LABEL[kind] || 'team meeting').toLowerCase()}</Button>}
+    >
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Segmented options={[{ value: 'upcoming', label: 'Upcoming' }, { value: 'past', label: 'Past' }]} value={when} onChange={setWhen} />
+        <select className="ml-auto rounded-[5px] border border-mist-300 bg-white px-2 py-1.5 text-[13px] text-navy" value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Meeting type">
+          <option value="">All types</option>
+          {MEETING_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+        </select>
+      </div>
+      {state.error && <Alert>{state.error}</Alert>}
+      {!rows && !state.error && <Loading />}
+      {rows && rows.length === 0 && !state.error && (
+        <p className="m-0 rounded-[5px] border border-dashed border-mist-200 px-3 py-8 text-center text-[13px] text-mist-600">
+          No {when} {kind ? KIND_LABEL[kind].toLowerCase() + 's' : 'team meetings'}.
+        </p>
+      )}
+      {rows && rows.length > 0 && (
+        <ul className="m-0 list-none divide-y divide-mist-100 rounded-[5px] border border-mist-200 p-0">
+          {rows.map((m) => {
+            const start = m.allDay && m.startDate ? new Date(`${m.startDate}T00:00`) : new Date(m.startsAt)
+            const end = new Date(m.endsAt)
+            const live = !m.allDay && start.getTime() - 10 * 60000 <= now && end.getTime() > now
+            const join = safeUrl(m.meetUrl)
+            return (
+              <li key={m.id} className="flex items-center gap-3 px-3 py-2.5 text-[13px]">
+                <div className="w-[92px] shrink-0 text-[12px] text-mist-600">
+                  <div className="font-semibold text-navy">{fmtMeetingDay(start)}</div>
+                  {m.allDay ? 'All day' : `${fmtTime(start)} – ${fmtTime(end)}`}
+                </div>
+                <button type="button" onClick={() => onOpen(m.id)} className="min-w-0 flex-1 text-left">
+                  <div className={`truncate font-semibold text-navy hover:text-brand-700 ${m.status === 'cancelled' ? 'line-through' : ''}`}>{m.title || '(No title)'}</div>
+                  <div className="truncate text-[12px] text-mist-600">
+                    {[KIND_LABEL[m.kind], m.projectName, m.mine ? 'You organize' : m.organizerName, `${m.guestCount} guest${m.guestCount === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}
+                  </div>
+                </button>
+                {m.aiNotesStatus && (
+                  <button type="button" onClick={() => onOpen(m.id, m.aiNotesStatus === 'DRAFT')} title="AI meeting notes">
+                    <Pill tone={m.aiNotesStatus === 'DRAFT' ? 'blue' : m.aiNotesStatus === 'APPROVED' ? 'green' : 'gray'}>{AI_NOTES_LABEL[m.aiNotesStatus] || m.aiNotesStatus}</Pill>
+                  </button>
+                )}
+                {join && when === 'upcoming' && (
+                  <a href={join} target="_blank" rel="noopener noreferrer" className={`inline-flex h-8 shrink-0 items-center rounded-[5px] px-3 text-[12.5px] font-semibold ${live ? 'bg-brand-600 text-white hover:bg-brand-700' : 'border border-mist-300 bg-white text-navy hover:bg-mist-50'}`}>
+                    Join {eventCallName(m)}
+                  </a>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <p className="m-0 mt-3 text-[11.5px] text-mist-500">Only meetings with a type show here. Set the type in the meeting form.</p>
+    </SidePanel>
+  )
+}
+
 /** A timed block in the week / day grid. Google: tentative is striped, declined is struck through. */
 function TimedBlock({ item, box, wide, onOpen }) {
   const response = item.google?.myResponse
@@ -404,7 +532,7 @@ function TimedBlock({ item, box, wide, onOpen }) {
         <>
           <div className={`truncate text-[12.5px] font-semibold leading-[15px] text-ink-950 ${declined ? 'line-through' : ''}`}>{item.title}</div>
           <div className="truncate text-[11px] leading-[14px] text-mist-600">{sub}</div>
-          {box.height >= 56 && item.google?.meetUrl && <div className="mt-0.5 text-[10.5px] font-semibold text-mist-700">Google Meet</div>}
+          {box.height >= 56 && item.google?.meetUrl && <div className="mt-0.5 text-[10.5px] font-semibold text-mist-700">{{ Zoom: 'Zoom', Teams: 'Microsoft Teams', Meet: 'Google Meet' }[eventCallName(item.google)]}</div>}
           {box.height >= 56 && !item.google && item.description && <div className="mt-0.5 truncate text-[11px] leading-[14px] text-mist-600">{item.description}</div>}
         </>
       )}
@@ -475,7 +603,7 @@ function AgendaView({ days, items, onOpen }) {
                     <span className="text-[12.5px] text-mist-600">{isAllDayRow(it) ? 'All day' : `${fmtTime(it.start)} – ${fmtTime(it.end)}`}</span>
                     <span className="h-2.5 w-2.5 rounded-[2px]" style={{ background: it.color }} />
                     <span className={`truncate ${declined ? 'text-mist-500 line-through' : 'text-navy'}`}>{it.title}</span>
-                    <span className="truncate text-[11.5px] text-mist-500">{it.source === 'google' ? `Google · ${it.google.calendarName}${declined ? ' · declined' : ''}` : SOURCE_LABEL[it.source]}</span>
+                    <span className="truncate text-[11.5px] text-mist-500">{it.source === 'google' ? `${it.google.provider === 'MICROSOFT' ? 'Outlook' : 'Google'} · ${it.google.calendarName}${declined ? ' · declined' : ''}` : SOURCE_LABEL[it.source]}</span>
                   </button>
                 </li>
               )

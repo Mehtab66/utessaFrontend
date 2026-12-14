@@ -7,7 +7,7 @@ import { accessibleModuleIds, moduleHome, navForRole, permissionsFor, roleLabel,
 import { tc as timeclock } from '../features/timeclock/timeclockApi'
 import { pm as projectsApi } from '../features/projects/projectsApi'
 import { workspace, WORKSPACE_CHANGED } from '../features/workspace/workspaceApi'
-import { calendarApi } from '../features/calendar/calendarApi'
+import { calendarApi, safeUrl } from '../features/calendar/calendarApi'
 import UiIcon from '../shared/ui/Icon'
 import PricingModal from '../features/dashboard/PricingModal'
 import { billing } from '../features/billing/billingApi'
@@ -18,6 +18,8 @@ import { LogoCRM, LogoMarketing, LogoOps, LogoProjects, LogoTimeClock } from '..
 import WelcomeTour, { saveToursSeen, savedTourProgress, takeLegacyToursSeen } from '../features/onboarding/WelcomeTour'
 import DashboardLoader from './DashboardLoader'
 import { AssistantButton, AssistantPanel } from '../features/assistant/AssistantPanel'
+import { tools as toolsApi } from '../features/tools/toolsApi'
+import { myAccount, useMyAccount } from '../features/team/teamApi'
 
 /* The first-dashboard loader plays once per user, right after signup. */
 const welcomeSeenKey = (userId) => `utessa.welcomeLoaderSeen.${userId || 'me'}`
@@ -96,14 +98,31 @@ const MAIN_SECTIONS = [
 const CORE_TOOLS = [
   { id: 'my-work', label: 'My work', icon: 'checkSquare', to: '/app/my-work', hint: 'Your tasks across every module' },
   { id: 'calendar', label: 'Calendar', icon: 'calendar', to: '/app/calendar', hint: 'Team events and appointments' },
-  { id: 'inbox', label: 'Inbox', icon: 'inbox', to: '/app/inbox', hint: 'Team email linked to records' },
+  { id: 'inbox', label: 'Inbox', icon: 'inbox', to: '/app/inbox', hint: 'Team email linked to records', notInTools: true },
   { id: 'notes', label: 'Notes', icon: 'note', to: '/app/notes', hint: 'Private or shared notes' },
   { id: 'board', label: 'Team board', icon: 'board', to: '/app/board', hint: 'Announcements and updates' },
-  { id: 'team', label: 'Team', icon: 'users', to: '/app/team', hint: 'People in your practice' },
-  { id: 'modules', label: 'Apps', icon: 'apps', to: '/app/modules', hint: 'Add or remove modules' },
-  { id: 'setup', label: 'Setup', icon: 'settings', to: '/app/setup', hint: 'Practice profile and settings' },
+  { id: 'directory', label: 'Directory', icon: 'phone', to: '/app/directory', hint: 'Labs, pharmacies, payers: phone and fax' },
+  { id: 'writer', label: 'AI Writer', icon: 'sparkles', to: '/app/writer', hint: 'Letters, appeals, prior auths, memos' },
+  { id: 'reader', label: 'AI Document reader', icon: 'paperclip', to: '/app/reader', hint: 'Summary, dates and next steps from a file' },
+  { id: 'incidents', label: 'Incident reports', icon: 'alert', to: '/app/incidents', hint: 'Safety events, injuries, privacy breaches' },
+  // notInTools: each of these opens from one place only, never from Tools or the rail.
+  // Inbox, Team and Apps & modules have icons in the top bar; Settings is in the profile menu.
+  { id: 'team', label: 'Team', icon: 'users', to: '/app/team', hint: 'People in your practice', notInTools: true },
+  { id: 'modules', label: 'Apps', icon: 'apps', to: '/app/modules', hint: 'Add or remove modules', notInTools: true },
+  { id: 'setup', label: 'Setup', icon: 'settings', to: '/app/setup', hint: 'Practice profile and settings', notInTools: true },
 ]
 const CORE_BY_ID = Object.fromEntries(CORE_TOOLS.map(t => [t.id, t]))
+/* Planned tools: shown in the Tools panel as "Soon" only. Nothing opens yet; give one a page and move it into CORE_TOOLS when it is built. */
+const SOON_TOOLS = [
+  { id: 'eligibility', label: 'Eligibility check', icon: 'shield', hint: 'Check a patient’s insurance coverage before the visit' },
+  { id: 'prior-auth', label: 'Prior auth tracker', icon: 'list', hint: 'Track each prior authorization from request to answer' },
+  { id: 'codes', label: 'Code lookup', icon: 'hash', hint: 'Search ICD-10, CPT and HCPCS codes' },
+  { id: 'estimates', label: 'Cost estimates', icon: 'chart', hint: 'Good faith estimates for self-pay patients' },
+  { id: 'policies', label: 'Policies & SOPs', icon: 'bookmark', hint: 'Practice policies staff read and sign' },
+  { id: 'forms', label: 'Form builder', icon: 'edit', hint: 'Intake, consent and survey forms' },
+  { id: 'voice-notes', label: 'Voice notes', icon: 'message', hint: 'Speak a note and get clean text back' },
+  { id: 'rooms', label: 'Room booking', icon: 'building', hint: 'Book exam rooms and shared equipment' },
+]
 /* Tools that need a page permission; the rest are the always-on workspace every role gets. */
 const TOOL_PERMISSION = { modules: 'settings', setup: 'setup' }
 const toolAllowed = (perms, tool) => !TOOL_PERMISSION[tool.id] || perms.has(TOOL_PERMISSION[tool.id])
@@ -259,6 +278,9 @@ export default function AppShell() {
     return () => clearTimeout(t)
   }, [location.pathname, prefKey])
 
+  /* The person's own photo and bell settings (My profile) */
+  const account = useMyAccount(isAuthenticated && !user?.superAdmin && !!user?.onboardingDone)
+
   /* Workspace counters for real notifications */
   const loadSummary = useCallback(async () => {
     try {
@@ -298,6 +320,25 @@ export default function AppShell() {
   const sections = useMemo(() => navForRole(user?.role, services), [user?.role, services, user?.tracksOwnTime])
   const enabledIds = useMemo(() => accessibleModuleIds(user?.role, services), [user?.role, services, sections])
 
+  /* Incident reports for reviewers: new reports and HIPAA/OSHA deadlines */
+  const canReviewIncidents = perms.has('incidents')
+  const [incidentAlerts, setIncidentAlerts] = useState([])
+  const loadIncidentAlerts = useCallback(async () => {
+    if (!canReviewIncidents) { setIncidentAlerts([]); return }
+    try {
+      setIncidentAlerts(await toolsApi.incidentAlerts())
+    } catch {
+      /* alerts are optional */
+    }
+  }, [canReviewIncidents])
+  useEffect(() => {
+    setIncidentAlerts([])
+    if (!isAuthenticated || user?.superAdmin || !user?.onboardingDone) return undefined
+    loadIncidentAlerts()
+    const t = setInterval(loadIncidentAlerts, 120000)
+    return () => clearInterval(t)
+  }, [isAuthenticated, user?.userId, user?.organizationId, user?.superAdmin, user?.onboardingDone, loadIncidentAlerts, location.pathname === '/app/incidents'])
+
   /* Time Clock alerts (timesheets to approve, time off answers, missed clock-outs, late) under the bell */
   const tcOn = enabledIds.includes('tc')
   const [tcAlerts, setTcAlerts] = useState(null)
@@ -318,7 +359,8 @@ export default function AppShell() {
   const readTcAlert = (id) => { timeclock.readAlert(id).then(setTcAlerts).catch(() => {}) }
   const readAllTcAlerts = () => { timeclock.readAllAlerts().then(setTcAlerts).catch(() => {}) }
 
-  /* Google Calendar alerts (reconnect needed, meetings not saved to Google). They clear themselves once fixed. */
+  /* Calendar alerts: reconnect needed, meetings not saved, meetings starting soon (with Join), AI notes to review.
+     They clear themselves once fixed or past. */
   const [calAlerts, setCalAlerts] = useState([])
   const calOn = Boolean(isAuthenticated && !user?.superAdmin && user?.onboardingDone)
   const loadCalAlerts = useCallback(async () => {
@@ -394,11 +436,11 @@ export default function AppShell() {
       .flatMap(s => s.items)
   }, [activeSection, sections])
 
-  const tools = CORE_TOOLS.filter(t => toolAllowed(perms, t))
-  const pinnedTools = pinned.map(id => CORE_BY_ID[id]).filter(t => t && toolAllowed(perms, t))
+  const tools = CORE_TOOLS.filter(t => !t.notInTools && toolAllowed(perms, t))
+  const pinnedTools = pinned.map(id => CORE_BY_ID[id]).filter(t => t && !t.notInTools && toolAllowed(perms, t))
   const moreTools = tools.filter(t => !pinned.includes(t.id))
   const activeTool = CORE_BY_ID[activeSection]
-  const toolsActive = !!activeTool && !pinned.includes(activeTool.id)
+  const toolsActive = !!activeTool && !activeTool.notInTools && !pinned.includes(activeTool.id)
   const crmItems = sections.find(sec => sec.title === 'CRM')?.items.map(item => ({
     ...item,
     end: item.to === '/app/crm' || !['/app/crm/patients', '/app/crm/opportunities'].includes(item.to),
@@ -476,11 +518,43 @@ export default function AppShell() {
   const calItems = (calOn ? calAlerts : []).map((a) => ({
     id: `cal-${a.id}`,
     urgent: a.kind === 'RECONNECT',
-    title: a.title,
-    time: `Calendar · ${a.detail}`,
+    title: a.kind === 'STARTING' ? `“${a.title}”` : a.title,
+    // The Join button replaces the "· Join" hint.
+    time: `Calendar · ${a.kind === 'STARTING' && a.joinUrl ? (a.detail || '').replace(/ · Join$/, '') : a.detail}`,
     to: a.link || '/app/calendar',
+    join: a.kind === 'STARTING' ? safeUrl(a.joinUrl) : null,
   }))
-  const notifications = [...calItems, ...pmItems, ...tcItems, ...buildNotifications(summary)]
+  // Incident reports to review and legal deadlines (reviewers only)
+  const incidentItems = []
+  const newIncidents = incidentAlerts.filter((a) => a.kind === 'NEW')
+  if (newIncidents.length) {
+    incidentItems.push({
+      id: 'inc-new',
+      urgent: newIncidents.some((a) => a.severe),
+      title: newIncidents.length === 1 ? `New incident report: ${newIncidents[0].title}` : `${newIncidents.length} new incident reports to review`,
+      time: 'Incident reports',
+      to: '/app/incidents',
+    })
+  }
+  incidentAlerts.filter((a) => a.kind === 'DEADLINE').slice(0, 3).forEach((a) => {
+    const left = Math.ceil((new Date(`${a.due}T00:00:00`) - new Date(new Date().toDateString())) / 86400000)
+    incidentItems.push({
+      id: `inc-due-${a.id}`,
+      urgent: left <= 2,
+      title: `INC-${String(a.number).padStart(4, '0')}: legal deadline ${left < 0 ? 'missed' : left === 0 ? 'today' : `in ${left} day${left === 1 ? '' : 's'}`}`,
+      time: a.title,
+      to: '/app/incidents',
+    })
+  })
+  // Groups the person turned off in My profile → Notifications stay out of the bell
+  const bell = account?.bell || {}
+  const notifications = [
+    ...(bell.calendar === false ? [] : calItems),
+    ...(bell.projects === false ? [] : pmItems),
+    ...(bell.timeclock === false ? [] : tcItems),
+    ...(bell.incidents === false ? [] : incidentItems),
+    ...(bell.workspace === false ? [] : buildNotifications(summary)),
+  ]
   const myWorkBadge = summary ? (summary.overdue || 0) + (summary.dueToday || 0) : 0
 
   /* Shortcuts — save any page, plus an automatic "recently viewed" trail */
@@ -599,7 +673,7 @@ export default function AppShell() {
           <div className="relative" ref={notifRef}>
             <button
               type="button"
-              onClick={() => { setNotifOpen(o => !o); setProfileOpen(false); setCreateOpen(false); loadSummary(); loadTcAlerts(); loadCalAlerts() }}
+              onClick={() => { setNotifOpen(o => !o); setProfileOpen(false); setCreateOpen(false); loadSummary(); loadTcAlerts(); loadCalAlerts(); loadIncidentAlerts() }}
               className="relative flex h-8 w-8 items-center justify-center rounded-lg text-mist-600 transition hover:bg-white hover:text-brand-700 hover:shadow-[0_1px_3px_rgba(17,20,58,0.1)]"
               aria-label="Notifications"
             >
@@ -625,10 +699,10 @@ export default function AppShell() {
                 </div>
                 <ul className="divide-y divide-mist-100">
                   {notifications.map(n => (
-                    <li key={n.id}>
-                      <Link to={n.to} onClick={() => { setNotifOpen(false); if (n.tcId) readTcAlert(n.tcId); if (n.pmId) readPmAlert(n.pmId) }} className="flex items-start gap-3 px-4 py-3 no-underline hover:bg-mist-50">
+                    <li key={n.id} className="flex items-center hover:bg-mist-50">
+                      <Link to={n.to} onClick={() => { setNotifOpen(false); if (n.tcId) readTcAlert(n.tcId); if (n.pmId) readPmAlert(n.pmId) }} className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 no-underline">
                         <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${n.urgent ? 'bg-danger-500' : 'bg-info-600'}`} />
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-xs font-semibold text-ink-950">
                             {n.stat && <span className="mr-1.5 rounded-[5px] bg-danger-600 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-white">STAT</span>}
                             {n.title}
@@ -636,6 +710,11 @@ export default function AppShell() {
                           <p className="text-[11px] text-mist-500">{n.time}</p>
                         </div>
                       </Link>
+                      {n.join && (
+                        <a href={n.join} target="_blank" rel="noopener noreferrer" onClick={() => setNotifOpen(false)} className="mr-4 shrink-0 rounded-[5px] bg-brand-600 px-2.5 py-1 text-[11.5px] font-semibold text-white no-underline hover:bg-brand-700">
+                          Join
+                        </a>
+                      )}
                     </li>
                   ))}
                   {!notifications.length && (
@@ -666,7 +745,7 @@ export default function AppShell() {
           <button
             type="button"
             onClick={() => navigate('/app/team')}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-mist-600 transition hover:bg-white hover:text-brand-700 hover:shadow-[0_1px_3px_rgba(17,20,58,0.1)]"
+            className={`flex h-8 w-8 items-center justify-center rounded-lg transition hover:bg-white hover:text-brand-700 hover:shadow-[0_1px_3px_rgba(17,20,58,0.1)] ${location.pathname.startsWith('/app/team') ? 'bg-white text-brand-700 shadow-[0_1px_3px_rgba(17,20,58,0.1)]' : 'text-mist-600'}`}
             aria-label={canManageTeam ? 'Invite people' : 'Team'}
             title={canManageTeam ? 'Invite people' : 'Team'}
           >
@@ -677,7 +756,7 @@ export default function AppShell() {
           {canModules && <button
             type="button"
             onClick={() => navigate('/app/modules')}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-mist-600 transition hover:bg-white hover:text-brand-700 hover:shadow-[0_1px_3px_rgba(17,20,58,0.1)]"
+            className={`flex h-8 w-8 items-center justify-center rounded-lg transition hover:bg-white hover:text-brand-700 hover:shadow-[0_1px_3px_rgba(17,20,58,0.1)] ${location.pathname.startsWith('/app/modules') ? 'bg-white text-brand-700 shadow-[0_1px_3px_rgba(17,20,58,0.1)]' : 'text-mist-600'}`}
             aria-label="Apps and modules"
             title="Apps & modules"
           >
@@ -700,9 +779,13 @@ export default function AppShell() {
               aria-label="Profile"
               title={user.fullName}
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-ink-900 text-[12.5px] font-bold text-white ring-2 ring-white outline outline-1 outline-brand-200">
-                {initials}
-              </span>
+              {account?.hasPhoto ? (
+                <img src={myAccount.photoUrl(account.photoUpdatedAt)} alt="" className="h-9 w-9 rounded-full object-cover ring-2 ring-white outline outline-1 outline-brand-200" />
+              ) : (
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-ink-900 text-[12.5px] font-bold text-white ring-2 ring-white outline outline-1 outline-brand-200">
+                  {initials}
+                </span>
+              )}
             </button>
 
             {profileOpen && (
@@ -714,8 +797,6 @@ export default function AppShell() {
                 <ul className="py-1">
                   {[
                     { label: 'My profile', icon: 'user', to: '/app/profile' },
-                    { label: 'Team', icon: 'users', to: '/app/team' },
-                    canModules && { label: 'Apps & modules', icon: 'apps', to: '/app/modules' },
                     canBilling && { label: 'Billing', icon: 'creditCard', to: '/app/billing' },
                     perms.has('setup') && { label: 'Settings', icon: 'settings', to: '/app/setup' },
                     { label: 'Take the tour', icon: 'sparkles', action: () => setTour({ scope: 'full', modules: enabledIds }) },
@@ -857,6 +938,21 @@ export default function AppShell() {
                   ) : (
                     <p className="px-3 py-4 text-center text-[13px] text-mist-500">Every tool is already on your sidebar.</p>
                   )}
+                  <p className="m-0 px-3 pb-1.5 pt-3 text-[12px] font-semibold text-mist-600">Coming soon</p>
+                  <ul className="m-0 grid list-none grid-cols-2 gap-1.5 p-1">
+                    {SOON_TOOLS.map(tool => (
+                      <li key={tool.id} aria-disabled="true" className="flex cursor-default flex-col items-start gap-1.5 rounded-[5px] border border-dashed border-mist-200 p-3">
+                        <span className="flex w-full items-center justify-between">
+                          <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-mist-50 text-mist-500">
+                            <UiIcon name={tool.icon} className="h-4 w-4" />
+                          </span>
+                          <span className="rounded-[5px] bg-mist-100 px-1.5 py-px text-[10px] font-semibold text-mist-600">Soon</span>
+                        </span>
+                        <span className="text-[13px] font-semibold text-mist-700">{tool.label}</span>
+                        <span className="text-[11px] leading-snug text-mist-500">{tool.hint}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </RailPopover>
               )}
             </div>
@@ -1122,7 +1218,7 @@ function RailPopover({ width = 256, children }) {
     <div
       ref={ref}
       style={{ top: top ?? 0, width, visibility: top == null ? 'hidden' : 'visible' }}
-      className="menu-surface fixed left-[86px] z-50"
+      className="menu-surface fixed left-[86px] z-50 max-h-[calc(100vh-24px)] overflow-y-auto"
     >
       {children}
     </div>

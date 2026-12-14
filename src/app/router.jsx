@@ -5,6 +5,11 @@ import VerifyPage from '../features/auth/VerifyPage'
 import LoginPage from '../features/auth/LoginPage'
 import WelcomePage from '../features/onboarding/WelcomePage'
 import AppShell from './AppShell'
+import TwoStepGate from '../features/team/TwoStepGate'
+import DirectoryPage from '../features/tools/DirectoryPage'
+import AiWriterPage from '../features/tools/AiWriterPage'
+import DocumentReaderPage from '../features/tools/DocumentReaderPage'
+import IncidentsPage from '../features/tools/IncidentsPage'
 import HomePage from '../features/dashboard/HomePage'
 import InboxPage from '../features/dashboard/InboxPage'
 import CrmDashboardPage from '../features/crm/CrmDashboardPage'
@@ -152,7 +157,7 @@ export default function AppRouter() {
             <Route path="audit" element={<AuditPage />} />
             <Route path="logins" element={<LoginsPage />} />
           </Route>
-          <Route path="/app" element={<AppShell />}>
+          <Route path="/app" element={<TwoStepGate><AppShell /></TwoStepGate>}>
             <Route index element={<HomePage />} />
             <Route path="inbox" element={<InboxPage />} />
             {/* Always-on workspace — available whatever modules the practice picked */}
@@ -160,6 +165,10 @@ export default function AppRouter() {
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="notes" element={<NotesPage />} />
             <Route path="board" element={<TeamBoardPage />} />
+            <Route path="directory" element={<DirectoryPage />} />
+            <Route path="writer" element={<AiWriterPage />} />
+            <Route path="reader" element={<DocumentReaderPage />} />
+            <Route path="incidents" element={<IncidentsPage />} />
             <Route path="team" element={<TeamPage />} />
             <Route path="profile" element={<MyProfilePage />} />
             <Route path="modules" element={<FeatureRoute permission="settings" element={<ModulesPage />} />} />

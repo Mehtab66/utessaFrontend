@@ -3,7 +3,8 @@ import { api } from '../../shared/api/client'
 /** Google Calendar connection (each person's own account) and practice calendar settings. */
 export const calendarApi = {
   googleStatus: () => api('/api/v1/calendar/google/status'),
-  googleAuthorizeUrl: () => api('/api/v1/calendar/google/oauth/url'),
+  /** meet = also ask for Meet transcripts (for AI meeting notes). */
+  googleAuthorizeUrl: (meet = false) => api(`/api/v1/calendar/google/oauth/url${meet ? '?meet=true' : ''}`),
   googleDisconnect: () => api('/api/v1/calendar/google/disconnect', { method: 'POST' }),
   googleCalendars: () => api('/api/v1/calendar/google/calendars'),
   googleRefreshCalendars: () => api('/api/v1/calendar/google/calendars/refresh', { method: 'POST' }),
@@ -33,6 +34,32 @@ export const calendarApi = {
   /** A Google Meet for a telehealth appointment. */
   appointmentMeeting: (appointmentId, invitePatient, patientAgreedToEmail = false) =>
     api(`/api/v1/calendar/appointments/${appointmentId}/meeting`, { method: 'POST', body: { invitePatient, patientAgreedToEmail } }),
+  /** Team meetings you organize or are invited to. kind: TEAM | ONE_TO_ONE | MANAGEMENT | PROVIDER | PROJECT (or empty for all). */
+  teamMeetings: ({ kind, projectId, from, to } = {}) => {
+    const q = new URLSearchParams()
+    if (kind) q.set('kind', kind)
+    if (projectId) q.set('projectId', projectId)
+    if (from) q.set('from', from)
+    if (to) q.set('to', to)
+    return api(`/api/v1/calendar/meetings/team?${q}`)
+  },
+  /** AI meeting notes (from the Google Meet transcript). */
+  aiNotes: (id) => api(`/api/v1/calendar/meetings/${id}/ai-notes`),
+  aiNotesCheck: (id) => api(`/api/v1/calendar/meetings/${id}/ai-notes/check`, { method: 'POST' }),
+  aiNotesSave: (id, body) => api(`/api/v1/calendar/meetings/${id}/ai-notes`, { method: 'PUT', body }),
+  aiNotesApprove: (id, body) => api(`/api/v1/calendar/meetings/${id}/ai-notes/approve`, { method: 'POST', body }),
+  aiNotesDiscard: (id) => api(`/api/v1/calendar/meetings/${id}/ai-notes/discard`, { method: 'POST' }),
+  /** Microsoft 365 / Outlook calendar (each person's own account). */
+  microsoftStatus: () => api('/api/v1/calendar/microsoft/status'),
+  microsoftAuthorizeUrl: () => api('/api/v1/calendar/microsoft/oauth/url'),
+  microsoftDisconnect: () => api('/api/v1/calendar/microsoft/disconnect', { method: 'POST' }),
+  microsoftCalendars: () => api('/api/v1/calendar/microsoft/calendars'),
+  microsoftRefreshCalendars: () => api('/api/v1/calendar/microsoft/calendars/refresh', { method: 'POST' }),
+  microsoftShowCalendar: (id, shown) => api(`/api/v1/calendar/microsoft/calendars/${id}`, { method: 'PUT', body: { shown } }),
+  microsoftSync: (maxAgeSeconds = 0) => api(`/api/v1/calendar/microsoft/sync?maxAgeSeconds=${maxAgeSeconds}`, { method: 'POST' }),
+  zoomStatus: () => api('/api/v1/calendar/zoom/status'),
+  zoomAuthorizeUrl: () => api('/api/v1/calendar/zoom/oauth/url'),
+  zoomDisconnect: () => api('/api/v1/calendar/zoom/disconnect', { method: 'POST' }),
   settings: () => api('/api/v1/calendar/settings'),
   saveSettings: (body) => api('/api/v1/calendar/settings', { method: 'PUT', body }),
 }
@@ -48,13 +75,13 @@ const API_ORIGIN = (() => {
 })()
 
 /**
- * Opens Google's consent screen in a popup and resolves when it reports back (or is closed).
+ * Opens a provider's consent screen in a popup and resolves when it reports back (or is closed).
  * Resolves { ok: true|false|null, message }: null means the popup was closed without an answer.
  */
-export async function connectGoogle() {
-  const popup = window.open('', 'utessa-google', 'width=520,height=720')
+async function connectPopup(name, type, getUrl) {
+  const popup = window.open('', name, 'width=520,height=720')
   try {
-    const { url } = await calendarApi.googleAuthorizeUrl()
+    const { url } = await getUrl()
     if (popup) popup.location.href = url
     else window.location.href = url
   } catch (err) {
@@ -68,7 +95,7 @@ export async function connectGoogle() {
       resolve(result)
     }
     const onMessage = (e) => {
-      if (e.origin !== API_ORIGIN || e.data?.type !== 'utessa-google') return
+      if (e.origin !== API_ORIGIN || e.data?.type !== type) return
       done({ ok: Boolean(e.data.ok), message: e.data.message })
     }
     window.addEventListener('message', onMessage)
@@ -77,6 +104,48 @@ export async function connectGoogle() {
     }, 800)
   })
 }
+
+/** Google sign-in popup. { meet: true } also asks to read Meet transcripts (AI meeting notes). */
+export function connectGoogle({ meet = false } = {}) {
+  return connectPopup('utessa-google', 'utessa-google', () => calendarApi.googleAuthorizeUrl(meet))
+}
+
+/** Microsoft 365 sign-in popup. */
+export function connectMicrosoft() {
+  return connectPopup('utessa-microsoft', 'utessa-microsoft', () => calendarApi.microsoftAuthorizeUrl())
+}
+
+/** Zoom gives meeting links only (no calendar). */
+export function connectZoom() {
+  return connectPopup('utessa-zoom', 'utessa-zoom', () => calendarApi.zoomAuthorizeUrl())
+}
+
+/** Team meeting types (phase 6). */
+export const MEETING_KINDS = [
+  { value: 'TEAM', label: 'Team meeting', hint: 'Practice members only.' },
+  { value: 'ONE_TO_ONE', label: 'One-to-one', hint: 'You and one practice member.' },
+  { value: 'MANAGEMENT', label: 'Management', hint: 'Practice members only. Booked by owners, admins and managers.' },
+  { value: 'PROVIDER', label: 'Provider meeting', hint: 'Can include people outside the practice. Keep patient details out.' },
+  { value: 'PROJECT', label: 'Project meeting', hint: 'Members who can see the project.' },
+]
+export const KIND_LABEL = Object.fromEntries(MEETING_KINDS.map((k) => [k.value, k.label]))
+
+export const AI_NOTES_LABEL = {
+  WAITING: 'Waiting for transcript',
+  NO_TRANSCRIPT: 'No transcript',
+  DRAFT: 'Ready to review',
+  APPROVED: 'Approved',
+  DISCARDED: 'Discarded',
+  FAILED: 'Failed',
+}
+
+/** Video call name by calendar provider. */
+/** The video call's name: from the event's `video` (MEET, TEAMS, ZOOM) when known, else from its calendar provider. */
+export const callName = (provider, video) =>
+  video === 'ZOOM' ? 'Zoom' : video === 'TEAMS' || (!video && provider === 'MICROSOFT') ? 'Teams' : 'Meet'
+
+/** Name for an event object (uses its video and provider). */
+export const eventCallName = (e) => callName(e?.provider, e?.video || (/zoom\.us\//.test(e?.meetUrl || '') ? 'ZOOM' : null))
 
 /** Only http(s) links from Google are ever rendered as links. */
 export function safeUrl(value) {

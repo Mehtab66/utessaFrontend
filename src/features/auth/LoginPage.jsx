@@ -14,6 +14,39 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  // Two-step sign-in: the ticket from a right password, and the code typed next
+  const [ticket, setTicket] = useState(null)
+  const [code, setCode] = useState('')
+  const [useBackup, setUseBackup] = useState(false)
+
+  function finish(user) {
+    setSessionUser(user)
+    if (user.superAdmin) {
+      navigate('/platform', { state: { bootDashboard: true } })
+      return
+    }
+    navigate(user.onboardingDone ? '/app' : '/welcome', {
+      state: user.onboardingDone ? { bootDashboard: true } : undefined,
+    })
+  }
+
+  async function onCode(e) {
+    e.preventDefault()
+    setError('')
+    if (!code.trim()) return setError(useBackup ? 'Enter one of your backup codes.' : 'Enter the 6-digit code from your app.')
+    setSubmitting(true)
+    try {
+      const res = await api('/api/v1/auth/login/two-step', { method: 'POST', body: { ticket, code } })
+      finish(res.user)
+    } catch (err) {
+      setError(err.message)
+      setCode('')
+      // A timed-out or used-up ticket: start again from the password
+      if (err.status === 401) { setTicket(null); setPassword('') }
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   async function onSubmit(e) {
     e.preventDefault()
@@ -24,14 +57,13 @@ export default function LoginPage() {
     setSubmitting(true)
     try {
       const res = await api('/api/v1/auth/login', { method: 'POST', body: { email, password } })
-      setSessionUser(res.user)
-      if (res.user.superAdmin) {
-        navigate('/platform', { state: { bootDashboard: true } })
+      if (res.twoStepRequired) {
+        setTicket(res.ticket)
+        setCode('')
+        setUseBackup(false)
         return
       }
-      navigate(res.user.onboardingDone ? '/app' : '/welcome', {
-        state: res.user.onboardingDone ? { bootDashboard: true } : undefined,
-      })
+      finish(res.user)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -50,6 +82,51 @@ export default function LoginPage() {
           </span>
         </div>
 
+        {ticket ? (
+          <form className="auth-form-wrap" onSubmit={onCode} noValidate>
+            <h1>Two-step sign-in</h1>
+            <p className="auth-subtitle">
+              {useBackup
+                ? 'Enter one of the backup codes you saved when you turned on two-step sign-in. Each code works once.'
+                : 'Open your authenticator app and enter the 6-digit code for Utessa.'}
+            </p>
+            <div className="auth-field">
+              <label htmlFor="code">{useBackup ? 'Backup code' : 'Code'}</label>
+              <div className="auth-icon-field">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="5" y="10" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="M8 10V7.5a4 4 0 0 1 8 0V10" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                </svg>
+                <input
+                  id="code"
+                  key={useBackup ? 'backup' : 'app'}
+                  value={code}
+                  onChange={(e) => {
+                    setCode(useBackup ? e.target.value : e.target.value.replace(/\D/g, '').slice(0, 6))
+                    if (error) setError('')
+                  }}
+                  inputMode={useBackup ? 'text' : 'numeric'}
+                  autoComplete="one-time-code"
+                  autoFocus
+                  placeholder={useBackup ? 'xxxxx-xxxxx' : '123456'}
+                />
+              </div>
+            </div>
+            <div className="auth-row-between">
+              <button type="button" className="auth-link" style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }} onClick={() => { setUseBackup((v) => !v); setCode(''); setError('') }}>
+                {useBackup ? 'Use the code from my app' : 'Use a backup code'}
+              </button>
+              <button type="button" className="auth-link muted-link" style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }} onClick={() => { setTicket(null); setPassword(''); setError('') }}>
+                Back to sign in
+              </button>
+            </div>
+            {error && <div className="auth-error" role="alert">{error}</div>}
+            <button type="submit" disabled={submitting} className="auth-primary-btn">
+              {submitting ? 'Checking…' : 'Verify and sign in'}
+            </button>
+            <p style={{ marginTop: 16, fontSize: 13, color: '#5A5F85' }}>Lost your phone and your backup codes? Ask your practice owner or admin to turn off two-step sign-in for you.</p>
+          </form>
+        ) : (
         <form className="auth-form-wrap" onSubmit={onSubmit} noValidate>
           <h1>Sign in</h1>
           <p className="auth-subtitle">Welcome back! Please enter your details.</p>
@@ -135,6 +212,7 @@ export default function LoginPage() {
 
 
         </form>
+        )}
       </main>
 
       <aside className="auth-visual" aria-label="Utessa platform preview">

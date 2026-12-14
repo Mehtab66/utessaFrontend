@@ -1,15 +1,107 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AppLink, Button, Loading, Modal, SidePanel, fmtRelative } from '../crm/ui'
-import { RESPONSE_LABEL, calendarApi, connectGoogle, safeUrl } from './calendarApi'
+import { KIND_LABEL, RESPONSE_LABEL, calendarApi, connectGoogle, connectMicrosoft, connectZoom, eventCallName, safeUrl } from './calendarApi'
+import { ProviderLogo } from '../../shared/ui/BrandLogos'
+import { AiNotesSection } from './AiNotes'
 import { MeetingNoteModals } from './MeetingNoteModals'
 
 export const GOOGLE_FALLBACK_COLOR = '#16A765'
+
+/** What differs between the calendar providers in the calendar list. */
+const PROVIDER = {
+  GOOGLE: {
+    name: 'Google', title: 'Google Calendar', connect: () => connectGoogle(),
+    calendars: () => calendarApi.googleCalendars(), show: (id, shown) => calendarApi.googleShowCalendar(id, shown),
+    sync: () => calendarApi.googleSync(), history: true,
+  },
+  MICROSOFT: {
+    name: 'Outlook', title: 'Outlook Calendar', connect: () => connectMicrosoft(),
+    calendars: () => calendarApi.microsoftCalendars(), show: (id, shown) => calendarApi.microsoftShowCalendar(id, shown),
+    sync: () => calendarApi.microsoftSync(), history: false,
+  },
+}
+
+/**
+ * "Connect your calendar" on the Calendar page: one logo tile for each service the person can still connect
+ * (Google, Outlook, Zoom), and a line for a connected Zoom account (Zoom has no calendar list of its own).
+ * Hidden when there is nothing to show.
+ */
+export function ConnectCalendarsCard({ google, microsoft, zoom, reloadGoogle, reloadMicrosoft, reloadZoom, onChanged, onToast }) {
+  const [busy, setBusy] = useState('')
+  const [message, setMessage] = useState('')
+  const open = (s) => Boolean(s?.configured && s?.allowed && !s?.connected && s?.status !== 'NEEDS_RECONNECT')
+  const tiles = [
+    open(google) && { provider: 'GOOGLE', label: 'Google', title: 'Google Calendar' },
+    // Outlook is always offered; until it's set up on the server the tile does nothing.
+    microsoft && !microsoft.connected && microsoft.status !== 'NEEDS_RECONNECT' && microsoft.allowed !== false
+      && { provider: 'MICROSOFT', label: 'Outlook', title: 'Outlook Calendar', inactive: !microsoft.configured },
+    open(zoom) && { provider: 'ZOOM', label: 'Zoom', title: 'Zoom' },
+  ].filter(Boolean)
+  const zoomConnected = Boolean(zoom?.connected)
+  const zoomReconnect = zoom?.configured && zoom?.allowed && zoom?.status === 'NEEDS_RECONNECT'
+  if (!tiles.length && !zoomConnected && !zoomReconnect) return null
+  const anyCalendar = Boolean(google?.connected || microsoft?.connected)
+
+  async function connect(tile) {
+    if (tile.inactive) return
+    setBusy(tile.provider)
+    setMessage('')
+    const res = tile.provider === 'MICROSOFT' ? await connectMicrosoft() : tile.provider === 'ZOOM' ? await connectZoom() : await connectGoogle()
+    setBusy('')
+    if (res.ok === false) { setMessage(res.message || `${tile.label} sign-in did not finish.`); return }
+    if (!res.ok) return
+    onToast?.(`${tile.title} is connected`)
+    if (tile.provider === 'ZOOM') { await reloadZoom?.(); return }
+    const reload = tile.provider === 'MICROSOFT' ? reloadMicrosoft : reloadGoogle
+    await reload?.()
+    try { await (tile.provider === 'MICROSOFT' ? calendarApi.microsoftSync() : calendarApi.googleSync()) } catch { /* shown in the calendar box */ }
+    await reload?.()
+    onChanged?.()
+  }
+
+  return (
+    <section className="rounded-[5px] border border-mist-200 bg-white p-3">
+      {tiles.length > 0 && (
+        <>
+          <h3 className="m-0 text-[13px] font-semibold text-navy">{anyCalendar ? 'Connect another account' : 'Connect your calendar'}</h3>
+          {!anyCalendar && <p className="m-0 mt-1 text-[12.5px] leading-[1.45] text-mist-600">See your meetings here. Only you see them.</p>}
+          <div className="mt-2.5 grid grid-cols-3 gap-2">
+            {tiles.map((t) => (
+              <button
+                key={t.provider}
+                type="button"
+                onClick={() => connect(t)}
+                disabled={Boolean(busy)}
+                title={`Connect ${t.title}`}
+                className="flex h-[72px] flex-col items-center justify-center gap-1.5 rounded-[5px] border border-mist-200 bg-white text-[12px] font-semibold text-navy transition-colors hover:border-mist-300 hover:bg-mist-25 disabled:cursor-not-allowed disabled:opacity-55"
+              >
+                <ProviderLogo provider={t.provider} size={22} />
+                {busy === t.provider ? 'Waiting…' : t.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {message && <p className="m-0 mt-2 text-[12px] font-medium text-danger-600">{message}</p>}
+      {(zoomConnected || zoomReconnect) && (
+        <div className={`flex items-center gap-2 text-[12px] ${tiles.length ? 'mt-3 border-t border-mist-100 pt-2.5' : ''}`}>
+          <ProviderLogo provider="ZOOM" size={15} />
+          <span className="min-w-0 flex-1 truncate text-mist-600" title={zoom.accountEmail}>{zoom.accountEmail || 'Zoom'}</span>
+          {zoomConnected
+            ? <span className="font-semibold text-success-600">Connected</span>
+            : <AppLink to="/app/profile?section=apps" className="font-semibold text-sun-700 hover:underline">Reconnect</AppLink>}
+        </div>
+      )}
+    </section>
+  )
+}
 
 /**
  * Left-hand "Google" box on the Calendar page: connect / reconnect, the person's calendars with show/hide,
  * sync status and Sync now. Changes are reported with onChanged() so the page reloads its events.
  */
-export function GoogleCalendarList({ status, reloadStatus, onChanged, onToast }) {
+export function GoogleCalendarList({ status, reloadStatus, onChanged, onToast, provider = 'GOOGLE' }) {
+  const P = PROVIDER[provider]
   const [calendars, setCalendars] = useState(null)
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState('')
@@ -19,8 +111,8 @@ export function GoogleCalendarList({ status, reloadStatus, onChanged, onToast })
   const connected = Boolean(status?.connected)
 
   const loadCalendars = useCallback(async () => {
-    try { setCalendars(await calendarApi.googleCalendars()) } catch { setCalendars([]) }
-  }, [])
+    try { setCalendars(await P.calendars()) } catch { setCalendars([]) }
+  }, [P])
   useEffect(() => { if (connected) loadCalendars() }, [connected, loadCalendars])
 
   if (!status || !status.configured || !status.allowed) return null
@@ -28,13 +120,13 @@ export function GoogleCalendarList({ status, reloadStatus, onChanged, onToast })
   async function connect() {
     setBusy('connect')
     setMessage('')
-    const res = await connectGoogle()
+    const res = await P.connect()
     setBusy('')
-    if (res.ok === false) setMessage(res.message || 'Google sign-in did not finish.')
+    if (res.ok === false) setMessage(res.message || `${P.name} sign-in did not finish.`)
     if (res.ok) {
-      onToast?.('Google Calendar is connected')
+      onToast?.(`${P.title} is connected`)
       await reloadStatus()
-      try { await calendarApi.googleSync() } catch { /* shown by the status line */ }
+      try { await P.sync() } catch { /* shown by the status line */ }
       await reloadStatus()
       onChanged()
     }
@@ -44,9 +136,9 @@ export function GoogleCalendarList({ status, reloadStatus, onChanged, onToast })
     setBusy(cal.id)
     setMessage('')
     try {
-      const updated = await calendarApi.googleShowCalendar(cal.id, !cal.shown)
+      const updated = await P.show(cal.id, !cal.shown)
       setCalendars((list) => list.map((c) => (c.id === cal.id ? updated : c)))
-      if (updated.shown) await calendarApi.googleSync()
+      if (updated.shown) await P.sync()
       await reloadStatus()
       await loadCalendars()
       onChanged()
@@ -61,9 +153,9 @@ export function GoogleCalendarList({ status, reloadStatus, onChanged, onToast })
     setBusy('sync')
     setMessage('')
     try {
-      const res = await calendarApi.googleSync()
+      const res = await P.sync()
       if (res.failed) setMessage(res.errors?.[0] || 'Some calendars could not be synced.')
-      else onToast?.('Google Calendar is up to date')
+      else onToast?.(`${P.title} is up to date`)
       await reloadStatus()
       await loadCalendars()
       onChanged()
@@ -76,16 +168,20 @@ export function GoogleCalendarList({ status, reloadStatus, onChanged, onToast })
 
   if (!connected) {
     const reconnect = status.status === 'NEEDS_RECONNECT'
+    // Not connected yet: the "Connect your calendar" card offers it.
+    if (!reconnect) return null
     return (
       <section className={`rounded-[5px] border p-3 ${reconnect ? 'border-sun-100 bg-sun-50' : 'border-mist-200 bg-white'}`}>
-        <h3 className="m-0 text-[13px] font-semibold text-navy">{reconnect ? 'Reconnect Google Calendar' : 'Google Calendar'}</h3>
+        <h3 className="m-0 text-[13px] font-semibold text-navy">{reconnect ? `Reconnect ${P.title}` : P.title}</h3>
         <p className="m-0 mb-2.5 mt-1 text-[12.5px] leading-[1.45] text-mist-600">
           {reconnect
-            ? 'Google ended Utessa’s access. Reconnect to see your Google meetings here again.'
-            : 'Connect your Google account to see your Google meetings here. Only you will see them.'}
+            ? `${provider === 'MICROSOFT' ? 'Microsoft' : 'Google'} ended Utessa’s access. Reconnect to see your ${P.name} meetings here again.`
+            : provider === 'MICROSOFT'
+              ? 'Connect your Microsoft 365 account to see your Outlook meetings here and book Teams calls. Only you will see them.'
+              : 'Connect your Google account to see your Google meetings here. Only you will see them.'}
         </p>
         {message && <p className="m-0 mb-2 text-[12px] font-medium text-danger-600">{message}</p>}
-        <Button size="sm" onClick={connect} disabled={busy === 'connect'}>{busy === 'connect' ? 'Waiting for Google…' : reconnect ? 'Reconnect' : 'Connect Google'}</Button>
+        <Button size="sm" onClick={connect} disabled={busy === 'connect'}>{busy === 'connect' ? `Waiting for ${provider === 'MICROSOFT' ? 'Microsoft' : 'Google'}…` : reconnect ? 'Reconnect' : provider === 'MICROSOFT' ? 'Connect Outlook' : 'Connect Google'}</Button>
       </section>
     )
   }
@@ -95,7 +191,9 @@ export function GoogleCalendarList({ status, reloadStatus, onChanged, onToast })
   const live = readable.length > 0 && readable.every((c) => c.liveUpdates)
   return (
     <section className="rounded-[5px] border border-mist-200 bg-white">
-      <h3 className="m-0 px-3 pb-1.5 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-mist-500">Google</h3>
+      <h3 className="m-0 flex items-center gap-1.5 px-3 pb-1.5 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-mist-500">
+        <ProviderLogo provider={provider} size={13} />{P.name}
+      </h3>
       {calendars === null ? (
         <div className="px-3 pb-3"><Loading /></div>
       ) : (
@@ -128,15 +226,19 @@ export function GoogleCalendarList({ status, reloadStatus, onChanged, onToast })
           <span aria-hidden="true">·</span>
           <button type="button" onClick={syncNow} disabled={busy === 'sync'} className="font-semibold text-brand-700 hover:underline disabled:opacity-50">Sync now</button>
         </div>
-        <div className="text-[11.5px] text-mist-500" title={live ? 'Google tells Utessa about changes as they happen.' : readable.find((c) => c.liveUpdatesError)?.liveUpdatesError || 'Utessa checks Google for changes every 10 minutes.'}>
+        <div className="text-[11.5px] text-mist-500" title={live ? 'Google tells Utessa about changes as they happen.' : readable.find((c) => c.liveUpdatesError)?.liveUpdatesError || `Utessa checks ${P.name} for changes every 10 minutes.`}>
           {live ? 'Live updates on' : 'Checked every 10 minutes'}
-          <span aria-hidden="true"> · </span>
-          <button type="button" onClick={() => { setHistoryKey((k) => k + 1); setHistoryOpen(true) }} className="font-semibold text-brand-700 hover:underline">Sync history</button>
+          {P.history && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <button type="button" onClick={() => { setHistoryKey((k) => k + 1); setHistoryOpen(true) }} className="font-semibold text-brand-700 hover:underline">Sync history</button>
+            </>
+          )}
         </div>
         <div className="truncate font-semibold text-navy" title={status.accountEmail}>{status.accountEmail}</div>
-        <AppLink to="/app/profile" className="text-brand-700 hover:underline">Manage in My profile</AppLink>
+        <AppLink to="/app/profile?section=apps" className="text-brand-700 hover:underline">Manage in My profile</AppLink>
       </div>
-      <SyncHistoryPanel key={historyKey} open={historyOpen} onClose={() => setHistoryOpen(false)} />
+      {P.history && <SyncHistoryPanel key={historyKey} open={historyOpen} onClose={() => setHistoryOpen(false)} />}
     </section>
   )
 }
@@ -208,7 +310,7 @@ export function whenLabel(e) {
  * Side panel for one Google event: details, Join / Copy Meet link, and — when Google lets the person change it —
  * Edit, Cancel meeting and Retry. onEdit(detail) opens the meeting form; onChanged() reloads the calendar.
  */
-export function GoogleEventPanel({ eventId, onClose, onEdit, onChanged, onToast }) {
+export function GoogleEventPanel({ eventId, openNotes = false, onClose, onEdit, onChanged, onToast }) {
   const [state, setState] = useState({ id: null, data: null, error: '' })
   const [version, setVersion] = useState(0)
   const [busy, setBusy] = useState('')
@@ -250,7 +352,7 @@ export function GoogleEventPanel({ eventId, onClose, onEdit, onChanged, onToast 
   async function copyLink(url) {
     try {
       await navigator.clipboard.writeText(url)
-      onToast?.('Meet link copied')
+      onToast?.(`${outlook ? 'Teams' : 'Meet'} link copied`)
     } catch {
       setActionError('Could not copy. Select the link and copy it yourself: ' + url)
     }
@@ -260,6 +362,8 @@ export function GoogleEventPanel({ eventId, onClose, onEdit, onChanged, onToast 
   const e = loaded.data?.event
   const meet = safeUrl(e?.meetUrl)
   const google = safeUrl(e?.htmlLink)
+  const outlook = e?.provider === 'MICROSOFT'
+  const where = outlook ? 'Outlook' : 'Google'
   const title = e ? (e.title || (e.privateEvent ? 'Busy' : '(No title)')) : 'Event'
 
   return (
@@ -270,8 +374,9 @@ export function GoogleEventPanel({ eventId, onClose, onEdit, onChanged, onToast 
         <div className="text-[13px] text-mist-700">
           <div className="mb-3 flex flex-wrap gap-1.5">
             <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-mist-50 px-2 py-0.5 text-[11.5px] font-semibold text-mist-700">
-              <span className="h-2 w-2 rounded-full" style={{ background: e.color || GOOGLE_FALLBACK_COLOR }} />Google · {e.calendarName}
+              <span className="h-2 w-2 rounded-full" style={{ background: e.color || GOOGLE_FALLBACK_COLOR }} />{where} · {e.calendarName}
             </span>
+            {e.kind && <span className="rounded-[5px] bg-brand-50 px-2 py-0.5 text-[11.5px] font-semibold text-brand-700">{KIND_LABEL[e.kind] || e.kind}</span>}
             {e.myResponse && <span className="rounded-[5px] bg-mist-50 px-2 py-0.5 text-[11.5px] font-semibold text-mist-700">{RESPONSE_LABEL[e.myResponse] || e.myResponse}</span>}
             {e.recurring && <span className="rounded-[5px] bg-mist-50 px-2 py-0.5 text-[11.5px] font-semibold text-mist-700">Repeats</span>}
             {e.privateEvent && <span className="rounded-[5px] bg-mist-50 px-2 py-0.5 text-[11.5px] font-semibold text-mist-700">Private</span>}
@@ -286,7 +391,7 @@ export function GoogleEventPanel({ eventId, onClose, onEdit, onChanged, onToast 
             </div>
           )}
           {e.writeStatus === 'NONE' && e.writeError && <p className="m-0 mb-3 rounded-[5px] bg-sun-50 px-3 py-2 text-[12.5px] text-sun-700">{e.writeError}</p>}
-          {e.meetStatus === 'PENDING' && e.writeStatus === 'NONE' && !meet && <p className="m-0 mb-3 text-[12.5px] text-mist-600">Google is still making the Meet link. It will appear here in a moment.</p>}
+          {!outlook && e.meetStatus === 'PENDING' && e.writeStatus === 'NONE' && !meet && <p className="m-0 mb-3 text-[12.5px] text-mist-600">Google is still making the Meet link. It will appear here in a moment.</p>}
           {e.meetStatus === 'FAILED' && e.writeStatus === 'NONE' && (
             <div className="mb-3 rounded-[5px] bg-sun-50 px-3 py-2 text-[12.5px] text-sun-700">
               Google could not add a Meet link. Meet may be turned off for this Google account.
@@ -296,16 +401,17 @@ export function GoogleEventPanel({ eventId, onClose, onEdit, onChanged, onToast 
           {actionError && <p className="m-0 mb-3 text-[12.5px] font-medium text-danger-600">{actionError}</p>}
           {(meet || google || e.canEdit) && (
             <div className="mb-4 flex flex-wrap gap-2">
-              {meet && <a href={meet} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-[5px] bg-brand-600 px-3.5 text-[13px] font-semibold text-white hover:bg-brand-700">Join Google Meet</a>}
+              {meet && <a href={meet} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-[5px] bg-brand-600 px-3.5 text-[13px] font-semibold text-white hover:bg-brand-700">{{ Zoom: 'Join Zoom meeting', Teams: 'Join Teams meeting', Meet: 'Join Google Meet' }[eventCallName(e)]}</a>}
               {meet && <button type="button" onClick={() => copyLink(meet)} className="inline-flex h-9 items-center rounded-[5px] border border-mist-300 bg-white px-3.5 text-[13px] font-semibold text-navy hover:bg-mist-50">Copy link</button>}
               {e.canEdit && e.writeStatus !== 'PENDING' && <button type="button" onClick={() => onEdit?.(loaded.data)} className="inline-flex h-9 items-center rounded-[5px] border border-mist-300 bg-white px-3.5 text-[13px] font-semibold text-navy hover:bg-mist-50">Edit</button>}
-              {google && <a href={google} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-[5px] border border-mist-300 bg-white px-3.5 text-[13px] font-semibold text-navy hover:bg-mist-50">Open in Google</a>}
+              {google && <a href={google} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-[5px] border border-mist-300 bg-white px-3.5 text-[13px] font-semibold text-navy hover:bg-mist-50">Open in {where}</a>}
               {e.canEdit && <button type="button" onClick={() => setCancelling(true)} className="inline-flex h-9 items-center rounded-[5px] px-2 text-[13px] font-semibold text-danger-600 hover:bg-danger-50">Cancel meeting</button>}
             </div>
           )}
           {meet && <p className="m-0 -mt-2 mb-3 select-all break-all text-[12px] text-mist-500">{meet}</p>}
           {e.location && <Section title="Location"><p className="m-0 whitespace-pre-line">{e.location}</p></Section>}
           {loaded.data.description && <Section title="Details"><p className="m-0 whitespace-pre-line break-words leading-[1.5]">{loaded.data.description}</p></Section>}
+          {e.aiNotes && <AiNotesSection event={e} autoOpen={openNotes} onToast={onToast} />}
           {loaded.data.crm && (
             <Section title="Linked records">
               <div className="space-y-0.5">
@@ -339,7 +445,7 @@ export function GoogleEventPanel({ eventId, onClose, onEdit, onChanged, onToast 
           )}
           {!e.canEdit && (
             <p className="m-0 mt-3 rounded-[5px] bg-mist-50 px-3 py-2 text-[12px] leading-[1.45] text-mist-600">
-              Only the organizer can change this meeting. Open it in Google to reply or suggest a new time.
+              Only the organizer can change this meeting. Open it in {where} to reply or suggest a new time.
             </p>
           )}
         </div>
@@ -388,7 +494,7 @@ function CancelMeetingModal({ open, event, hasGuests, onClose, onDone }) {
       open={open}
       size="sm"
       title="Cancel meeting?"
-      subtitle="It is removed from Google Calendar."
+      subtitle={`It is removed from ${event.provider === 'MICROSOFT' ? 'Outlook' : 'Google Calendar'}.`}
       onClose={busy ? undefined : onClose}
       footer={
         <>
@@ -414,7 +520,7 @@ function CancelMeetingModal({ open, event, hasGuests, onClose, onDone }) {
   )
 }
 
-function Section({ title, children }) {
+export function Section({ title, children }) {
   return (
     <div className="border-t border-mist-100 py-3">
       <h4 className="m-0 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-mist-500">{title}</h4>

@@ -325,7 +325,7 @@ export function fileMatches(f, query, extra = []) {
  * one detail line, and anything on the right (readiness, buttons).
  * badge: optional small mark on the initials square (e.g. the "Fully compliant" shield).
  */
-export function ProfileHeader({ initials, badge = null, title, pills = null, meta = null, metaIcon = null, aside = null }) {
+export function ProfileHeader({ initials, photo = null, onPhotoClick = null, photoLabel = 'Change photo', badge = null, title, pills = null, meta = null, metaIcon = null, aside = null }) {
   return (
     <section
       className="relative mb-4 overflow-hidden rounded-[5px] border border-mist-200"
@@ -346,7 +346,21 @@ export function ProfileHeader({ initials, badge = null, title, pills = null, met
       <div className="h-[62px]" aria-hidden="true" />
       <div className="relative -mt-[34px] flex flex-wrap items-end gap-4 px-5 pb-4">
         <div className="relative shrink-0">
-          <div className="flex h-[76px] w-[76px] items-center justify-center rounded-[14px] border-4 border-white bg-brand-600 text-[26px] font-medium text-white">{initials}</div>
+          {(() => {
+            const pic = photo
+              ? <img src={photo} alt="" className="h-[76px] w-[76px] rounded-[14px] border-4 border-white bg-white object-cover" />
+              : <div className="flex h-[76px] w-[76px] items-center justify-center rounded-[14px] border-4 border-white bg-brand-600 text-[26px] font-medium text-white">{initials}</div>
+            if (!onPhotoClick) return pic
+            // Click the picture to change it; a hint shows on hover and keyboard focus
+            return (
+              <button type="button" onClick={onPhotoClick} title={photoLabel} aria-label={photoLabel} className="group relative block rounded-[14px] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600">
+                {pic}
+                <span className="absolute inset-1 flex flex-col items-center justify-center gap-0.5 rounded-[10px] bg-ink-950/55 text-[11px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <Icon name="upload" className="h-4 w-4" />{photoLabel}
+                </span>
+              </button>
+            )
+          })()}
           {badge}
         </div>
         <div className="min-w-0 flex-1 pb-0.5">

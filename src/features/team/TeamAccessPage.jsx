@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/AuthContext'
 import Select from '../../shared/ui/Select'
 import { MODULES, assignableRoles, navForRole, enabledModuleIds, practiceRoleList, roleIcon, roleLabel, setPracticeRolePermissions } from '../../shared/security/roles'
 import Icon from '../../shared/ui/Icon'
 import {
-  ActionMenu, Alert, Avatar, Button, ConfirmModal, DataTable, DetailGrid, FilterSelect, INPUT, Modal, PageHeader, Pill,
+  ActionMenu, Alert, Avatar, Button, Card, ConfirmModal, DataTable, DetailGrid, FilterSelect, INPUT, Modal, PageHeader, Pill,
   SearchInput, Segmented, SidePanel, Tabs, Timeline, Toolbar, fmtDate, fmtDateTime, fmtRelative, useAsync, useToast,
 } from '../crm/ui'
 import { team } from './teamApi'
@@ -42,23 +42,39 @@ const ACTION_LABEL = {
   ROLE_PERMISSIONS_CHANGED: 'Role access changed',
   ROLES_CUSTOMIZED: 'Roles customized',
   ROLE_DELETED: 'Role deleted',
+  PROFILE_UPDATED: 'Updated own profile',
+  PASSWORD_CHANGED: 'Changed password',
+  SIGNED_OUT_OTHERS: 'Signed out other devices',
+  TWO_STEP_ON: 'Turned on two-step sign-in',
+  TWO_STEP_OFF: 'Turned off two-step sign-in',
+  BACKUP_CODES_RENEWED: 'Made new backup codes',
+  TWO_STEP_RESET: 'Two-step sign-in reset',
+  TWO_STEP_REQUIRED: 'Two-step sign-in required',
+  TWO_STEP_NOT_REQUIRED: 'Two-step sign-in made optional',
 }
 const ACTION_TONES = [
   { value: 'INVITE_SENT', tone: 'amber' }, { value: 'INVITE_RESENT', tone: 'amber' }, { value: 'INVITE_CANCELLED', tone: 'gray' },
   { value: 'INVITE_ACCEPTED', tone: 'green' }, { value: 'ROLE_CHANGED', tone: 'blue' }, { value: 'RECORD_LINKED', tone: 'teal' },
   { value: 'RECORD_UNLINKED', tone: 'gray' }, { value: 'ACCESS_REMOVED', tone: 'red' }, { value: 'ROLE_PERMISSIONS_CHANGED', tone: 'ink' },
   { value: 'ROLES_CUSTOMIZED', tone: 'ink' }, { value: 'ROLE_DELETED', tone: 'red' },
+  { value: 'PROFILE_UPDATED', tone: 'teal' }, { value: 'PASSWORD_CHANGED', tone: 'ink' }, { value: 'SIGNED_OUT_OTHERS', tone: 'gray' },
+  { value: 'TWO_STEP_ON', tone: 'green' }, { value: 'TWO_STEP_OFF', tone: 'amber' }, { value: 'BACKUP_CODES_RENEWED', tone: 'gray' },
+  { value: 'TWO_STEP_RESET', tone: 'red' }, { value: 'TWO_STEP_REQUIRED', tone: 'green' }, { value: 'TWO_STEP_NOT_REQUIRED', tone: 'amber' },
 ]
 const CHANGE_GROUPS = {
   invites: ['INVITE_SENT', 'INVITE_RESENT', 'INVITE_CANCELLED', 'INVITE_ACCEPTED'],
   roles: ['ROLE_CHANGED', 'ROLE_PERMISSIONS_CHANGED', 'ROLES_CUSTOMIZED', 'ROLE_DELETED'],
   records: ['RECORD_LINKED', 'RECORD_UNLINKED'],
   removed: ['ACCESS_REMOVED'],
+  security: ['TWO_STEP_REQUIRED', 'TWO_STEP_NOT_REQUIRED', 'TWO_STEP_RESET'],
+  self: ['PROFILE_UPDATED', 'PASSWORD_CHANGED', 'SIGNED_OUT_OTHERS', 'TWO_STEP_ON', 'TWO_STEP_OFF', 'BACKUP_CODES_RENEWED', 'TWO_STEP_RESET'],
 }
 // For the person's activity list (reuses the shared Timeline look)
 const TIMELINE_TYPE = {
   INVITE_SENT: 'EMAIL', INVITE_RESENT: 'EMAIL', INVITE_CANCELLED: 'SYSTEM', INVITE_ACCEPTED: 'MEETING',
   ROLE_CHANGED: 'STATUS_CHANGE', RECORD_LINKED: 'NOTE', RECORD_UNLINKED: 'NOTE', ACCESS_REMOVED: 'SYSTEM',
+  PROFILE_UPDATED: 'NOTE', PASSWORD_CHANGED: 'SYSTEM', SIGNED_OUT_OTHERS: 'SYSTEM',
+  TWO_STEP_ON: 'SYSTEM', TWO_STEP_OFF: 'SYSTEM', BACKUP_CODES_RENEWED: 'SYSTEM', TWO_STEP_RESET: 'SYSTEM',
 }
 
 const ONLINE_MS = 10 * 60 * 1000
@@ -101,6 +117,7 @@ function downloadCsv(filename, header, rows) {
  */
 export default function TeamAccessPage() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const { data, loading, error, reload } = useAsync(() => team.overview(), [])
   const records = useAsync(() => team.records(), [])
   const history = useAsync(() => team.history(), [])
@@ -227,7 +244,9 @@ export default function TeamAccessPage() {
     ? [
         { label: 'Open details', onClick: () => setOpenId(p.id) },
         { label: 'Change role', onClick: () => setOpenId(p.id), hidden: p.role === 'OWNER' || p.you },
+        { label: 'Meet with…', onClick: () => navigate(`/app/calendar?meet=${p.userId}`), hidden: p.you || p.status !== 'Active' },
         { label: p.record ? 'Change linked record' : 'Link a staff record', onClick: () => setOpenId(p.id) },
+        { label: 'Turn off two-step sign-in', onClick: () => setConfirm({ twoStep: p }), hidden: !p.twoStepOn || p.you || p.role === 'OWNER' },
         { label: 'Remove access', danger: true, onClick: () => setConfirm({ member: p }), hidden: p.role === 'OWNER' || p.you },
       ]
     : [
@@ -345,9 +364,12 @@ export default function TeamAccessPage() {
         tabs={[
           { value: 'people', label: 'People', count: people.length },
           { value: 'roles', label: 'Roles and permissions' },
+          { value: 'security', label: 'Sign-in security' },
           { value: 'history', label: 'Access history' },
         ]}
       />
+
+      {tab === 'security' && <SignInSecurity members={members} onChanged={refresh} showToast={showToast} />}
 
       {tab === 'people' && (
         <>
@@ -484,7 +506,26 @@ export default function TeamAccessPage() {
       />
 
       <ConfirmModal
-        open={!!confirm}
+        open={!!confirm?.twoStep}
+        title={`Turn off two-step sign-in for ${confirm?.twoStep?.fullName || 'this person'}?`}
+        message="Use this when they lost their phone and their backup codes. They sign in with their password only, and can turn two-step sign-in on again from My profile."
+        confirmLabel="Turn off"
+        onClose={() => setConfirm(null)}
+        onConfirm={async () => {
+          const p = confirm.twoStep
+          setConfirm(null)
+          try {
+            await team.resetTwoStep(p.userId)
+            showToast(`Two-step sign-in is off for ${p.fullName}`)
+            await refresh()
+          } catch (e) {
+            showToast(e.message, 'error')
+          }
+        }}
+      />
+
+      <ConfirmModal
+        open={!!confirm && !confirm.twoStep}
         title={confirm?.bulk
           ? `Remove ${confirm.bulk.length} ${confirm.bulk.length === 1 ? 'person' : 'people'}?`
           : confirm?.member ? `Remove ${confirm.member.fullName}?` : 'Cancel this invite?'}
@@ -636,6 +677,7 @@ function PersonPanel({ person, records, enabledServices, history, onClose, onSav
                 ['Joined', fmtDate(person.joinedAt)],
                 ['Last active', person.lastActiveAt ? (isOnline(person.lastActiveAt) ? 'Active now' : `${fmtRelative(person.lastActiveAt)} · ${fmtDateTime(person.lastActiveAt)}`) : 'Not yet'],
                 ['Phone', person.phone],
+                ['Two-step sign-in', person.twoStepOn ? 'On' : 'Off'],
                 ['Modules', `${onCount} of ${access.length}`],
               ] : [
                 ['Sent by', person.invitedByName],
@@ -963,7 +1005,7 @@ function AccessHistory({ history }) {
           label="Change"
           value={change}
           onChange={setChange}
-          options={[{ value: 'invites', label: 'Invites' }, { value: 'roles', label: 'Role changes' }, { value: 'records', label: 'Record links' }, { value: 'removed', label: 'Access removed' }]}
+          options={[{ value: 'invites', label: 'Invites' }, { value: 'roles', label: 'Role changes' }, { value: 'records', label: 'Record links' }, { value: 'removed', label: 'Access removed' }, { value: 'self', label: 'Own profile changes' }, { value: 'security', label: 'Sign-in rules' }]}
         />
         <FilterSelect label="When" value={range} onChange={setRange} allLabel="All time" options={RANGES} />
       </Toolbar>
@@ -980,5 +1022,75 @@ function AccessHistory({ history }) {
         ]}
       />
     </>
+  )
+}
+
+/** Practice-wide sign-in rules: require two-step sign-in for everyone. */
+function SignInSecurity({ members, onChanged, showToast }) {
+  const { data, error, reload } = useAsync(() => team.security(), [])
+  const [confirm, setConfirm] = useState(null)
+  const [err, setErr] = useState('')
+  if (!data && !error) return null
+  const without = (members || []).filter((m) => !m.twoStepOn)
+  async function save(on) {
+    setErr('')
+    try {
+      await team.saveSecurity({ requireTwoStep: on })
+      showToast(on ? 'Two-step sign-in is now required' : 'Two-step sign-in is now optional')
+      reload()
+      onChanged()
+    } catch (e) {
+      setErr(e.message)
+    }
+  }
+  return (
+    <div className="space-y-4">
+      <Alert>{error || err}</Alert>
+      {data && (
+        <Card
+          title={<span className="flex flex-wrap items-center gap-2">Require two-step sign-in {data.requireTwoStep ? <Pill tone="green" dot>Required</Pill> : <Pill tone="gray" dot>Optional</Pill>}</span>}
+          subtitle="Everyone in the practice must enter a code from an authenticator app after their password. Recommended for practices that handle patient information."
+          actions={data.requireTwoStep
+            ? <Button size="sm" variant="secondary" onClick={() => setConfirm('off')}>Make optional</Button>
+            : <Button size="sm" onClick={() => setConfirm('on')} disabled={!data.youHaveTwoStep}>Require for everyone</Button>}
+        >
+          <DetailGrid items={[
+            ['People using it', `${data.membersWithTwoStep} of ${data.members}`],
+            data.requireTwoStep && ['Required since', `${fmtDate(data.requiredSince)}${data.requiredBy ? ` · by ${data.requiredBy}` : ''}`],
+          ]}
+          />
+          {!data.youHaveTwoStep && !data.requireTwoStep && (
+            <p className="m-0 mt-3 text-[12.5px] text-sun-700">Turn on two-step sign-in for yourself first, in My profile → Sign-in and security. This keeps you from being locked out.</p>
+          )}
+          <p className="m-0 mt-3 text-[12.5px] text-mist-600">
+            When it's required, people who haven't set it up see a setup screen the next time they open Utessa and can't use anything else until it's done. If someone loses their phone and backup codes, turn off their two-step sign-in from the People tab; they set it up again on their next sign-in.
+          </p>
+        </Card>
+      )}
+      {without.length > 0 && (
+        <Card title="Not using two-step sign-in yet" subtitle={`${without.length} ${without.length === 1 ? 'person' : 'people'}`} bodyClassName="p-0">
+          <DataTable
+            rows={without.map((m) => ({ ...m, id: m.userId }))}
+            pageSize={20}
+            columns={[
+              { key: 'fullName', label: 'Person', render: (m) => <b className="font-semibold">{m.fullName}</b> },
+              { key: 'email', label: 'Email' },
+              { key: 'lastActiveAt', label: 'Last active', nowrap: true, render: (m) => (m.lastActiveAt ? fmtRelative(m.lastActiveAt) : 'Not yet') },
+            ]}
+          />
+        </Card>
+      )}
+      <ConfirmModal
+        open={Boolean(confirm)}
+        danger={false}
+        title={confirm === 'on' ? 'Require two-step sign-in for everyone?' : 'Make two-step sign-in optional?'}
+        message={confirm === 'on'
+          ? `${without.length} ${without.length === 1 ? 'person has' : 'people have'} not set it up yet. They will see a setup screen the next time they open Utessa.`
+          : 'People can turn two-step sign-in off for themselves. Accounts are then protected by passwords only.'}
+        confirmLabel={confirm === 'on' ? 'Require it' : 'Make optional'}
+        onClose={() => setConfirm(null)}
+        onConfirm={async () => { const on = confirm === 'on'; setConfirm(null); await save(on) }}
+      />
+    </div>
   )
 }

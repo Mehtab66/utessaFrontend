@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../shared/auth/AuthContext'
-import { Alert, Button, INPUT, SidePanel } from '../crm/ui'
+import { Alert, Button, INPUT, Segmented, SidePanel } from '../crm/ui'
 import { useTeam } from '../workspace/kit'
-import { calendarApi } from './calendarApi'
+import { pm } from '../projects/projectsApi'
+import { MEETING_KINDS, calendarApi, callName, connectGoogle } from './calendarApi'
 
 /*
- * New / edit meeting side panel (Google Calendar, with an optional Google Meet link).
+ * New / edit meeting side panel (Google Calendar with Google Meet, or Outlook with Microsoft Teams).
  * Times are entered as wall-clock values in the chosen time zone, the way Google Calendar does it.
  */
 
@@ -59,10 +60,11 @@ function initialValues({ detail, start, end }) {
       calendarId: e.calendarId, title: e.title || '', description: detail.description || '', location: e.location || '',
       allDay: e.allDay, date: e.allDay ? e.startDate : s.date, startTime: e.allDay ? '09:00' : s.time,
       endTime: e.allDay ? '10:00' : en.time, endDate: e.allDay ? lastDay : en.date, timeZone: zone,
-      meet: Boolean(e.meetUrl) || e.meetStatus === 'PENDING', notify: true,
+      meet: e.video !== 'ZOOM' && (Boolean(e.meetUrl) || e.meetStatus === 'PENDING'), zoom: e.video === 'ZOOM', notify: true,
       reminder: e.reminderMinutes == null ? '' : String(e.reminderMinutes),
       guests: (detail.attendees || []).filter((a) => !a.self).map((a) => ({ email: a.email, name: a.name, optional: a.optional })),
       repeat: 'NONE', ends: 'NEVER', until: '', count: '10',
+      kind: e.kind || '', projectId: e.projectId || '', aiNotes: Boolean(e.aiNotes), transcriptConsent: false,
     }
   }
   const s = start || (() => { const d = new Date(); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return d })()
@@ -70,9 +72,25 @@ function initialValues({ detail, start, end }) {
   return {
     calendarId: null, title: '', description: '', location: '', allDay: false,
     date: localDate(s), startTime: localTime(s), endTime: localTime(en), endDate: localDate(en), timeZone: BROWSER_ZONE,
-    meet: true, notify: true, reminder: '', guests: [], repeat: 'NONE', ends: 'NEVER', until: '', count: '10',
+    meet: true, zoom: false, notify: true, reminder: '', guests: [], repeat: 'NONE', ends: 'NEVER', until: '', count: '10',
+    kind: '', projectId: '', aiNotes: false, transcriptConsent: false,
   }
 }
+
+/** A new meeting's preset: { kind, projectId, title, guests: [{ email, name }] } (Team page, project page). */
+function withPreset(values, preset) {
+  if (!preset) return values
+  return {
+    ...values,
+    ...(preset.title ? { title: preset.title } : {}),
+    ...(preset.kind ? { kind: preset.kind } : {}),
+    ...(preset.projectId ? { projectId: preset.projectId } : {}),
+    guests: (preset.guests || []).filter((g) => g.email).map((g) => ({ email: g.email.toLowerCase(), name: g.name, optional: false })),
+  }
+}
+
+const MEMBERS_ONLY = new Set(['TEAM', 'ONE_TO_ONE', 'MANAGEMENT', 'PROJECT'])
+const BOOKS_MANAGEMENT = new Set(['OWNER', 'ADMIN', 'MANAGER'])
 
 /** The CRM records a meeting belongs to: from the edited meeting, or the record it is booked from. */
 function linkOf(detail, link) {
@@ -93,12 +111,13 @@ function linkOf(detail, link) {
  * onChanged() whenever the calendar should reload (also after a conflict).
  * link: for a new meeting booked from a CRM record — { patientId, opportunityId, referralId, appointmentId,
  * patientName, opportunityName, referralLabel, patientEmail, consentEmail, doNotContact, title }.
+ * preset: for a new team meeting — { kind, projectId, title, guests: [{ email, name }] }.
  */
-export function MeetingPanel({ open, detail, start, end, link, onClose, onSaved, onChanged }) {
+export function MeetingPanel({ open, detail, start, end, link, preset, onClose, onSaved, onChanged }) {
   const { user } = useAuth()
   const team = useTeam()
   const editing = Boolean(detail)
-  const [v, setV] = useState(() => initialValues({ detail, start, end }))
+  const [v, setV] = useState(() => withPreset(initialValues({ detail, start, end }), detail ? null : preset))
   const [seen, setSeen] = useState({ open, detail, start })
   const [calendars, setCalendars] = useState([])
   const [error, setError] = useState('')
@@ -106,11 +125,14 @@ export function MeetingPanel({ open, detail, start, end, link, onClose, onSaved,
   const [scope, setScope] = useState('ONE')
   const [newEmail, setNewEmail] = useState('')
   const [findOpen, setFindOpen] = useState(false)
+  const [google, setGoogle] = useState(null)
+  const [zoomStatus, setZoomStatus] = useState(null)
+  const [projects, setProjects] = useState([])
   const linked = linkOf(detail, link)
   const [agreed, setAgreed] = useState(Boolean(linked?.agreed))
   if (seen.open !== open || seen.detail !== detail || seen.start !== start) {
     setSeen({ open, detail, start })
-    setV({ ...initialValues({ detail, start, end }), ...(!detail && link?.title ? { title: link.title } : {}) })
+    setV(withPreset({ ...initialValues({ detail, start, end }), ...(!detail && link?.title ? { title: link.title } : {}) }, detail ? null : preset))
     setAgreed(Boolean(linkOf(detail, link)?.agreed))
     setError('')
     setScope('ONE')
@@ -121,18 +143,52 @@ export function MeetingPanel({ open, detail, start, end, link, onClose, onSaved,
   useEffect(() => {
     if (!open) return undefined
     let live = true
-    calendarApi.googleCalendars().then((list) => {
+    const writable = (list, provider) => (list || [])
+      .filter((c) => c.shown && (c.accessRole === 'owner' || c.accessRole === 'writer'))
+      .map((c) => ({ ...c, provider }))
+    Promise.all([
+      calendarApi.googleCalendars().catch(() => []),
+      calendarApi.microsoftCalendars().catch(() => []),
+      calendarApi.googleStatus().catch(() => null),
+      calendarApi.zoomStatus().catch(() => null),
+    ]).then(([g, m, status, zoom]) => {
       if (!live) return
-      const writable = (list || []).filter((c) => c.shown && (c.accessRole === 'owner' || c.accessRole === 'writer'))
-      setCalendars(writable)
-      setV((s) => (s.calendarId ? s : { ...s, calendarId: (writable.find((c) => c.primary) || writable[0])?.id || null }))
-    }).catch(() => {})
+      setZoomStatus(zoom)
+      const all = [...writable(g, 'GOOGLE'), ...writable(m, 'MICROSOFT')]
+      setCalendars(all)
+      setGoogle(status)
+      setV((s) => (s.calendarId ? s : { ...s, calendarId: (all.find((c) => c.primary) || all[0])?.id || null }))
+    })
     return () => { live = false }
   }, [open])
+
+  const projectsOn = (user?.accessServices || []).includes('pm') && (user?.permissions || []).includes('projects')
+  useEffect(() => {
+    if (!open || !projectsOn) return undefined
+    let live = true
+    pm.projects().then((list) => { if (live) setProjects((list || []).filter((x) => !x.archived)) }).catch(() => {})
+    return () => { live = false }
+  }, [open, projectsOn])
 
   const set = (k) => (value) => setV((s) => ({ ...s, [k]: value }))
   const teamByEmail = useMemo(() => Object.fromEntries(team.map((m) => [m.email?.toLowerCase(), m])), [team])
   const recurring = editing && detail.event.recurring
+  const calendar = calendars.find((c) => c.id === v.calendarId)
+  const provider = editing ? detail.event.provider || 'GOOGLE' : calendar?.provider || 'GOOGLE'
+  const outlook = provider === 'MICROSOFT'
+  const kindInfo = MEETING_KINDS.find((k) => k.value === v.kind)
+  const membersOnly = MEMBERS_ONLY.has(v.kind)
+  const kinds = MEETING_KINDS.filter((k) => (k.value !== 'PROJECT' || projectsOn)
+    && (k.value !== 'MANAGEMENT' || BOOKS_MANAGEMENT.has(user?.role) || detail?.event.kind === 'MANAGEMENT'))
+  // Zoom: the person's own Zoom account; not for patient meetings or all-day events. Kept when the meeting already has it.
+  const zoomReady = Boolean(zoomStatus?.connected && zoomStatus?.allowed)
+  const zoomPossible = !linked && !v.allDay && (zoomReady || (editing && detail.event.video === 'ZOOM'))
+  const zoomOn = zoomPossible && v.zoom
+  const video = zoomOn ? 'ZOOM' : v.meet ? 'MEET' : 'NONE'
+  const setVideo = (value) => setV((s) => ({ ...s, meet: value === 'MEET', zoom: value === 'ZOOM', aiNotes: value === 'MEET' && s.aiNotes }))
+  // AI notes: Google Meet meetings only, when the practice turned them on, not repeating.
+  const aiPossible = !outlook && google?.aiNotesEnabled && v.meet && !zoomOn && !v.allDay
+    && !(v.repeat !== 'NONE' && !editing) && !recurring && (!linked || google?.aiPatientMeetings)
   const startDay = new Date(`${v.date}T00:00`)
 
   function setDate(date) {
@@ -167,9 +223,13 @@ export function MeetingPanel({ open, detail, start, end, link, onClose, onSaved,
       end: v.allDay ? null : `${v.endDate}T${v.endTime}:00`,
       startDate: v.allDay ? v.date : null, endDate: v.allDay ? v.endDate : null,
       timeZone: v.timeZone, attendees: v.guests.map((g) => ({ email: g.email, optional: g.optional })),
-      meet: v.meet, notifyGuests: v.notify, repeat, reminderMinutes: v.reminder === '' ? null : Number(v.reminder),
+      meet: v.meet && !zoomOn, zoom: zoomPossible ? zoomOn : editing && detail.event.video === 'ZOOM' ? false : null, notifyGuests: v.notify, repeat, reminderMinutes: v.reminder === '' ? null : Number(v.reminder),
       links: linked ? { patientId: linked.patientId || null, opportunityId: linked.opportunityId || null, referralId: linked.referralId || null, appointmentId: linked.appointmentId || null } : null,
       patientAgreedToEmail: Boolean(linked && agreed),
+      kind: linked ? null : v.kind || 'GENERAL',
+      projectId: !linked && v.kind === 'PROJECT' ? v.projectId || null : null,
+      aiNotes: outlook ? null : Boolean(aiPossible && v.aiNotes),
+      transcriptConsent: Boolean(linked && aiPossible && v.aiNotes && v.transcriptConsent),
     }
   }
 
@@ -185,6 +245,9 @@ export function MeetingPanel({ open, detail, start, end, link, onClose, onSaved,
     if (newEmail.trim()) { setError('Add or clear the guest email first.'); return }
     if (patientInvited && linked?.doNotContact) { setError('This patient is marked do not contact. Remove their email from the guests.'); return }
     if (needsAgreement && !agreed) { setError('This patient has no email consent on file. Tick that they agreed to an email invite, or remove their email.'); return }
+    if (v.kind === 'PROJECT' && !v.projectId) { setError('Choose the project this meeting is for.'); return }
+    if (v.kind === 'ONE_TO_ONE' && v.guests.length !== 1) { setError('A one-to-one meeting has exactly one guest.'); return }
+    if (linked && aiPossible && v.aiNotes && !v.transcriptConsent) { setError('Tick that the patient agreed to the meeting being transcribed, or turn off AI notes.'); return }
     setSaving(true)
     setError('')
     try {
@@ -209,7 +272,7 @@ export function MeetingPanel({ open, detail, start, end, link, onClose, onSaved,
       onClose={onClose}
       width="w-[560px]"
       title={editing ? 'Edit meeting' : 'New meeting'}
-      subtitle="Saved to your Google Calendar."
+      subtitle={outlook ? 'Saved to your Outlook calendar.' : 'Saved to your Google Calendar.'}
       escapeEnabled={!saving}
       footer={
         <>
@@ -226,7 +289,7 @@ export function MeetingPanel({ open, detail, start, end, link, onClose, onSaved,
     >
       <form onSubmit={save} className="grid gap-3.5">
         {error && <Alert>{error}</Alert>}
-        {!calendars.length && <Alert tone="info">You need a Google calendar you can edit. Show one in the calendar list first.</Alert>}
+        {!calendars.length && <Alert tone="info">You need a calendar you can edit. Show one in the calendar list first.</Alert>}
         {linked && (
           <div className="rounded-[5px] border border-mist-200 bg-mist-25 px-3 py-2.5 text-[12.5px] text-mist-700">
             <div className="font-semibold text-navy">Linked to</div>
@@ -250,9 +313,30 @@ export function MeetingPanel({ open, detail, start, end, link, onClose, onSaved,
         {!editing && calendars.length > 1 && (
           <label className={LABEL}>Calendar
             <select className={INPUT} value={v.calendarId || ''} onChange={(e) => set('calendarId')(e.target.value)}>
-              {calendars.map((c) => <option key={c.id} value={c.id}>{c.name}{c.primary ? ' (main)' : ''}</option>)}
+              {calendars.map((c) => <option key={c.id} value={c.id}>{c.name}{c.primary ? ' (main)' : ''}{c.provider === 'MICROSOFT' ? ' · Outlook' : calendars.some((x) => x.provider === 'MICROSOFT') ? ' · Google' : ''}</option>)}
             </select>
           </label>
+        )}
+
+        {!linked && (
+          <div className={v.kind === 'PROJECT' ? 'grid grid-cols-2 gap-3' : ''}>
+            <label className={LABEL}>Meeting type
+              <select className={INPUT} value={v.kind} onChange={(e) => set('kind')(e.target.value)}>
+                <option value="">General meeting</option>
+                {kinds.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+              </select>
+            </label>
+            {v.kind === 'PROJECT' && (
+              <label className={LABEL}>Project
+                <select className={INPUT} value={v.projectId} onChange={(e) => set('projectId')(e.target.value)}>
+                  <option value="">Choose a project…</option>
+                  {v.projectId && !projects.some((x) => x.id === v.projectId) && <option value={v.projectId}>This project</option>}
+                  {projects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+              </label>
+            )}
+            {kindInfo && <p className="m-0 mt-1 text-[11.5px] text-mist-500">{kindInfo.hint}</p>}
+          </div>
         )}
 
         <label className="flex items-center gap-2 text-[13px] text-navy">
@@ -265,7 +349,7 @@ export function MeetingPanel({ open, detail, start, end, link, onClose, onSaved,
             <label className={LABEL}>Last day<input className={INPUT} type="date" value={v.endDate} min={v.date} onChange={(e) => set('endDate')(e.target.value)} /></label>
           </div>
         ) : (
-          <div className="grid grid-cols-[1.3fr_1fr_1fr_1.3fr] gap-2">
+          <div className="grid grid-cols-4 gap-2 [&_input]:min-w-0">
             <label className={LABEL}>Date<input className={INPUT} type="date" value={v.date} onChange={(e) => setDate(e.target.value)} /></label>
             <label className={LABEL}>Starts<input className={INPUT} type="time" step="900" value={v.startTime} onChange={(e) => setStartTime(e.target.value)} /></label>
             <label className={LABEL}>Ends<input className={INPUT} type="time" step="900" value={v.endTime} onChange={(e) => set('endTime')(e.target.value)} /></label>
@@ -306,15 +390,53 @@ export function MeetingPanel({ open, detail, start, end, link, onClose, onSaved,
             {v.ends === 'COUNT' && <label className={LABEL}>Times<input className={`${INPUT} w-24`} type="number" min="2" max="500" value={v.count} onChange={(e) => set('count')(e.target.value)} /></label>}
           </div>
         )}
-        {recurring && <p className="m-0 text-[12px] text-mist-600">This meeting repeats. Choose below whether to change this event or all events. To change how it repeats, open it in Google.</p>}
+        {recurring && <p className="m-0 text-[12px] text-mist-600">This meeting repeats. Choose below whether to change this event or all events. To change how it repeats, open it in {outlook ? 'Outlook' : 'Google'}.</p>}
 
-        <label className="flex items-center justify-between gap-3 rounded-[5px] border border-mist-200 px-3 py-2.5">
-          <span>
-            <span className="block text-[13px] font-semibold text-navy">Google Meet video call</span>
-            <span className="block text-[11.5px] text-mist-500">Google adds a Meet link that guests can join.</span>
-          </span>
-          <input type="checkbox" checked={v.meet} onChange={(e) => set('meet')(e.target.checked)} className="h-4 w-4" />
-        </label>
+        {zoomPossible ? (
+          <div className="rounded-[5px] border border-mist-200 px-3 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[13px] font-semibold text-navy">Video call</span>
+              <Segmented
+                value={video}
+                onChange={setVideo}
+                options={[
+                  { value: 'MEET', label: outlook ? 'Teams' : 'Google Meet' },
+                  { value: 'ZOOM', label: 'Zoom' },
+                  { value: 'NONE', label: 'None' },
+                ]}
+              />
+            </div>
+            <p className="m-0 mt-1.5 text-[11.5px] text-mist-500">
+              {video === 'ZOOM'
+                ? `Utessa makes a Zoom meeting with your Zoom account${zoomStatus?.accountEmail ? ` (${zoomStatus.accountEmail})` : ''} and adds the link to the invite.`
+                : video === 'MEET' ? (outlook ? 'Outlook adds a Teams link that guests can join.' : 'Google adds a Meet link that guests can join.')
+                  : 'No video link.'}
+            </p>
+            {video === 'ZOOM' && editing && !zoomReady && (
+              <p className="m-0 mt-1 text-[11.5px] font-medium text-mist-700">Your Zoom account isn&apos;t connected, so the Zoom meeting won&apos;t move with this change.</p>
+            )}
+          </div>
+        ) : (
+          <label className="flex items-center justify-between gap-3 rounded-[5px] border border-mist-200 px-3 py-2.5">
+            <span>
+              <span className="block text-[13px] font-semibold text-navy">{outlook ? 'Microsoft Teams meeting' : 'Google Meet video call'}</span>
+              <span className="block text-[11.5px] text-mist-500">{outlook ? 'Outlook adds a Teams link that guests can join.' : 'Google adds a Meet link that guests can join.'}</span>
+            </span>
+            <input type="checkbox" checked={v.meet} onChange={(e) => set('meet')(e.target.checked)} className="h-4 w-4" />
+          </label>
+        )}
+
+        {aiPossible && (
+          <AiNotesOption
+            google={google}
+            checked={v.aiNotes}
+            onChange={set('aiNotes')}
+            patient={Boolean(linked)}
+            consent={v.transcriptConsent}
+            onConsent={set('transcriptConsent')}
+            onAllowed={() => calendarApi.googleStatus().then(setGoogle).catch(() => {})}
+          />
+        )}
 
         <div>
           <span className={LABEL}>Guests</span>
@@ -326,7 +448,7 @@ export function MeetingPanel({ open, detail, start, end, link, onClose, onSaved,
                   <li key={g.email} className="flex items-center gap-2 rounded-[5px] border border-mist-100 px-2.5 py-1.5 text-[13px]">
                     <span className="min-w-0 flex-1 truncate text-navy">{member?.fullName || g.name || g.email}{(member || g.name) && <span className="ml-1.5 text-[11.5px] text-mist-500">{g.email}</span>}</span>
                     {g.email.toLowerCase() === patientEmail ? <span className="text-[11px] font-semibold text-brand-700">patient</span>
-                      : !member && <span className="text-[11px] text-mist-500">outside the practice</span>}
+                      : !member && <span className={`text-[11px] ${membersOnly ? 'font-semibold text-danger-600' : 'text-mist-500'}`}>outside the practice</span>}
                     <label className="flex items-center gap-1 text-[11.5px] text-mist-600"><input type="checkbox" checked={g.optional} onChange={(e) => setV((s) => ({ ...s, guests: s.guests.map((x) => (x.email === g.email ? { ...x, optional: e.target.checked } : x)) }))} />optional</label>
                     <button type="button" onClick={() => setV((s) => ({ ...s, guests: s.guests.filter((x) => x.email !== g.email) }))} className="px-1 text-[16px] leading-none text-mist-400 hover:text-danger-600" aria-label={`Remove ${g.email}`}>×</button>
                   </li>
@@ -361,7 +483,7 @@ export function MeetingPanel({ open, detail, start, end, link, onClose, onSaved,
           {v.guests.length > 0 && (
             <label className="mt-2 flex items-center gap-2 text-[12.5px] text-mist-700">
               <input type="checkbox" checked={v.notify} onChange={(e) => set('notify')(e.target.checked)} />
-              Email {editing ? 'the update' : 'invitations'} to guests (Google sends them)
+              Email {editing ? 'the update' : 'invitations'} to guests ({outlook ? 'Outlook' : 'Google'} sends them)
             </label>
           )}
         </div>
@@ -392,10 +514,50 @@ export function MeetingPanel({ open, detail, start, end, link, onClose, onSaved,
         <label className={LABEL}>Agenda and details
           <textarea className={INPUT} rows={4} value={v.description} onChange={(e) => set('description')(e.target.value)} maxLength={8000} />
         </label>
-        <p className="m-0 text-[11.5px] leading-[1.45] text-mist-500">Google shows the title, details and guest list to everyone invited. Keep patient information out of meetings with people outside the practice.</p>
+        <p className="m-0 text-[11.5px] leading-[1.45] text-mist-500">{outlook ? 'Outlook' : 'Google'} shows the title, details and guest list to everyone invited. Keep patient information out of meetings with people outside the practice.</p>
         <button type="submit" className="hidden" aria-hidden="true" tabIndex={-1} />
       </form>
     </SidePanel>
+  )
+}
+
+/** "Make AI notes after the meeting" (phase 7). Needs the person's OK to read Meet transcripts. */
+function AiNotesOption({ google, checked, onChange, patient, consent, onConsent, onAllowed }) {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  async function allow() {
+    setBusy(true)
+    setMsg('')
+    const res = await connectGoogle({ meet: true })
+    setBusy(false)
+    if (res.ok === false) setMsg(res.message || 'Google did not allow it.')
+    onAllowed()
+  }
+  return (
+    <div className="rounded-[5px] border border-mist-200 px-3 py-2.5">
+      <label className="flex items-center justify-between gap-3">
+        <span>
+          <span className="block text-[13px] font-semibold text-navy">AI meeting notes</span>
+          <span className="block text-[11.5px] text-mist-500">After the call, Utessa reads Google's transcript and drafts a summary and tasks for you to review. No bot joins. Turn on transcription in Meet when the call starts.</span>
+        </span>
+        <input type="checkbox" checked={checked} disabled={!google?.meetTranscripts || !google?.workspaceAccount} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4" />
+      </label>
+      {!google?.workspaceAccount ? (
+        <p className="m-0 mt-1.5 text-[11.5px] text-mist-500">Needs a Google Workspace account with Meet transcripts.</p>
+      ) : !google?.meetTranscripts && (
+        <div className="mt-1.5 flex items-center gap-2 text-[12px] text-mist-600">
+          <span>First allow Utessa to read your Meet transcripts.</span>
+          <Button type="button" size="sm" variant="secondary" onClick={allow} disabled={busy}>{busy ? 'Waiting for Google…' : 'Allow transcripts'}</Button>
+        </div>
+      )}
+      {msg && <p className="m-0 mt-1.5 text-[12px] text-danger-600">{msg}</p>}
+      {patient && checked && (
+        <label className="mt-2 flex items-start gap-2 rounded-[5px] bg-sun-50 px-2.5 py-2 text-[12.5px] text-navy">
+          <input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => onConsent(e.target.checked)} />
+          <span>The patient agreed to this meeting being transcribed and summarized. This is noted on the patient's timeline.</span>
+        </label>
+      )}
+    </div>
   )
 }
 

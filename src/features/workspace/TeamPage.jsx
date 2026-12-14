@@ -79,9 +79,16 @@ function TeamDirectory() {
                   </div>
                   <div className="mt-4 flex items-center justify-between rounded-xl bg-mist-25 px-3 py-2">
                     <span className="text-[12px] text-mist-500"><b className="text-navy">{m.openTasks}</b> open task{m.openTasks === 1 ? '' : 's'}</span>
-                    <button type="button" onClick={() => navigate(`/app/my-work?new=1&assignee=${m.userId}`)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-brand-700 hover:underline">
-                      <Icon name="plus" className="h-3.5 w-3.5" /> Assign task
-                    </button>
+                    <span className="flex items-center gap-3">
+                      {!m.you && (
+                        <button type="button" onClick={() => navigate(`/app/calendar?meet=${m.userId}`)} className="text-[12px] font-semibold text-brand-700 hover:underline">
+                          Meet with…
+                        </button>
+                      )}
+                      <button type="button" onClick={() => navigate(`/app/my-work?new=1&assignee=${m.userId}`)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-brand-700 hover:underline">
+                        <Icon name="plus" className="h-3.5 w-3.5" /> Assign task
+                      </button>
+                    </span>
                   </div>
                 </div>
               </article>
