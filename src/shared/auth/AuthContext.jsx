@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ACCESS_CHANGED, api } from '../api/client'
 import { commitPracticeScope } from './practiceSession'
 import { accessServices, setSessionPermissions } from '../security/roles'
+import { forgetIdleSignOut, idleTooLong, markActive, rememberIdleSignOut } from './idle'
 
 const AuthContext = createContext(null)
 
@@ -20,7 +21,7 @@ function accessKey(me) {
   return JSON.stringify([
     me.userId, me.organizationId, me.role, me.roleKey, me.roleName,
     [...(me.permissions || [])].sort(), [...(me.enabledServices || [])].sort(), [...(me.entitledModules || [])].sort(),
-    me.onboardingDone, me.emailVerified, me.tracksOwnTime,
+    me.onboardingDone, me.emailVerified, me.tracksOwnTime, me.referralsOnly,
   ])
 }
 
@@ -33,13 +34,19 @@ export function AuthProvider({ children }) {
   const apply = useCallback((me) => {
     const next = withAccess(me)
     commitPracticeScope(next)
-    setSessionPermissions(next?.role, next?.permissions, next?.tracksOwnTime)
+    setSessionPermissions(next?.role, next?.permissions, next?.tracksOwnTime, next?.referralsOnly)
     setUser(next)
   }, [])
 
   const refresh = useCallback(async () => {
     try {
       const me = await api('/api/v1/auth/me')
+      // Opened again after a long pause: ask for the password, like a page that stayed open
+      if (idleTooLong()) {
+        await api('/api/v1/auth/logout', { method: 'POST' })
+        rememberIdleSignOut()
+        throw new Error('Signed out after no activity')
+      }
       apply(me)
       return me
     } catch {
@@ -103,7 +110,11 @@ export function AuthProvider({ children }) {
     }
   }, [signedIn, recheck])
 
-  const setSessionUser = useCallback((me) => apply(me), [apply])
+  const setSessionUser = useCallback((me) => {
+    markActive()
+    forgetIdleSignOut()
+    apply(me)
+  }, [apply])
 
   const logout = useCallback(async () => {
     try {

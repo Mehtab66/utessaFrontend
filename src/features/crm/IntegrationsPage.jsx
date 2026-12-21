@@ -35,6 +35,7 @@ export default function IntegrationsPage() {
       </Alert>
       {!canEdit && <Alert tone="warn">Only owners, admins and office managers can change integration settings.</Alert>}
       <RingCentralCard canEdit={canEdit} toast={toast} />
+      <InsuranceChecksCard canEdit={canEdit} toast={toast} />
       {loading && <Loading />}
       {data && (
         <div className="grid gap-4 xl:grid-cols-2">
@@ -159,6 +160,66 @@ function IntegrationCard({ integration, canEdit, title, icon, description, provi
           </div>
         )}
       </div>
+    </Card>
+  )
+}
+
+/* ─── Insurance checks ─────────────────────────────────────────────────── */
+const CHECK_MODES = { LIVE: ['green', 'On'], TEST: ['amber', 'Test mode'], OFF: ['gray', 'Off'] }
+
+function InsuranceChecksCard({ canEdit, toast }) {
+  const { data, error, setData } = useAsync(() => crm.insuranceSettings(), [])
+  const [form, setForm] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [problem, setProblem] = useState('')
+  const v = form || { npi: data?.npi || '', taxId: data?.taxId || '', onAccept: Boolean(data?.onAccept), beforeVisit: Boolean(data?.beforeVisit) }
+  const set = (name) => (value) => setForm({ ...v, [name]: value })
+  const [tone, label] = CHECK_MODES[data?.mode] || CHECK_MODES.OFF
+
+  async function save() {
+    setSaving(true)
+    setProblem('')
+    try {
+      setData(await crm.saveInsuranceSettings(v))
+      setForm(null)
+      toast('Insurance check settings saved')
+    } catch (err) {
+      setProblem(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card
+      className="mb-4"
+      title="Insurance checks"
+      subtitle="Utessa asks the insurer through Availity if a patient is covered and shows the plan, copay and deductible on the referral and the patient."
+      actions={data && <Pill tone={tone} dot>{label}</Pill>}
+    >
+      {!data ? (error ? <Alert>{error}</Alert> : <Loading />) : (
+        <div className="space-y-3">
+          {data.mode === 'OFF' && <Alert tone="info">Utessa’s connection to the insurers is not on yet. You can save these settings now.</Alert>}
+          {data.mode === 'TEST' && <Alert tone="warn">Test mode: “Check now” shows a made-up answer from Availity’s demo. Nothing about your patients is sent.</Alert>}
+          <fieldset disabled={!canEdit} className="m-0 border-0 p-0">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-3">
+                <Field field={{ name: 'npi', label: 'Practice NPI', hint: 'The insurer sees this number. 10 digits.' }} value={v.npi} onChange={set('npi')} />
+                <Field field={{ name: 'taxId', label: 'Practice tax ID', hint: 'Only some insurers ask for it. 9 digits.' }} value={v.taxId} onChange={set('taxId')} />
+              </div>
+              <div className="space-y-2">
+                <Field field={{ name: 'onAccept', label: 'Check when we accept a referral', type: 'checkbox' }} value={v.onAccept} onChange={set('onAccept')} />
+                <Field field={{ name: 'beforeVisit', label: 'Check again 2 days before the visit', type: 'checkbox', hint: 'For incoming referrals with a booked visit.' }} value={v.beforeVisit} onChange={set('beforeVisit')} />
+              </div>
+            </div>
+          </fieldset>
+          <Alert>{problem}</Alert>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[12.5px] text-mist-600">{data.usedThisMonth} of {data.monthlyLimit} checks used this month</span>
+            {canEdit && <Button disabled={saving || !form} onClick={save}>{saving ? 'Saving…' : 'Save'}</Button>}
+          </div>
+        </div>
+      )}
     </Card>
   )
 }

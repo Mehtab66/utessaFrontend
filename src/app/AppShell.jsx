@@ -20,6 +20,7 @@ import DashboardLoader from './DashboardLoader'
 import { AssistantButton, AssistantPanel } from '../features/assistant/AssistantPanel'
 import { tools as toolsApi } from '../features/tools/toolsApi'
 import { myAccount, useMyAccount } from '../features/team/teamApi'
+import { MAIL_CHANGED, mailApi } from '../features/dashboard/mailApi'
 
 /* The first-dashboard loader plays once per user, right after signup. */
 const welcomeSeenKey = (userId) => `utessa.welcomeLoaderSeen.${userId || 'me'}`
@@ -85,7 +86,7 @@ function IconPlus({ className = 'w-4 h-4' }) {
 const MAIN_SECTIONS = [
   { id: 'dashboard', label: 'Home', icon: IconHome, to: '/app', color: '#1E8E94' },
   { id: 'ops', label: 'Operations', icon: LogoOps, to: '/app/providers', color: '#2F5D78', module: 'ops' },
-  { id: 'crm', label: 'CRM', icon: LogoCRM, to: '/app/crm', color: '#2BBFBF', module: 'crm' },
+  { id: 'crm', label: 'Patient Access', icon: LogoCRM, to: '/app/crm', color: '#2BBFBF', module: 'crm' },
   { id: 'mkt', label: 'Marketing', icon: LogoMarketing, to: '/app/marketing', color: '#7F88DD', module: 'mkt' },
   { id: 'tc', label: 'Time Clock', icon: LogoTimeClock, to: '/app/timeclock', color: '#E5AE1B', module: 'tc' },
   { id: 'pm', label: 'Projects', icon: LogoProjects, to: '/app/projects', color: '#4F7FD8', module: 'pm' },
@@ -149,7 +150,7 @@ function writePref(key, value) {
 const SECTION_TITLE_MAP = {
   dashboard: ['Dashboard'],
   ops: ['Operations'],
-  crm: ['CRM'],
+  crm: ['Patient Access'],
   mkt: ['Marketing & outreach'],
   tc: ['Time clock'],
   pm: ['Projects'],
@@ -339,6 +340,31 @@ export default function AppShell() {
     return () => clearInterval(t)
   }, [isAuthenticated, user?.userId, user?.organizationId, user?.superAdmin, user?.onboardingDone, loadIncidentAlerts, location.pathname === '/app/incidents'])
 
+  /* Inbox counts: own unread, team unread, team emails assigned to the person (top bar badge and bell) */
+  const [mailCounts, setMailCounts] = useState(null)
+  const loadMailCounts = useCallback(async () => {
+    try {
+      setMailCounts(await mailApi.counts())
+    } catch {
+      /* counts are optional */
+    }
+  }, [])
+  useEffect(() => {
+    setMailCounts(null)
+    if (!isAuthenticated || user?.superAdmin || !user?.onboardingDone) return undefined
+    loadMailCounts()
+    const t = setInterval(loadMailCounts, 120000)
+    window.addEventListener(MAIL_CHANGED, loadMailCounts)
+    return () => { clearInterval(t); window.removeEventListener(MAIL_CHANGED, loadMailCounts) }
+  }, [isAuthenticated, user?.userId, user?.organizationId, user?.superAdmin, user?.onboardingDone, loadMailCounts, location.pathname === '/app/inbox'])
+  const inboxBadge = mailCounts ? (mailCounts.unread || 0) + (mailCounts.teamUnread || 0) : 0
+  const mailItems = mailCounts?.assignedToMe > 0 ? [{
+    id: 'mail-assigned',
+    title: `${mailCounts.assignedToMe} team email${mailCounts.assignedToMe === 1 ? '' : 's'} assigned to you`,
+    time: 'Inbox',
+    to: '/app/inbox',
+  }] : []
+
   /* Time Clock alerts (timesheets to approve, time off answers, missed clock-outs, late) under the bell */
   const tcOn = enabledIds.includes('tc')
   const [tcAlerts, setTcAlerts] = useState(null)
@@ -441,9 +467,9 @@ export default function AppShell() {
   const moreTools = tools.filter(t => !pinned.includes(t.id))
   const activeTool = CORE_BY_ID[activeSection]
   const toolsActive = !!activeTool && !activeTool.notInTools && !pinned.includes(activeTool.id)
-  const crmItems = sections.find(sec => sec.title === 'CRM')?.items.map(item => ({
+  const crmItems = sections.find(sec => sec.title === 'Patient Access')?.items.map(item => ({
     ...item,
-    end: item.to === '/app/crm' || !['/app/crm/patients', '/app/crm/opportunities'].includes(item.to),
+    end: item.to === '/app/crm' || !['/app/crm/patients', '/app/crm/opportunities', '/app/crm/referrals'].includes(item.to),
   })) ?? []
   const subItems = activeSection === 'crm' ? crmItems : activeSubItems
   const activeMeta = MAIN_SECTIONS.find(s => s.id === activeSection)
@@ -554,6 +580,7 @@ export default function AppShell() {
     ...(bell.timeclock === false ? [] : tcItems),
     ...(bell.incidents === false ? [] : incidentItems),
     ...(bell.workspace === false ? [] : buildNotifications(summary)),
+    ...(bell.workspace === false ? [] : mailItems),
   ]
   const myWorkBadge = summary ? (summary.overdue || 0) + (summary.dueToday || 0) : 0
 
@@ -582,7 +609,7 @@ export default function AppShell() {
 
   return (
     /* RingCentral browser phone: calls ring anywhere in the app for CRM users */
-    <RingCentralPhoneProvider enabled={canSearchCrm}>
+    <RingCentralPhoneProvider enabled={canSearchCrm && !user?.referralsOnly}>
     {/* Page shell — gray canvas */}
     <div className="flex h-screen flex-col overflow-hidden bg-canvas text-ink-950">
       {welcomeLoader && <DashboardLoader modules={enabledIds} onDone={finishWelcomeLoader} />}
@@ -734,11 +761,16 @@ export default function AppShell() {
           <button
             type="button"
             onClick={() => navigate('/app/inbox')}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-mist-600 transition hover:bg-white hover:text-brand-700 hover:shadow-[0_1px_3px_rgba(17,20,58,0.1)]"
-            aria-label="Inbox"
-            title="Inbox"
+            className="relative flex h-8 w-8 items-center justify-center rounded-lg text-mist-600 transition hover:bg-white hover:text-brand-700 hover:shadow-[0_1px_3px_rgba(17,20,58,0.1)]"
+            aria-label={inboxBadge ? `Inbox, ${inboxBadge} unread` : 'Inbox'}
+            title={inboxBadge ? `Inbox: ${inboxBadge} unread` : 'Inbox'}
           >
             <UiIcon name="inbox" className="h-5 w-5" />
+            {inboxBadge > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-danger-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-mist-50">
+                {inboxBadge > 99 ? '99+' : inboxBadge}
+              </span>
+            )}
           </button>
 
           {/* Team — invite people (owner/admin) or see who is on the team (everyone else) */}
@@ -1182,7 +1214,7 @@ function RailItem({ label, accent = '#1E8E94', active, badge, onClick, disabled 
       >
         {children}
       </span>
-      <span className={`max-w-full truncate text-[11px] leading-none transition-colors ${active ? 'font-semibold text-ink-950' : 'font-medium text-mist-600 group-hover:text-ink-950'}`}>
+      <span className={`line-clamp-2 max-w-full text-center text-[11px] leading-[1.15] transition-colors ${active ? 'font-semibold text-ink-950' : 'font-medium text-mist-600 group-hover:text-ink-950'}`}>
         {label}
       </span>
       {badge > 0 && (

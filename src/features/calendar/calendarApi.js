@@ -78,7 +78,7 @@ const API_ORIGIN = (() => {
  * Opens a provider's consent screen in a popup and resolves when it reports back (or is closed).
  * Resolves { ok: true|false|null, message }: null means the popup was closed without an answer.
  */
-async function connectPopup(name, type, getUrl) {
+export async function connectPopup(name, type, getUrl) {
   const popup = window.open('', name, 'width=520,height=720')
   try {
     const { url } = await getUrl()

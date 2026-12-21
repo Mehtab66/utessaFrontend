@@ -317,7 +317,7 @@ export default function SignupPage() {
           </h2>
           <p>Try CRM, Operations, Marketing, Time Clock and Projects free for 14 days. HIPAA-ready with a signed BAA, and no credit card to start.</p>
           <ul className="auth-pills">
-            <li><i style={{ background: '#5CE1E6' }} />CRM</li>
+            <li><i style={{ background: '#5CE1E6' }} />Patient Access</li>
             <li><i style={{ background: '#C9CDF2' }} />Operations</li>
             <li><i style={{ background: '#FFD23F' }} />Marketing</li>
             <li><i style={{ background: '#3BC4CA' }} />Time Clock</li>
@@ -536,62 +536,83 @@ export default function SignupPage() {
           overflow: hidden;
           border-radius: 5px;
           min-height: 560px;
-          background: #11143A;
-          box-shadow:
-            inset 0 80px 90px -50px rgba(3,10,17,0.82),
-            inset 0 -120px 150px rgba(2,8,14,0.82),
-            0 26px 44px -20px rgba(15,20,32,0.52);
+          background: #EEF4FA;
+          border: 1px solid #D6E2EE;
+          box-shadow: 0 18px 40px -22px rgba(17, 20, 58, 0.35);
         }
         .auth-visual::before {
           content: '';
           position: absolute;
           inset: 0;
-          background: linear-gradient(
-            to top,
-            rgba(0, 0, 0, 1) 0%,
-            rgba(0, 0, 0, 0.94) 16%,
-            rgba(0, 0, 0, 0.76) 30%,
-            rgba(0, 0, 0, 0.38) 52%,
-            rgba(0, 0, 0, 0.08) 74%,
-            rgba(0, 0, 0, 0) 100%
-          );
+          background:
+            radial-gradient(
+              ellipse 75% 55% at 0% 100%,
+              rgba(246, 250, 255, 0.92) 0%,
+              rgba(246, 250, 255, 0.6) 45%,
+              rgba(246, 250, 255, 0) 100%
+            ),
+            linear-gradient(
+              90deg,
+              rgba(236, 244, 252, 0.72) 0%,
+              rgba(244, 249, 255, 0.78) 28%,
+              rgba(255, 255, 255, 0.4) 52%,
+              rgba(255, 255, 255, 0) 72%
+            ),
+            linear-gradient(
+              to top,
+              rgba(244, 249, 255, 0.6) 0%,
+              rgba(244, 249, 255, 0.3) 30%,
+              rgba(255, 255, 255, 0) 55%
+            );
           z-index: 1;
           pointer-events: none;
         }
         .auth-visual-overlay {
           position: absolute;
           inset: 0;
-          background: linear-gradient(180deg, rgba(2,5,12,0) 0%, rgba(2,5,12,0.18) 42%, rgba(2,5,12,0.9) 100%);
+          background: none;
           z-index: 2;
         }
         .auth-visual-copy {
           position: relative;
           z-index: 2;
           padding: 30px clamp(22px, 3vw, 42px) clamp(24px, 4vw, 42px);
-          color: white;
+          color: #11143A;
         }
         .auth-visual-copy h2 {
-          margin: 0 0 10px;
+          margin: 0;
           max-width: 360px;
           display: flex;
           flex-direction: column;
           gap: 0;
-          font-size: clamp(2.2rem, 3vw, 4rem);
-          line-height: 0.96;
+          font-size: clamp(2rem, 2.6vw, 3.4rem);
+          line-height: 1.02;
           letter-spacing: -0.045em;
-          color: white;
+          color: #11143A;
           white-space: nowrap;
         }
         .auth-visual-copy h2 span {
           display: block;
           white-space: nowrap;
         }
+        .auth-visual-copy h2 span + span {
+          color: #1E8E94;
+        }
+        .auth-visual-copy h2::after {
+          content: '';
+          display: block;
+          width: 64px;
+          height: 4px;
+          margin: 20px 0 18px;
+          border-radius: 2px;
+          background: linear-gradient(90deg, #1E8E94, #3BC4CA);
+        }
         .auth-visual-copy p {
           margin: 0;
           max-width: 420px;
-          font-size: 17px;
-          line-height: 1.7;
-          color: rgba(255,255,255,0.85);
+          font-size: 16px;
+          line-height: 1.6;
+          color: #3B4363;
         }
         .auth-pills {
           display: flex;
@@ -607,7 +628,9 @@ export default function SignupPage() {
           gap: 8px;
           padding: 8px 12px;
           border-radius: 5px;
-          background: rgba(255,255,255,0.88);
+          background: rgba(255,255,255,0.92);
+          border: 1px solid #D6E2EE;
+          box-shadow: 0 3px 8px rgba(17,20,58,0.08);
           color: #1B1F4B;
           font-size: 13px;
           font-weight: 700;
@@ -628,6 +651,14 @@ export default function SignupPage() {
           .auth-visual {
             min-height: 420px;
           }
+          .auth-visual-copy h2,
+          .auth-visual-copy h2 span {
+            white-space: normal;
+          }
+          .auth-visual-copy h2 {
+            max-width: none;
+            font-size: clamp(1.75rem, 7vw, 2.6rem);
+          }
         }
         .auth-visual-image {
           position: absolute;
@@ -635,8 +666,7 @@ export default function SignupPage() {
           width: 100%;
           height: 100%;
           object-fit: cover;
-          object-position: center center;
-          filter: saturate(1.08) contrast(1.04) drop-shadow(0 18px 25px rgba(0,0,0,0.45));
+          object-position: 82% center;
           z-index: 0;
         }
         .auth-password-rules {

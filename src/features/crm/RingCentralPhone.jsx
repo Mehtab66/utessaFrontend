@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
+import { markActive } from '../../shared/auth/idle'
 import { crm } from './crmApi'
 import { formatPhone } from './ui'
 
@@ -232,6 +233,15 @@ export function RingCentralPhoneProvider({ enabled, children }) {
   const genRef = useRef(0) // bumps on every stop, so a start that finishes late disposes itself
   const startingRef = useRef(null) // { gen, promise }
   if (!ringRef.current) ringRef.current = createRingtone()
+
+  // Talking on the phone counts as working, so nobody is signed out in the middle of a call
+  const talking = Boolean(active || incoming)
+  useEffect(() => {
+    if (!talking) return undefined
+    markActive()
+    const t = setInterval(markActive, 20000)
+    return () => clearInterval(t)
+  }, [talking])
 
   const showNotice = useCallback((n) => {
     setNotice(n)

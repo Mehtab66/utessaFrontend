@@ -17,6 +17,11 @@ import CallDeskPage from '../features/crm/CallDeskPage'
 import PatientListPage from '../features/crm/PatientListPage'
 import PatientDetailPage from '../features/crm/PatientDetailPage'
 import ReferralsPage from '../features/crm/ReferralsPage'
+import ReferralDetailPage from '../features/crm/ReferralDetailPage'
+import FaxesPage from '../features/crm/FaxesPage'
+import FaxDetailPage from '../features/crm/FaxDetailPage'
+import ReferralDashboardPage from '../features/crm/ReferralDashboardPage'
+import ReferralReportsPage from '../features/crm/ReferralReportsPage'
 import OpportunitiesPage, { OpportunityDetailPage } from '../features/crm/OpportunitiesPage'
 import AppointmentsPage from '../features/crm/AppointmentsPage'
 import CrmTasksPage from '../features/crm/TasksPage'
@@ -52,6 +57,9 @@ import SocialPage from '../features/marketing/SocialPage'
 import MarketingSettingsPage from '../features/marketing/MarketingSettingsPage'
 import MarketingOverviewPage from '../features/marketing/MarketingOverviewPage'
 import { PublicPrefsPage, PublicReviewPage } from '../features/marketing/PublicPages'
+import IdleSignOut from '../shared/auth/IdleSignOut'
+import OutsideReferralPage from '../features/outside/OutsideReferralPage'
+import OutsideFormPage from '../features/outside/OutsideFormPage'
 import TimeClockPage from '../features/timeclock/TimeClockPage'
 import TimesheetPage from '../features/timeclock/TimesheetPage'
 import TimeOffPage from '../features/timeclock/TimeOffPage'
@@ -80,6 +88,7 @@ import PlatformHome from '../features/platform/PlatformHome'
 import TasksPage from '../features/platform/TasksPage'
 import OrganizationsPage from '../features/platform/OrganizationsPage'
 import OrganizationDetailPage from '../features/platform/OrganizationDetailPage'
+import PracticeChecksPage from '../features/platform/PracticeChecksPage'
 import AccessPage from '../features/platform/AccessPage'
 import SignupsPage from '../features/platform/SignupsPage'
 import PricingPage from '../features/platform/PricingPage'
@@ -132,6 +141,7 @@ export default function AppRouter() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <IdleSignOut />
         <PracticeSession>
         <Routes>
           <Route path="/" element={<Navigate to="/signup" replace />} />
@@ -144,11 +154,14 @@ export default function AppRouter() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/u/:token" element={<PublicPrefsPage />} />
           <Route path="/r/:token" element={<PublicReviewPage />} />
+          <Route path="/referral" element={<OutsideReferralPage />} />
+          <Route path="/refer/:slug" element={<OutsideFormPage />} />
           <Route path="/platform" element={<PlatformShell />}>
             <Route index element={<PlatformHome />} />
             <Route path="tasks" element={<TasksPage />} />
             <Route path="organizations" element={<OrganizationsPage />} />
             <Route path="organizations/:id" element={<OrganizationDetailPage />} />
+            <Route path="practice-checks" element={<PracticeChecksPage />} />
             <Route path="access" element={<AccessPage />} />
             <Route path="signups" element={<SignupsPage />} />
             <Route path="pricing" element={<PricingPage />} />
@@ -194,6 +207,11 @@ export default function AppRouter() {
             <Route path="crm/patients" element={<FeatureRoute permission="patients" element={<PatientListPage key="patients" mode="PATIENT" />} />} />
             <Route path="crm/patients/:id" element={<FeatureRoute permission="patients" element={<PatientDetailPage />} />} />
             <Route path="crm/referrals" element={<FeatureRoute permission="referrals" element={<ReferralsPage />} />} />
+            <Route path="crm/referrals/:id" element={<FeatureRoute permission="referrals" element={<ReferralDetailPage />} />} />
+            <Route path="crm/faxes" element={<FeatureRoute permission="faxes" element={<FaxesPage />} />} />
+            <Route path="crm/faxes/:id" element={<FeatureRoute permission="faxes" element={<FaxDetailPage />} />} />
+            <Route path="crm/referral-dashboard" element={<FeatureRoute permission="referrals" element={<ReferralDashboardPage />} />} />
+            <Route path="crm/referral-reports" element={<FeatureRoute permission="referralreports" element={<ReferralReportsPage />} />} />
             <Route path="crm/opportunities" element={<FeatureRoute permission="opportunities" element={<OpportunitiesPage />} />} />
             <Route path="crm/opportunities/:id" element={<FeatureRoute permission="opportunities" element={<OpportunityDetailPage />} />} />
             <Route path="crm/appointments" element={<FeatureRoute permission="appointments" element={<AppointmentsPage />} />} />

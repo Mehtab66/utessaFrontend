@@ -114,7 +114,7 @@ export default function ProviderOutreachPage() {
           sel.length === 1 && { label: 'Edit', onClick: () => setEditing(sel[0]) },
           sel.length === 1 && !sel[0].referralPartnerId && {
             label: 'Make referral partner', tone: 'primary',
-            onClick: async () => { try { await mkt.convertProvider(sel[0].id); showToast('Added to CRM referral partners.'); reload() } catch (e) { showToast(e.message, 'error') } },
+            onClick: async () => { try { await mkt.convertProvider(sel[0].id); showToast('Added to referral partners.'); reload() } catch (e) { showToast(e.message, 'error') } },
           },
           deleteAction(sel, {
             one: 'provider', many: 'providers', message: 'Their contact log is removed too.',

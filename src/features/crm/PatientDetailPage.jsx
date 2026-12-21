@@ -8,6 +8,8 @@ import {
   crm, labelOf,
 } from './crmApi'
 import { useCrmEditors } from './CrmEditors'
+import { InsuranceCard } from './InsuranceCard'
+import { officeOf } from './referralShared'
 import { RecordMeetings } from '../calendar/RecordMeetings'
 import {
   Alert, Avatar, Button, Card, ConfirmModal, DataTable, DetailGrid, EnumPill, Field, Loading, Modal, Pill, PromptModal,
@@ -248,19 +250,20 @@ export default function PatientDetailPage() {
             {tab === 'referrals' && (
               <>
                 <div className="mb-3 flex justify-end">
-                  <Button size="sm" onClick={() => editors.open.referral(null, { ...ctx, mode: 'existing' })}><Icon name="plus" /> Referral</Button>
+                  <Button size="sm" onClick={() => editors.open.referral(null, { ...ctx, direction: 'OUTBOUND' })}><Icon name="plus" /> New referral</Button>
                 </div>
                 <DataTable
                   rows={referrals.data || []}
                   loading={referrals.loading}
-                  onRowClick={(r) => editors.open.referral(r)}
+                  onRowClick={(r) => navigate(`/app/crm/referrals/${r.id}`)}
                   empty="No referrals for this patient."
                   columns={[
-                    { key: 'receivedOn', label: 'Received', nowrap: true, render: (r) => fmtDate(r.receivedOn) },
-                    { key: 'referralPartnerName', label: 'From', render: (r) => r.referralPartnerName || r.referringProviderName || '—' },
+                    { key: 'receivedOn', label: 'Date', nowrap: true, render: (r) => fmtDate(r.receivedOn) },
+                    { key: 'direction', label: 'Direction', render: (r) => (r.direction === 'OUTBOUND' ? 'Outgoing' : 'Incoming') },
+                    { key: 'referralPartnerName', label: 'Office', render: (r) => officeOf(r) },
                     { key: 'serviceRequested', label: 'Service' },
                     { key: 'status', label: 'Status', toneList: REFERRAL_STATUSES, render: (r) => <EnumPill list={REFERRAL_STATUSES} value={r.status} /> },
-                    { key: 'authorizationNumber', label: 'Auth #' },
+                    { key: 'nextStep', label: 'Next step' },
                   ]}
                 />
               </>
@@ -284,14 +287,11 @@ export default function PatientDetailPage() {
               <Pill tone={p.consentEmail ? 'green' : 'gray'}><Icon name={p.consentEmail ? 'check' : 'x'} className="h-3 w-3" strokeWidth={2.4} />Email</Pill>
             </div>
           </Card>
-          <Card title="Insurance">
-            <DetailGrid items={[
-              ['Payer', p.insurancePayer],
-              ['Plan', p.insurancePlan],
-              ['Member ID', p.insuranceMemberId],
-              ['Eligibility', p.insuranceVerified ? <Pill key="v" tone="green">Verified</Pill> : <Pill key="nv" tone="amber">Not verified</Pill>],
-            ]} />
-          </Card>
+          {user?.referralsOnly ? (
+            <Card title="Insurance">
+              <DetailGrid items={[['Insurance company', p.insurancePayer], ['Plan', p.insurancePlan], ['Member ID', p.insuranceMemberId]]} />
+            </Card>
+          ) : <InsuranceCard key={`${p.id}${p.insurancePayer}${p.insuranceMemberId}${p.dateOfBirth}${p.lastName}`} patientId={p.id} verified={p.insuranceVerified} toast={toast} onChanged={reloadAll} />}
           <Card title="Source & care interest">
             <DetailGrid items={[
               ['Source', p.source],

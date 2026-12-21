@@ -28,8 +28,8 @@ const LEAD_COLS = [
 
 const BUILD = {
   crm: {
-    name: 'CRM', full: 'CRM', Icon: LogoCRM, nav: [5, 5], page: 'leads',
-    navLine: 'Adding Pipeline and Patient care pages',
+    name: 'Patient Access', full: 'Patient Access', Icon: LogoCRM, nav: [5, 5], page: 'leads',
+    navLine: 'Adding Referrals and Patient care pages',
     headLine: 'Adding search, filters and actions',
     doneLine: 'Patient leads is ready',
   },

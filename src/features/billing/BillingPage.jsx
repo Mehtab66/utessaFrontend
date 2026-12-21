@@ -11,6 +11,7 @@ const STATE_TEXT = {
   ACTIVE: ['Active', 'green'],
   PAST_DUE: ['Payment overdue', 'amber'],
   RESTRICTED: ['Paused — payment needed', 'red'],
+  FREE: ['Free referral account', 'teal'],
   INACTIVE: ['No active plan', 'gray'],
 }
 
@@ -119,12 +120,13 @@ export default function BillingPage() {
               {ent.state === 'ACTIVE' && (ent.cancellationScheduled ? <>Cancels on <b>{formatDate(ent.accessEndsAt)}</b>.</> : 'Everything is paid up.')}
               {ent.state === 'PAST_DUE' && <>We couldn't collect the last payment. Update your card before <b>{formatDate(ent.gracePeriodEndsAt)}</b> to keep access.</>}
               {ent.state === 'RESTRICTED' && 'Modules are paused until the overdue invoice is paid. Your data is safe.'}
+              {ent.state === 'FREE' && 'Receiving and answering referrals is free. Choose a plan to use more.'}
               {ent.state === 'INACTIVE' && 'Choose a plan to use the modules again. Your data is safe.'}
             </p>
           </Card>
           <Card title="Modules you can use">
             <div className="flex flex-wrap gap-1.5">
-              {ent.modules.length ? ent.modules.map((m) => <Pill key={m} tone="blue">{MODULE_INFO[m]?.name || m}</Pill>) : <span className="text-[13px] text-mist-600">None right now</span>}
+              {ent.modules.length ? ent.modules.map((m) => <Pill key={m} tone="blue">{MODULE_INFO[m]?.name || m}</Pill>) : <span className="text-[13px] text-mist-600">{ent.state === 'FREE' ? 'The referral pages of Patient Access' : 'None right now'}</span>}
             </div>
           </Card>
           <Card title="Team members">

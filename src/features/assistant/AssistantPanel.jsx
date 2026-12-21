@@ -20,7 +20,7 @@ const LOOKUP_LABELS = {
   get_patient: 'Opened a patient record',
   list_tasks: 'Checked tasks',
   list_appointments: 'Checked appointments',
-  crm_dashboard: 'Read the CRM dashboard',
+  crm_dashboard: 'Read the Patient Access dashboard',
   my_workspace_summary: 'Read your day',
 }
 

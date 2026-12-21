@@ -48,9 +48,12 @@ let sessionPerms = null
 let practicePerms = null
 /* The signed-in owner doesn't track their own time (Time Clock setting): hide the "own time" pages. */
 let ownTimeOff = false
+/* No paid plan for Patient Access: the referral pages work, faxes don't. */
+let referralsOnly = false
 
 /** Called by AuthContext with /auth/me: what the signed-in person's role may use. */
-export function setSessionPermissions(role, permissions, tracksOwnTime = true) {
+export function setSessionPermissions(role, permissions, tracksOwnTime = true, onlyReferrals = false) {
+  referralsOnly = onlyReferrals === true
   ownTimeOff = tracksOwnTime === false
   sessionPerms = role && Array.isArray(permissions) && permissions.length ? { role: normalizeRole(role), set: new Set(permissions) } : null
 }
@@ -106,6 +109,8 @@ const FEATURE_SERVICE = {
   calls: 'crm',
   recalls: 'crm',
   referrals: 'crm',
+  faxes: 'crm',
+  referralreports: 'crm',
   opportunities: 'crm',
   appointments: 'crm',
   crmtasks: 'crm',
@@ -164,13 +169,13 @@ function resolveEnabledServices(enabledServices) {
 export const MODULES = [
   {
     id: 'crm',
-    name: 'CRM',
-    fullName: 'Patient CRM',
+    name: 'Patient Access',
+    fullName: 'Patient Access',
     icon: 'heartUser',
     home: '/app/crm',
     accent: '#3BC4CA',
     tagline: 'Leads, calls, referrals, appointments and follow-ups in one patient record.',
-    features: ['Caller-ID screen pop', 'Lead → patient pipeline', 'Referral tracking', 'Recall & no-show recovery'],
+    features: ['Caller-ID screen pop', 'Lead → patient pipeline', 'Referrals out and in, tracked to the report', 'Recall & no-show recovery'],
   },
   {
     id: 'ops',
@@ -218,7 +223,7 @@ export const MODULE_BY_ID = Object.fromEntries(MODULES.map((m) => [m.id, m]))
 
 /** NAV_SECTIONS title → module id */
 export const SECTION_MODULE = {
-  CRM: 'crm',
+  'Patient Access': 'crm',
   Operations: 'ops',
   'Marketing & outreach': 'mkt',
   'Time clock': 'tc',
@@ -248,9 +253,15 @@ export const ASSIGNABLE_ROLES = Object.keys(ROLE_META).filter((r) => r !== 'OWNE
  * Strict role-based access for a page: the role must hold the permission AND the practice must
  * have the module turned on. A module id (crm/ops/mkt/tc) used as a permission only checks the module.
  */
+/** Pages that open with any one of several permissions. Mirrors the backend (FaxInboxService.requireFaxes). */
+const EITHER = { faxes: ['calls', 'referrals'], referralreports: ['referrals'] }
+/** Pages that need the paid plan; a free referral account doesn't have them. */
+const PAID_PAGES = ['faxes', 'referralreports']
+const holds = (perms, perm) => !(PAID_PAGES.includes(perm) && referralsOnly) && (EITHER[perm] ? EITHER[perm].some((p) => perms.has(p)) : perms.has(perm))
+
 export function canOpen(role, enabledServices, perm) {
   if (MODULE_BY_ID[perm]) return isModuleEnabled(enabledServices, perm)
-  return permissionsFor(role).has(perm) && serviceAllowed(enabledServices, perm)
+  return holds(permissionsFor(role), perm) && serviceAllowed(enabledServices, perm)
 }
 
 /** Can this role turn modules on/off? Mirrors backend RoleGuard "settings". */
@@ -275,7 +286,7 @@ export const WORKSPACE_NAV = [
 /** Full practice sidebar — aligned with Practice-CRM wireframe */
 export const NAV_SECTIONS = [
   {
-    title: 'CRM',
+    title: 'Patient Access',
     items: [
       { id: 'crm-dashboard', label: 'Dashboard', to: '/app/crm', perm: 'crmdash', service: 'crm' },
       { id: 'crm-call-desk', label: 'Calls', to: '/app/crm/call-desk', perm: 'calls', service: 'crm' },
@@ -283,7 +294,10 @@ export const NAV_SECTIONS = [
       { id: 'crm-leads', label: 'Patient leads', to: '/app/crm/leads', perm: 'patients', service: 'crm' },
       { id: 'crm-patients', label: 'Patients', to: '/app/crm/patients', perm: 'patients', service: 'crm' },
       { id: 'crm-recalls', label: 'No-shows & cancellations', to: '/app/crm/recalls', perm: 'recalls', service: 'crm' },
+      { id: 'crm-referral-dashboard', label: 'Referral dashboard', to: '/app/crm/referral-dashboard', perm: 'referrals', service: 'crm' },
       { id: 'crm-referrals', label: 'Referrals', to: '/app/crm/referrals', perm: 'referrals', service: 'crm' },
+      { id: 'crm-referral-reports', label: 'Referral reports', to: '/app/crm/referral-reports', perm: 'referralreports', service: 'crm' },
+      { id: 'crm-faxes', label: 'Faxes', to: '/app/crm/faxes', perm: 'faxes', service: 'crm' },
       { id: 'crm-opportunities', label: 'Opportunities', to: '/app/crm/opportunities', perm: 'opportunities', service: 'crm' },
       { id: 'crm-appointments', label: 'Appointments', to: '/app/crm/appointments', perm: 'appointments', service: 'crm' },
       { id: 'crm-tasks', label: 'Tasks', to: '/app/crm/tasks', perm: 'crmtasks', service: 'crm' },
@@ -394,7 +408,7 @@ export function navForRole(role, enabledServices = []) {
   return NAV_SECTIONS.map((section) => ({
     ...section,
     items: section.items.filter((item) => {
-      if (!perms.has(item.perm)) return false
+      if (!holds(perms, item.perm)) return false
       if (item.ownTime && hidesOwnTime(role)) return false
       const required = FEATURE_SERVICE[item.perm] ?? item.service ?? null
       return required == null || allowed.has(required)

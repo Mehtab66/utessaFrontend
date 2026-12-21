@@ -17,7 +17,8 @@ import { canOpen } from '../shared/security/roles'
 /** Page groups per module. Pages not listed here fall into a trailing "More" group. */
 const MODULE_GROUPS = {
   crm: [
-    { id: 'pipeline', label: 'Pipeline', items: ['crm-dashboard', 'crm-leads', 'crm-patients', 'crm-opportunities', 'crm-referrals'] },
+    { id: 'referrals', label: 'Referrals', items: ['crm-referral-dashboard', 'crm-referrals', 'crm-faxes', 'crm-referral-reports'] },
+    { id: 'pipeline', label: 'Patients', items: ['crm-dashboard', 'crm-leads', 'crm-patients', 'crm-opportunities'] },
     { id: 'care', label: 'Patient care', items: ['crm-call-desk', 'crm-phone', 'crm-appointments', 'crm-tasks', 'crm-recalls'] },
     { id: 'insights', label: 'Insights', items: ['crm-call-analytics', 'crm-targets'] },
     { id: 'setup', label: 'Setup', items: ['crm-integrations'] },
@@ -52,9 +53,12 @@ const PAGE_META = {
   'crm-leads': ['userPlus', 'New inquiries to work and book'],
   'crm-patients': ['users', 'Everyone under your care'],
   'crm-opportunities': ['chart', 'Treatment plans and their value'],
-  'crm-referrals': ['link', 'Referrals in and out, with partners'],
+  'crm-referral-dashboard': ['chart', 'What is late and how fast patients are seen'],
+  'crm-referrals': ['link', 'Referrals out and in, with partners'],
   'crm-call-desk': ['phoneIn', 'Answer calls with caller lookup'],
-  'crm-phone': ['phone', 'Voicemail, texts and faxes'],
+  'crm-faxes': ['note', 'Sort received faxes, send new ones'],
+  'crm-referral-reports': ['chart', 'Sources, lost patients, outreach results'],
+  'crm-phone': ['phone', 'Voicemail and texts'],
   'crm-appointments': ['calendar', 'Visits scheduled and upcoming'],
   'crm-tasks': ['checkSquare', 'Follow-ups and call-backs'],
   'crm-recalls': ['refresh', 'Recover missed and cancelled visits'],
@@ -105,7 +109,7 @@ const PAGE_META = {
 }
 
 /* ── Live counts (CRM) ─────────────────────────────────────────────────── */
-function useCrmCounts(enabled, pathname) {
+function useCrmCounts(enabled, pathname, withFaxes) {
   const [counts, setCounts] = useState({})
   const last = useRef(0)
   useEffect(() => {
@@ -117,15 +121,19 @@ function useCrmCounts(enabled, pathname) {
     crm.dashboard()
       .then((d) => {
         const k = d?.kpis || {}
-        setCounts({
+        setCounts((prev) => ({
+          ...prev,
           'crm-leads': { n: k.openLeads },
           'crm-referrals': { n: k.openReferrals },
           'crm-appointments': { n: k.appointmentsToday, hint: 'today' },
           'crm-tasks': k.tasksOverdue ? { n: k.tasksOverdue, danger: true, hint: 'overdue' } : { n: k.tasksDueToday, hint: 'due today' },
-        })
+        }))
       })
       .catch(() => { last.current = 0 })
-  }, [enabled, pathname])
+    if (withFaxes) {
+      crm.faxesWaiting().then((d) => setCounts((prev) => ({ ...prev, 'crm-faxes': { n: d.count, hint: 'new' } }))).catch(() => {})
+    }
+  }, [enabled, pathname, withFaxes])
   return counts
 }
 
@@ -174,7 +182,7 @@ export function SaveShortcutButton({ saved, onToggle, sectionLabel }) {
 /* ── Module header (top-left) ──────────────────────────────────────────── */
 /** One line under each module name. */
 const MODULE_DESC = {
-  crm: 'Patients, leads and referrals',
+  crm: 'CRM and referrals in one place',
   ops: 'Providers, staff and vendors',
   mkt: 'Campaigns, consent and outreach',
   tc: 'Hours, timesheets and payroll',
@@ -276,7 +284,7 @@ export function useModuleModel(module, items) {
   const location = useLocation()
   const { user } = useAuth()
   // Counts come from the CRM dashboard, so only roles that may open it ask for them.
-  const counts = useCrmCounts(module?.module === 'crm' && canOpen(user?.role, user?.accessServices, 'crmdash'), location.pathname)
+  const counts = useCrmCounts(module?.module === 'crm' && canOpen(user?.role, user?.accessServices, 'crmdash'), location.pathname, canOpen(user?.role, user?.accessServices, 'faxes'))
 
   const isActivePage = useCallback(
     (item) => Boolean(matchPath({ path: item.to, end: item.end ?? true }, location.pathname)),
@@ -367,6 +375,9 @@ export function ModuleSidebarCard({ module, model, collapsed, onToggleCollapsed 
 export function ModuleTopRow({ module, model, daysLeft, trialTotal, onUpgrade, saved, onToggleSave }) {
   const { groups, activeItem, counts, totalPages, isActivePage } = model
   const detailLabel = useCurrentDetailCrumb()
+  const { pathname } = useLocation()
+  // Some menu pages stay active on their own detail pages (patients, referrals): show the record's name there too
+  const detail = activeItem?.detail || Boolean(detailLabel && activeItem && pathname.startsWith(`${activeItem.item.to}/`))
   return (
     <div className="flex min-h-[56px] shrink-0 items-center gap-3 px-1">
       {totalPages > 1 && <PagesMenu groups={groups} counts={counts} isActivePage={isActivePage} />}
@@ -378,10 +389,10 @@ export function ModuleTopRow({ module, model, daysLeft, trialTotal, onUpgrade, s
               <UiIcon name="chevronRight" className="h-4 w-4 shrink-0 text-mist-400" />
             </>
           )}
-          {activeItem.detail
+          {detail
             ? <NavLink to={activeItem.item.to} end className="truncate font-medium text-mist-600 no-underline hover:text-ink-950">{activeItem.item.label}</NavLink>
             : <span className="truncate font-semibold text-ink-950">{activeItem.item.label}</span>}
-          {activeItem.detail && detailLabel && (
+          {detail && detailLabel && (
             <>
               <UiIcon name="chevronRight" className="h-4 w-4 shrink-0 text-mist-400" />
               <span aria-current="page" className="max-w-[360px] truncate font-semibold text-ink-950">{detailLabel}</span>

@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../shared/api/client'
 import { useAuth } from '../../shared/auth/AuthContext'
+import { IDLE_NOTICE, wasIdleSignOut } from '../../shared/auth/idle'
 import { Wordmark } from '../../shared/ui/Logo'
 
 export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const notice = location.state?.notice
+  const notice = location.state?.notice || (wasIdleSignOut() ? IDLE_NOTICE : '')
   const { setSessionUser } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -225,7 +226,7 @@ export default function LoginPage() {
           <p>“Utessa helped us optimize our lead management, deal tracking and sales forecasting.”</p>
           <div className="auth-avatar-row">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="auth-avatar" />
+              <img key={i} src={`/avatars/person-${i}.webp`} alt="" className="auth-avatar" />
             ))}
           </div>
         </div>
@@ -435,76 +436,102 @@ export const AUTH_STYLES = `
           overflow: hidden;
           border-radius: 5px;
           min-height: 560px;
-          background: #11143A;
-          box-shadow:
-            inset 0 80px 90px -50px rgba(3,10,17,0.82),
-            inset 0 -120px 150px rgba(2,8,14,0.82),
-            0 26px 44px -20px rgba(15,20,32,0.52);
+          background: #EEF4FA;
+          border: 1px solid #D6E2EE;
+          box-shadow: 0 18px 40px -22px rgba(17, 20, 58, 0.35);
         }
         .auth-visual::before {
           content: '';
           position: absolute;
           inset: 0;
-          background: linear-gradient(
-            to top,
-            rgba(0, 0, 0, 1) 0%,
-            rgba(0, 0, 0, 0.94) 16%,
-            rgba(0, 0, 0, 0.76) 30%,
-            rgba(0, 0, 0, 0.38) 52%,
-            rgba(0, 0, 0, 0.08) 74%,
-            rgba(0, 0, 0, 0) 100%
-          );
+          background:
+            radial-gradient(
+              ellipse 75% 55% at 0% 100%,
+              rgba(246, 250, 255, 0.92) 0%,
+              rgba(246, 250, 255, 0.6) 45%,
+              rgba(246, 250, 255, 0) 100%
+            ),
+            linear-gradient(
+              90deg,
+              rgba(236, 244, 252, 0.72) 0%,
+              rgba(244, 249, 255, 0.78) 28%,
+              rgba(255, 255, 255, 0.4) 52%,
+              rgba(255, 255, 255, 0) 72%
+            ),
+            linear-gradient(
+              to top,
+              rgba(244, 249, 255, 0.6) 0%,
+              rgba(244, 249, 255, 0.3) 30%,
+              rgba(255, 255, 255, 0) 55%
+            );
           z-index: 1;
           pointer-events: none;
         }
         .auth-visual-overlay {
           position: absolute;
           inset: 0;
-          background: linear-gradient(180deg, rgba(2,5,12,0) 0%, rgba(2,5,12,0.18) 42%, rgba(2,5,12,0.9) 100%);
+          background: none;
           z-index: 2;
         }
         .auth-visual-copy {
           position: relative;
           z-index: 2;
           padding: 30px clamp(22px, 3vw, 42px) clamp(24px, 4vw, 42px);
-          color: white;
+          color: #11143A;
         }
         .auth-visual-copy h2 {
-          margin: 0 0 10px;
+          margin: 0;
           max-width: 360px;
           display: flex;
           flex-direction: column;
           gap: 0;
-          font-size: clamp(2.2rem, 3vw, 4rem);
-          line-height: 0.96;
+          font-size: clamp(2rem, 2.6vw, 3.4rem);
+          line-height: 1.02;
           letter-spacing: -0.045em;
-          color: white;
+          color: #11143A;
           white-space: nowrap;
         }
         .auth-visual-copy h2 span {
           display: block;
           white-space: nowrap;
         }
+        .auth-visual-copy h2 span + span {
+          color: #1E8E94;
+        }
+        .auth-visual-copy h2::after {
+          content: '';
+          display: block;
+          width: 64px;
+          height: 4px;
+          margin: 20px 0 18px;
+          border-radius: 2px;
+          background: linear-gradient(90deg, #1E8E94, #3BC4CA);
+        }
         .auth-visual-copy p {
           margin: 0;
           max-width: 420px;
-          font-size: 17px;
-          line-height: 1.7;
-          color: rgba(255,255,255,0.85);
+          font-size: 16px;
+          line-height: 1.6;
+          color: #3B4363;
         }
         .auth-avatar-row {
           display: flex;
           align-items: center;
-          gap: 10px;
-          margin-top: 20px;
+          gap: 0;
+          margin-top: 22px;
+        }
+        .auth-avatar + .auth-avatar {
+          margin-left: -12px;
         }
         .auth-avatar {
-          width: 48px;
-          height: 48px;
+          width: 52px;
+          height: 52px;
           border-radius: 50%;
-          border: 2px solid rgba(255,255,255,0.9);
-          background: radial-gradient(circle at 30% 30%, #F4F5FA, #C6CADF 35%, #187279 100%);
-          box-shadow: 0 6px 14px rgba(0,0,0,0.25);
+          border: 3px solid #ffffff;
+          display: block;
+          object-fit: cover;
+          background: #ffffff;
+          box-shadow: 0 3px 8px rgba(17,20,58,0.14);
         }
         .auth-visual-image {
           position: absolute;
@@ -512,8 +539,7 @@ export const AUTH_STYLES = `
           width: 100%;
           height: 100%;
           object-fit: cover;
-          object-position: center center;
-          filter: saturate(1.08) contrast(1.04) drop-shadow(0 18px 25px rgba(0,0,0,0.45));
+          object-position: 82% center;
           z-index: 0;
         }
         @media (max-width: 880px) {
@@ -525,6 +551,14 @@ export const AUTH_STYLES = `
           }
           .auth-visual {
             min-height: 420px;
+          }
+          .auth-visual-copy h2,
+          .auth-visual-copy h2 span {
+            white-space: normal;
+          }
+          .auth-visual-copy h2 {
+            max-width: none;
+            font-size: clamp(1.75rem, 7vw, 2.6rem);
           }
         }
       `

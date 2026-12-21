@@ -33,7 +33,7 @@ export default function LandingPage() {
             <span className="text-cyan">Utessa</span>
           </h1>
           <p className="mt-5 max-w-[36ch] text-lg font-medium leading-relaxed text-lavender/95 sm:text-xl">
-            One place for CRM, operations, outreach, and time — built for practices that need clear tenant boundaries and HIPAA-ready workflows.
+            One place for patient access, operations, outreach, and time — built for practices that need clear tenant boundaries and HIPAA-ready workflows.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <Link

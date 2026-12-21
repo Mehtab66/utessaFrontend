@@ -4,7 +4,7 @@
  */
 
 export const TOUR_MODULE_INFO = {
-  crm: { name: 'CRM', color: '#2BBFBF', intro: 'Patient leads, calls, referrals and appointments, all on one patient record.' },
+  crm: { name: 'Patient Access', color: '#2BBFBF', intro: 'Patient leads, calls, referrals and appointments, all on one patient record.' },
   ops: { name: 'Operations', color: '#2F5D78', intro: 'Providers, staff, vendors and documents, with reminders before anything expires.' },
   mkt: { name: 'Marketing', color: '#7F88DD', intro: 'Campaigns, reviews and referral outreach, with consent tracked for you.' },
   tc: { name: 'Time Clock', color: '#E5AE1B', intro: 'Clocking in and out, timesheets, time off and payroll.' },
@@ -23,8 +23,8 @@ export const TOUR_PAGES = {
     points: ['Caller lookup by phone number', 'Log the call outcome in a click', 'Turn a new caller into a lead'],
   },
   'crm-phone': {
-    text: 'Your practice phone inbox: voicemails, text messages and faxes in one place.',
-    points: ['Listen to voicemail and reply by text', 'Faxed referrals land here too'],
+    text: 'Your practice phone inbox: voicemails and text messages in one place.',
+    points: ['Listen to voicemail and reply by text', 'Call any contact in a click'],
   },
   'crm-leads': {
     text: 'Every new inquiry starts here. Work each lead from first contact until the visit is booked.',
@@ -38,9 +38,21 @@ export const TOUR_PAGES = {
     text: 'Win back missed and cancelled visits before they turn into lost patients.',
     points: ['See no-shows and cancellations together', 'Call or text to rebook'],
   },
+  'crm-referral-dashboard': {
+    text: 'What needs attention today, how fast patients are booked and how many reports came back.',
+    points: ['Start with the late referrals', 'See why offices decline'],
+  },
   'crm-referrals': {
-    text: 'Referrals coming in and going out, with the partner who sent or received each one.',
-    points: ['Track each referral to a booked visit', 'See which partners send the most'],
+    text: 'Referrals going out and coming in, followed until the report is back.',
+    points: ['Send a referral by fax and see when it is delivered', 'Track each referral to a booked visit', 'See which partners send the most'],
+  },
+  'crm-referral-reports': {
+    text: 'Who sends you patients, where yours go, who was lost and what your visits to doctors brought.',
+    points: ['Compare offices, doctors, services and insurance', 'Open a lost patient and win them back'],
+  },
+  'crm-faxes': {
+    text: 'Every fax in one list. RingCentral faxes arrive on their own, and you can upload scans.',
+    points: ['Turn a fax into a referral', 'Add a report to the referral it belongs to', 'Split one file with several patients'],
   },
   'crm-opportunities': {
     text: 'Treatment plans and their value, so you can see what is likely to be booked next.',

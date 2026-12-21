@@ -31,6 +31,20 @@ async function upload(path, form) {
   }
   return data
 }
+/** FormData from a plain object; empty values are left out. */
+function formOf(values) {
+  const form = new FormData()
+  Object.entries(values).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') form.append(k, v)
+  })
+  return form
+}
+/** A private file fetched with the session cookie, as a local URL. */
+async function blobUrl(path) {
+  const res = await fetch(`${API_ROOT}${path}`, { credentials: 'include' })
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.message || 'Could not open the file')
+  return URL.createObjectURL(await res.blob())
+}
 const tz = () => {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -72,8 +86,46 @@ export const crm = {
   referrals: (params) => api(`${BASE}/referrals${qs(params)}`),
   createReferral: (body) => api(`${BASE}/referrals`, { method: 'POST', body }),
   updateReferral: (id, body) => api(`${BASE}/referrals/${id}`, { method: 'PUT', body }),
-  referralStatus: (id, body) => api(`${BASE}/referrals/${id}/status`, { method: 'PATCH', body }),
-  deleteReferral: (id) => api(`${BASE}/referrals/${id}`, { method: 'DELETE' }),
+  /** refresh: the open page asking again (for a fax result); it is not written to the access log. */
+  referralDetail: (id, refresh) => api(`${BASE}/referrals/${id}/detail${qs({ refresh: refresh || undefined })}`),
+  referralDashboard: () => api(`${BASE}/referrals/dashboard`),
+  referralReport: (range) => api(`${BASE}/referral-reports${qs(range)}`),
+  referralOutreach: (range) => api(`${BASE}/referral-reports/outreach${qs(range)}`),
+  referralPrivateSteps: () => api(`${BASE}/referrals/private-steps`),
+  saveReferralPrivateSteps: (steps) => api(`${BASE}/referrals/private-steps`, { method: 'PUT', body: { steps } }),
+  setReferralPrivateStep: (ids, stepId) => api(`${BASE}/referrals/private-step`, { method: 'POST', body: { ids, stepId: stepId || null } }),
+  referralTimes: () => api(`${BASE}/referrals/times`),
+  saveReferralTimes: (body) => api(`${BASE}/referrals/times`, { method: 'PUT', body }),
+  referralOwner: (ids, userId) => api(`${BASE}/referrals/owner`, { method: 'POST', body: { ids, userId: userId || null } }),
+  referralRequiredDocs: (params) => api(`${BASE}/referrals/required-documents${qs(params)}`),
+  insurance: (patientId, referralId) => api(`${BASE}/insurance/patients/${patientId}${qs({ referralId })}`),
+  saveInsurance: (patientId, rank, body) => api(`${BASE}/insurance/patients/${patientId}/${rank}`, { method: 'PUT', body }),
+  removeSecondInsurance: (patientId, referralId) => api(`${BASE}/insurance/patients/${patientId}/SECONDARY${qs({ referralId })}`, { method: 'DELETE' }),
+  checkInsurance: (patientId, body) => api(`${BASE}/insurance/patients/${patientId}/checks`, { method: 'POST', body }),
+  insurancePayers: (q) => api(`${BASE}/insurance/payers${qs({ q })}`),
+  insuranceSettings: () => api(`${BASE}/insurance/settings`),
+  saveInsuranceSettings: (body) => api(`${BASE}/insurance/settings`, { method: 'PUT', body }),
+  referralStep: (id, step, body = {}) => api(`${BASE}/referrals/${id}/steps/${step}`, { method: 'POST', body: { ...body, timeZone: tz() } }),
+  resendReferral: (id, partnerId) => api(`${BASE}/referrals/${id}/resend`, { method: 'POST', body: { partnerId } }),
+  referralMessage: (id, text) => api(`${BASE}/referrals/${id}/messages`, { method: 'POST', body: { text } }),
+  referralMessagesRead: (id) => api(`${BASE}/referrals/${id}/messages/read`, { method: 'POST' }),
+  referralSamePatient: (id, patientId) => api(`${BASE}/referrals/${id}/same-patient`, { method: 'POST', body: { patientId } }),
+  networkMe: () => api(`${BASE}/network/me`),
+  networkWaiting: () => api(`${BASE}/network/waiting`),
+  saveNetworkMe: (body) => api(`${BASE}/network/me`, { method: 'PUT', body }),
+  networkNewCode: () => api(`${BASE}/network/me/new-code`, { method: 'POST' }),
+  networkLookup: (npi) => api(`${BASE}/network/lookup`, { method: 'POST', body: { npi } }),
+  networkPractices: (params) => api(`${BASE}/network/practices${qs(params)}`),
+  addNetworkPartner: (id) => api(`${BASE}/network/practices/${id}/partner`, { method: 'POST' }),
+  referralWebForm: () => api(`${BASE}/referrals/web-form`),
+  saveReferralWebForm: (body) => api(`${BASE}/referrals/web-form`, { method: 'PUT', body }),
+  referralAccessLog: (id) => api(`${BASE}/referrals/${id}/access-log`),
+  addReferralDocument: (id, documentType, file) => upload(`${BASE}/referrals/${id}/documents`, formOf({ documentType, file })),
+  removeReferralDocument: (id, docId) => api(`${BASE}/referrals/${id}/documents/${docId}`, { method: 'DELETE' }),
+  attachReferralReport: (id, body) => upload(`${BASE}/referrals/${id}/report`, formOf(body)),
+  sendReferralReport: (id, body) => upload(`${BASE}/referrals/${id}/send-report`, formOf(body)),
+  referralDocumentBlob: (id, docId) => blobUrl(`${BASE}/referrals/${id}/documents/${docId}/file`),
+  referralPreviewBlob: (id) => blobUrl(`${BASE}/referrals/${id}/preview`),
 
   opportunities: (params) => api(`${BASE}/opportunities${qs(params)}`),
   opportunity: (id) => api(`${BASE}/opportunities/${id}`),
@@ -126,14 +178,29 @@ export const crm = {
   voicemails: () => api(`${BASE}/phone/voicemails`),
   logVoicemail: (body) => api(`${BASE}/phone/voicemails`, { method: 'POST', body }),
   voicemailStatus: (id, status) => api(`${BASE}/phone/voicemails/${id}/status${qs({ status })}`, { method: 'POST' }),
-  faxes: () => api(`${BASE}/phone/faxes`),
+  /** Newest first by the time it arrived, not by when Utessa saved it. */
+  faxes: async () => (await api(`${BASE}/phone/faxes`)).sort((a, b) => (b.receivedAt || b.createdAt).localeCompare(a.receivedAt || a.createdAt)),
   createFax: (form) => upload(`${BASE}/phone/faxes`, form),
   fileFax: (id, body) => api(`${BASE}/phone/faxes/${id}/file`, { method: 'POST', body }),
   forwardFax: (id, body) => api(`${BASE}/phone/faxes/${id}/forward`, { method: 'POST', body }),
-  faxDocumentUrl: (id) => `${API_ROOT}${BASE}/phone/faxes/${id}/document`,
-  /** Fetches the fax with the session cookie and returns a local blob URL (safe to show in an iframe). */
-  faxDocumentBlob: async (id) => {
-    const res = await fetch(`${API_ROOT}${BASE}/phone/faxes/${id}/document`, { credentials: 'include' })
+  faxReceiving: () => api(`${BASE}/phone/faxes/receiving`),
+  faxesWaiting: () => api(`${BASE}/phone/faxes/waiting`),
+  uploadFax: (file, faxNumber) => {
+    const form = new FormData()
+    form.append('file', file)
+    if (faxNumber) form.append('faxNumber', faxNumber)
+    return upload(`${BASE}/phone/faxes/received`, form)
+  },
+  splitFax: (id, starts) => api(`${BASE}/phone/faxes/${id}/split`, { method: 'POST', body: { starts } }),
+  closeFax: (id, body) => api(`${BASE}/phone/faxes/${id}/not-needed`, { method: 'POST', body }),
+  reopenFax: (id) => api(`${BASE}/phone/faxes/${id}/reopen`, { method: 'POST' }),
+  faxMatches: (id, q) => api(`${BASE}/phone/faxes/${id}/matches${qs({ q })}`),
+  attachFax: (id, body) => api(`${BASE}/phone/faxes/${id}/attach`, { method: 'POST', body }),
+  faxForm: (id) => api(`${BASE}/phone/faxes/${id}/form`),
+  readFax: (id) => api(`${BASE}/phone/faxes/${id}/read`, { method: 'POST' }),
+  /** Fetches the fax with the session cookie and returns a local blob URL. view: TIFF pages come as a PDF, which browsers can show. */
+  faxDocumentBlob: async (id, view = true) => {
+    const res = await fetch(`${API_ROOT}${BASE}/phone/faxes/${id}/document${view ? '?view=true' : ''}`, { credentials: 'include' })
     if (!res.ok) throw new Error('Could not load the document')
     return URL.createObjectURL(await res.blob())
   },
@@ -214,16 +281,26 @@ export const APPT_MODES = opt([
 ])
 
 export const REFERRAL_STATUSES = opt([
-  ['RECEIVED', 'Received', 'blue'],
-  ['IN_REVIEW', 'In review', 'ink'],
-  ['INSURANCE_VERIFICATION', 'Insurance verification', 'amber'],
-  ['AUTHORIZATION_PENDING', 'Auth pending', 'amber'],
+  ['DRAFT', 'Draft', 'gray'],
+  ['SENT', 'Sent', 'blue'],
+  ['DELIVERED', 'Delivered', 'blue'],
+  ['FAX_FAILED', 'Fax failed', 'red'],
+  ['RECEIVED', 'New', 'blue'],
+  ['IN_REVIEW', 'In review', 'blue'],
+  ['ACCEPTED', 'Accepted', 'ink'],
+  ['NEEDS_INFO', 'Needs information', 'amber'],
+  ['INSURANCE_VERIFICATION', 'Checking insurance', 'amber'],
+  ['AUTHORIZATION_PENDING', 'Waiting for authorization', 'amber'],
+  ['CONTACTING_PATIENT', 'Contacting patient', 'amber'],
+  ['UNREACHABLE', 'Could not reach patient', 'red'],
   ['SCHEDULED', 'Scheduled', 'teal'],
-  ['COMPLETED', 'Completed', 'green'],
+  ['NO_SHOW', 'No-show', 'red'],
+  ['SEEN', 'Seen', 'teal'],
+  ['REPORT_RECEIVED', 'Report received', 'amber'],
+  ['COMPLETED', 'Closed', 'green'],
   ['DECLINED', 'Declined', 'red'],
   ['CANCELLED', 'Cancelled', 'gray'],
 ])
-export const OPEN_REFERRAL_STATUSES = ['RECEIVED', 'IN_REVIEW', 'INSURANCE_VERIFICATION', 'AUTHORIZATION_PENDING', 'SCHEDULED']
 
 export const TASK_STATUSES = opt([
   ['OPEN', 'Open', 'blue'],

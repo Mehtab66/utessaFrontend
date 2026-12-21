@@ -1,32 +1,30 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
-import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { permissionsFor } from '../../shared/security/roles'
-import {
-  OPEN_REFERRAL_STATUSES, PARTNER_STATUSES, PARTNER_TYPES, PRIORITIES, REFERRAL_STATUSES, crm, labelOf,
-} from './crmApi'
+import { PARTNER_STATUSES, PARTNER_TYPES, PRIORITIES, REFERRAL_STATUSES, crm, labelOf } from './crmApi'
 import { dueCol } from '../operations/opsShared'
 import { useCrmEditors } from './CrmEditors'
-import { RecordMeetings } from '../calendar/RecordMeetings'
+import { useReferralSteps } from './ReferralSteps'
+import { FindPractice, MyPractice, WaitingReferrals } from './UtessaNetwork'
+import { doctorOf, isOut, officeOf, openSourceFax } from './referralShared'
 import {
-  Alert, Button, ConfirmModal, DataTable, EnumPill, FilterSelect, PageHeader, Pill, PromptModal, SearchInput, SidePanel,
-  Tabs, Toolbar, bulkResult, deleteAction, fmtDate, fmtRelative, useAsync, useCrmRefs, useDebounced, useToast,
+  Alert, Button, ConfirmModal, DataTable, EnumPill, FilterSelect, PageHeader, SearchInput, Tabs, Toolbar, bulkResult, deleteAction, Pill,
+  fmtDate, fmtDateTime, fmtRelative, useAsync, useCrmRefs, useDebounced, useToast,
 } from './ui'
-import Select from '../../shared/ui/Select'
 
 /** Small icon and one-line description for each column in the + list. */
 const REF_COLUMN_INFO = {
-  receivedOn: ['date', 'Date the referral came in'],
-  patientName: ['person', 'Patient, links to the record'],
-  referralPartnerName: ['person', 'Partner or doctor who sent it'],
+  receivedOn: ['date', 'Date it was created or received'],
+  patientName: ['person', 'Patient, opens the referral'],
+  office: ['person', 'The other office and doctor'],
   serviceRequested: ['text', 'Service the patient needs'],
-  priority: ['status', 'High, normal or low'],
+  priority: ['status', 'Urgent, high, medium or low'],
   status: ['status', 'Where the referral is now'],
-  insurancePayer: ['text', 'Payer and authorization number'],
-  dueOn: ['date', 'Process by this date, red when late'],
-  assignedName: ['person', 'Coordinator working it'],
-  sourceFaxId: ['status', 'The fax it came from, if any'],
+  nextStep: ['text', 'What to do next, red when late'],
+  appointmentAt: ['date', 'Date of the visit'],
+  assignedName: ['person', 'Team member working on it'],
 }
 
 /** Small icon and one-line description for each column in the + list. */
@@ -43,71 +41,91 @@ const PARTNER_COLUMN_INFO = {
 }
 
 export default function ReferralsPage() {
+  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'partners' ? 'partners' : 'queue'
+  const { user } = useAuth()
+  const firstTab = user?.referralsOnly ? 'incoming' : 'outgoing' // free accounts mostly receive
+  const tab = ['outgoing', 'incoming', 'partners'].includes(params.get('tab')) ? params.get('tab') : firstTab
   const [toastNode, toast] = useToast()
   const referrals = useAsync(() => crm.referrals(), [])
   const partners = useAsync(() => crm.partners(), [])
   const editors = useCrmEditors({ toast, onSaved: () => Promise.all([referrals.reload(), partners.reload()]) })
+  const { refreshRefs } = useCrmRefs()
+  // ?network=1: straight from making a free account
+  const [panel, setPanel] = useState(params.get('network') ? 'mine' : null)
+  const openCount = (out) => referrals.data?.filter((r) => r.open && isOut(r) === out).length
 
-  const open = (referrals.data || []).filter((r) => OPEN_REFERRAL_STATUSES.includes(r.status))
-
-  // ?open=<referralId> (e.g. from the fax inbox) opens that referral once the list has loaded
+  // Older links: ?open=<referralId>
   const openId = params.get('open')
   useEffect(() => {
-    if (!openId || !referrals.data) return
-    const r = referrals.data.find((x) => x.id === openId)
-    if (r) editors.open.referral(r)
-    setParams((prev) => { const next = new URLSearchParams(prev); next.delete('open'); return next }, { replace: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openId, referrals.data])
+    if (openId) navigate(`/app/crm/referrals/${openId}`, { replace: true })
+  }, [openId, navigate])
 
   return (
     <div>
       <PageHeader
         title="Referrals"
-        subtitle="Inbound referral queue with insurance & authorization tracking, plus your referring-partner directory."
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => editors.open.partner()}><Icon name="plus" /> Partner</Button>
-            <Button onClick={() => editors.open.referral()}><Icon name="plus" /> Log referral</Button>
-          </>
-        }
+        subtitle="Every patient you send out or receive, until the report is back."
+        actions={tab === 'partners'
+          ? (
+            <>
+              <Button variant="secondary" onClick={() => setPanel('mine')}>Utessa network</Button>
+              <Button variant="secondary" onClick={() => setPanel('find')}>Find a practice</Button>
+              <Button onClick={() => editors.open.partner()}><Icon name="plus" /> Partner</Button>
+            </>
+          )
+          : (
+            <>
+              <Button variant="secondary" onClick={() => editors.open.referral(null, { direction: 'INBOUND' })}>Log incoming</Button>
+              <Button onClick={() => editors.open.referral(null, { direction: 'OUTBOUND' })}><Icon name="plus" /> New referral</Button>
+            </>
+          )}
       />
       <Tabs
         value={tab}
-        onChange={(v) => setParams(v === 'partners' ? { tab: 'partners' } : {})}
+        onChange={(v) => setParams(v === firstTab ? {} : { tab: v })}
         tabs={[
-          { value: 'queue', label: 'Referral queue', count: open.length },
-          { value: 'partners', label: 'Referral partners', count: partners.data?.length },
+          { value: 'outgoing', label: 'Outgoing', count: openCount(true) },
+          { value: 'incoming', label: 'Incoming', count: openCount(false) },
+          { value: 'partners', label: 'Partners', count: partners.data?.length },
         ]}
       />
-      {tab === 'queue'
-        ? <ReferralQueue state={referrals} editors={editors} toast={toast} />
-        : <PartnerDirectory state={partners} editors={editors} toast={toast} />}
+      {tab === 'incoming' && <WaitingReferrals onJoin={() => setPanel('mine')} />}
+      {tab === 'partners'
+        ? <PartnerDirectory state={partners} editors={editors} toast={toast} />
+        : <ReferralList key={tab} out={tab === 'outgoing'} state={referrals} toast={toast} late={params.get('attention') === '1'} />}
+      <MyPractice open={panel === 'mine'} onClose={() => setPanel(null)} toast={toast} />
+      <FindPractice
+        open={panel === 'find'}
+        onClose={() => setPanel(null)}
+        toast={toast}
+        onAdded={() => Promise.all([partners.reload(), refreshRefs()])}
+        onRefer={(id) => { setPanel(null); editors.open.referral(null, { direction: 'OUTBOUND', referralPartnerId: id }) }}
+      />
       {editors.node}
       {toastNode}
     </div>
   )
 }
 
-const REF_DEFAULT_COLUMNS = ['receivedOn', 'patientName', 'referralPartnerName', 'serviceRequested', 'priority', 'status', 'insurancePayer', 'dueOn', 'assignedName', 'sourceFaxId']
+const REF_DEFAULT_COLUMNS = ['receivedOn', 'patientName', 'office', 'serviceRequested', 'priority', 'status', 'nextStep', 'appointmentAt', 'assignedName']
 const REF_COLUMN_TABS = [
-  { key: 'details', label: 'Referral details', caption: 'Who sent it, what for and who is working it' },
-  { key: 'more', label: 'Clinical & authorization', caption: 'Providers, diagnosis codes and authorization' },
+  { key: 'details', label: 'Referral details', caption: 'Who, what for and who is working on it' },
+  { key: 'more', label: 'Clinical & insurance', caption: 'Doctors, diagnosis codes, insurance and authorization' },
 ]
 /** Extra columns owners and admins can add with the + at the end of the column titles. */
 const REF_MORE_COLUMNS = [
-  { key: 'direction', label: 'Direction', desc: 'Coming in or going out', type: 'status', render: (r) => ({ INBOUND: 'Inbound', OUTBOUND: 'Outbound' }[r.direction] || r.direction) },
+  { key: 'dueOn', label: 'Due', desc: 'When the next step should be done', type: 'date', nowrap: true, render: (r) => (r.dueOn ? fmtDate(r.dueOn) : null) },
+  { key: 'statusChangedAt', label: 'Status since', desc: 'When the status last changed', type: 'date', nowrap: true, render: (r) => (r.statusChangedAt ? fmtRelative(r.statusChangedAt) : null) },
   { key: 'patientPhone', label: 'Patient phone', desc: 'Phone of the patient', type: 'phone', nowrap: true },
-  { key: 'createdAt', label: 'Logged', desc: 'When it was entered', type: 'date', nowrap: true, render: (r) => fmtRelative(r.createdAt) },
   { key: 'closedAt', label: 'Closed', desc: 'When it was closed', type: 'date', nowrap: true, render: (r) => (r.closedAt ? fmtDate(r.closedAt) : null) },
   { key: 'closedReason', label: 'Closed reason', desc: 'Why it was closed' },
-  { key: 'referringProviderName', label: 'Referring provider', desc: 'Doctor who sent the patient', type: 'person', tab: 'more' },
-  { key: 'referringProviderNpi', label: 'Referring NPI', desc: 'NPI of the referring provider', type: 'number', tab: 'more' },
-  { key: 'referredToProvider', label: 'Referred to', desc: 'Provider who will see the patient', type: 'person', tab: 'more' },
+  { key: 'referringProviderName', label: 'Referring doctor', desc: 'Doctor who refers the patient', type: 'person', tab: 'more' },
+  { key: 'referringProviderNpi', label: 'Referring NPI', desc: 'NPI of the referring doctor', type: 'number', tab: 'more' },
   { key: 'reason', label: 'Reason', desc: 'Reason for the referral', tab: 'more' },
   { key: 'diagnosisCodes', label: 'Diagnosis codes', desc: 'ICD-10 codes', tab: 'more' },
+  { key: 'insurancePayer', label: 'Insurance', desc: 'Insurance company', tab: 'more' },
+  { key: 'memberId', label: 'Member ID', desc: 'Insurance member ID', type: 'number', tab: 'more' },
   { key: 'authorizationNumber', label: 'Auth number', desc: 'Insurance authorization number', type: 'number', tab: 'more' },
   dueCol('authorizationExpiresOn', 'Auth expires', 'Turns amber 60 days before, red when expired', { tab: 'more' }),
 ]
@@ -131,157 +149,90 @@ const PARTNER_MORE_COLUMNS = [
   { key: 'zip', label: 'ZIP', desc: 'ZIP code', type: 'number', tab: 'more' },
 ]
 
-function ReferralQueue({ state, editors, toast }) {
+function ReferralList({ out, state, toast, late }) {
+  const navigate = useNavigate()
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('OPEN')
   const [priority, setPriority] = useState('ALL')
-  const [partner, setPartner] = useState('ALL')
-  const [closing, setClosing] = useState(null)
-  const [meetingsFor, setMeetingsFor] = useState(null)
-  const { partners } = useCrmRefs()
+  const [attention, setAttention] = useState(late)
   const needle = useDebounced(q).toLowerCase()
+  const [own, setOwn] = useState('ALL')
+  const { data: privateSteps } = useAsync(() => (out ? Promise.resolve([]) : crm.referralPrivateSteps()), [out])
+  const steps = useReferralSteps({ toast, onDone: () => state.reload() })
+  const open = (r) => navigate(`/app/crm/referrals/${r.id}`)
 
-  const rows = useMemo(() => (state.data || [])
-    .filter((r) => (status === 'ALL' ? true : status === 'OPEN' ? OPEN_REFERRAL_STATUSES.includes(r.status) : r.status === status))
+  const all = useMemo(() => (state.data || []).filter((r) => isOut(r) === out), [state.data, out])
+  const rows = useMemo(() => all
+    .filter((r) => (status === 'ALL' ? true : status === 'OPEN' ? r.open : r.status === status))
     .filter((r) => priority === 'ALL' || r.priority === priority)
-    .filter((r) => partner === 'ALL' || r.referralPartnerId === partner)
-    .filter((r) => !needle || [r.patientName, r.referralPartnerName, r.referringProviderName, r.serviceRequested, r.diagnosisCodes]
-      .some((v) => v?.toLowerCase().includes(needle))), [state.data, status, priority, partner, needle])
-
-  async function changeStatus(r, next, closedReason) {
-    if ((next === 'DECLINED' || next === 'CANCELLED') && closedReason === undefined) {
-      setClosing({ r, next })
-      return
-    }
-    try {
-      await crm.referralStatus(r.id, { status: next, closedReason: closedReason || null })
-      toast(`Referral → ${labelOf(REFERRAL_STATUSES, next)}`)
-      state.reload()
-    } catch (err) {
-      toast(err.message, 'error')
-    }
-  }
+    .filter((r) => own === 'ALL' || r.privateStepId === own)
+    .filter((r) => !attention || r.attention)
+    .filter((r) => !needle || [r.patientName, officeOf(r), doctorOf(r), r.serviceRequested, r.diagnosisCodes]
+      .some((v) => v?.toLowerCase().includes(needle))), [all, status, priority, own, attention, needle])
+  const statuses = REFERRAL_STATUSES
+    .map((s) => ({ ...s, count: all.filter((r) => r.status === s.value).length }))
+    .filter((s) => s.count > 0 || s.value === status)
 
   return (
     <>
       <Alert>{state.error}</Alert>
       <Toolbar>
-        <SearchInput value={q} onChange={setQ} placeholder="Patient, partner, service, ICD-10…" />
-        <FilterSelect label="Status" value={status} onChange={setStatus} allLabel="All" options={[{ value: 'OPEN', label: 'Open queue' }, ...REFERRAL_STATUSES]} />
+        <SearchInput value={q} onChange={setQ} placeholder="Patient, office, service" />
+        <FilterSelect label="Status" value={status} onChange={setStatus} allLabel="All" allCount={all.length} options={[{ value: 'OPEN', label: 'Open', count: all.filter((r) => r.open).length }, ...statuses]} />
         <FilterSelect label="Priority" value={priority} onChange={setPriority} options={PRIORITIES} />
-        <FilterSelect label="Partner" value={partner} onChange={setPartner} allLabel="Any" options={partners.map((p) => ({ value: p.id, label: p.name }))} />
+        {privateSteps?.length > 0 && <FilterSelect label="Private step" value={own} onChange={setOwn} options={privateSteps.map((s) => ({ value: s.id, label: s.name, count: all.filter((r) => r.privateStepId === s.id).length }))} />}
+        <label className="inline-flex h-8 items-center gap-2 text-[13px] font-medium text-navy">
+          <input type="checkbox" checked={attention} onChange={(e) => setAttention(e.target.checked)} />
+          Needs attention ({all.filter((r) => r.attention).length})
+        </label>
       </Toolbar>
       <DataTable
         rows={rows}
-        loading={state.loading}
-        onRowClick={(r) => editors.open.referral(r)}
+        loading={state.loading && !state.data}
+        onRowClick={open}
         actions={(sel) => [
-          sel.length === 1 && { label: 'Open', tone: 'primary', onClick: () => editors.open.referral(sel[0]) },
-          sel.length === 1 && { label: 'Meetings', onClick: () => setMeetingsFor(sel[0]) },
+          sel.length === 1 && { label: 'Open', tone: 'primary', onClick: () => open(sel[0]) },
+          sel.length === 1 && out && sel[0].open && !['DRAFT', 'FAX_FAILED', 'REPORT_RECEIVED'].includes(sel[0].status)
+            && { label: 'Update status', onClick: () => steps.open('answer', sel[0]) },
+          { label: 'Change owner', onClick: () => steps.open('owner', sel) },
+          privateSteps?.length > 0 && sel.every((r) => r.open) && { label: 'Private step', onClick: () => steps.open('private', sel, { privateSteps }) },
+          sel.length === 1 && sel[0].sourceFaxId && { label: 'View fax', onClick: () => openSourceFax(sel[0].sourceFaxId, toast) },
         ]}
-        empty="No referrals match. Log one when a fax, e-referral or call comes in."
-        tableKey="referrals"
+        empty={all.length ? 'No referrals match.' : out ? 'No outgoing referrals yet. Create one to send a patient to a specialist.' : 'No incoming referrals yet. Log one, or create it from a received fax.'}
+        tableKey={out ? 'referrals-outgoing' : 'referrals-incoming'}
         columnInfo={REF_COLUMN_INFO}
         defaultColumns={REF_DEFAULT_COLUMNS}
         columnTabs={REF_COLUMN_TABS}
         columns={[
-          { key: 'receivedOn', label: 'Received', locked: true, nowrap: true, render: (r) => fmtDate(r.receivedOn) },
+          { key: 'receivedOn', label: out ? 'Created' : 'Received', nowrap: true, render: (r) => fmtDate(r.receivedOn) },
           {
             key: 'patientName',
             label: 'Patient',
+            locked: true,
             render: (r) => (
-              <Link onClick={(e) => e.stopPropagation()} to={`/app/crm/patients/${r.patientId}`} className="font-semibold text-brand-700">
+              <Link onClick={(e) => e.stopPropagation()} to={`/app/crm/referrals/${r.id}`} className="font-semibold text-brand-700">
                 {r.patientName}
               </Link>
             ),
           },
-          { key: 'referralPartnerName', label: 'Referred by', render: (r) => r.referralPartnerName || r.referringProviderName || '—' },
+          {
+            key: 'office',
+            label: out ? 'Sent to' : 'Referred by',
+            sortValue: officeOf,
+            render: (r) => <div>{officeOf(r)}{doctorOf(r) && doctorOf(r) !== officeOf(r) && <p className="m-0 text-[12px] text-mist-600">{doctorOf(r)}</p>}</div>,
+          },
           { key: 'serviceRequested', label: 'Service', render: (r) => r.serviceRequested || '—' },
           { key: 'priority', label: 'Priority', toneList: PRIORITIES, render: (r) => <EnumPill list={PRIORITIES} value={r.priority} /> },
-          {
-            key: 'status',
-            label: 'Status',
-            sortValue: (r) => REFERRAL_STATUSES.findIndex((s) => s.value === r.status),
-            render: (r) => (
-              <Select
-                value={r.status}
-                onClick={(e) => e.stopPropagation()}
-                onChange={(e) => changeStatus(r, e.target.value)}
-                className="rounded-lg border border-mist-200 bg-white px-2 py-1 text-[12px] font-semibold text-navy"
-                aria-label="Change referral status"
-              >
-                {REFERRAL_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </Select>
-            ),
-          },
-          { key: 'insurancePayer', label: 'Payer / auth', render: (r) => [r.insurancePayer, r.authorizationNumber && `#${r.authorizationNumber}`].filter(Boolean).join(' · ') || '—' },
-          {
-            key: 'dueOn',
-            label: 'Process by',
-            nowrap: true,
-            render: (r) => (r.overdue ? <Pill tone="red">{fmtDate(r.dueOn)}</Pill> : fmtDate(r.dueOn)),
-          },
-          { key: 'assignedName', label: 'Coordinator' },
-          {
-            key: 'sourceFaxId',
-            label: 'Fax',
-            sortable: false,
-            render: (r) => (r.sourceFaxId ? (
-              <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); openFax(r.sourceFaxId, toast) }}>
-                <Icon name="note" /> View fax
-              </Button>
-            ) : '—'),
-          },
+          { key: 'status', label: 'Status', toneList: REFERRAL_STATUSES, sortValue: (r) => REFERRAL_STATUSES.findIndex((s) => s.value === r.status), render: (r) => <EnumPill list={REFERRAL_STATUSES} value={r.status} /> },
+          { key: 'nextStep', label: 'Next step', render: (r) => <span className={r.attention ? 'font-semibold text-danger-600' : ''}>{r.nextStep}</span> },
+          { key: 'appointmentAt', label: 'Appointment', nowrap: true, render: (r) => (r.appointmentAt ? fmtDateTime(r.appointmentAt) : '—') },
+          { key: 'assignedName', label: 'Owner' },
           ...REF_MORE_COLUMNS,
         ]}
       />
-      <SidePanel
-        open={Boolean(meetingsFor)}
-        onClose={() => setMeetingsFor(null)}
-        width="w-[640px]"
-        title="Meetings"
-        subtitle={meetingsFor ? `Referral · ${meetingsFor.patientName}${meetingsFor.serviceRequested ? ` · ${meetingsFor.serviceRequested}` : ''}` : null}
-      >
-        {meetingsFor && (
-          <RecordMeetings
-            key={meetingsFor.id}
-            kind="referral"
-            id={meetingsFor.id}
-            link={{
-              patientId: meetingsFor.patientId, patientName: meetingsFor.patientName, referralId: meetingsFor.id,
-              referralLabel: `Referral${meetingsFor.serviceRequested ? ` · ${meetingsFor.serviceRequested}` : ''}${meetingsFor.referralPartnerName ? ` from ${meetingsFor.referralPartnerName}` : ''}`,
-            }}
-            toast={toast}
-          />
-        )}
-      </SidePanel>
-      <PromptModal
-        open={Boolean(closing)}
-        title={closing?.next === 'DECLINED' ? 'Decline referral' : 'Cancel referral'}
-        label="Reason"
-        required
-        options={['Insurance not accepted', 'Authorization denied', 'Outside scope of practice', 'Patient declined', 'Unable to reach patient', 'Duplicate referral', 'Other']}
-        onClose={() => setClosing(null)}
-        onConfirm={async (reason) => {
-          await changeStatus(closing.r, closing.next, reason)
-          setClosing(null)
-        }}
-      />
+      {steps.node}
     </>
   )
-}
-
-/** Opens a referral's original fax in a new tab (fetched with the session cookie). */
-async function openFax(faxId, toast) {
-  const win = window.open('', '_blank') // open first, so the browser doesn't treat it as a pop-up
-  try {
-    const url = await crm.faxDocumentBlob(faxId)
-    if (win) win.location.href = url
-    else window.location.assign(url)
-  } catch (err) {
-    win?.close()
-    toast(err.message || 'The fax could not be opened.', 'error')
-  }
 }
 
 function PartnerDirectory({ state, editors, toast }) {
@@ -315,7 +266,7 @@ function PartnerDirectory({ state, editors, toast }) {
         defaultColumns={PARTNER_DEFAULT_COLUMNS}
         columnTabs={PARTNER_COLUMN_TABS}
         columns={[
-          { key: 'name', label: 'Partner', locked: true, render: (p) => <div><b>{p.name}</b><p className="m-0 text-[12px] text-mist-500">{p.specialty || labelOf(PARTNER_TYPES, p.partnerType)}{p.npi ? ` · NPI ${p.npi}` : ''}</p></div> },
+          { key: 'name', label: 'Partner', locked: true, render: (p) => <div><b>{p.name}</b><p className="m-0 text-[12px] text-mist-500">{p.specialty || labelOf(PARTNER_TYPES, p.partnerType)}{p.npi ? ` · NPI ${p.npi}` : ''}</p>{p.onUtessa && <Pill tone="teal" className="mt-1">On Utessa</Pill>}</div> },
           { key: 'relationshipStatus', label: 'Relationship', render: (p) => <EnumPill list={PARTNER_STATUSES} value={p.relationshipStatus} /> },
           { key: 'contactName', label: 'Contact', render: (p) => <div>{p.contactName || '—'}<p className="m-0 text-[12px] text-mist-500">{p.phone || p.email || ''}</p></div> },
           { key: 'totalReferrals', label: 'Referrals', align: 'right', render: (p) => <span className="font-mono">{p.totalReferrals}</span> },

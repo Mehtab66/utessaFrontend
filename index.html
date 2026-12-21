@@ -9,7 +9,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..800;1,400&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script>
+      // Google sign-in; never on the pages where other offices see a referral
+      if (!/^\/refer/.test(location.pathname)) {
+        document.head.appendChild(Object.assign(document.createElement('script'), { src: 'https://accounts.google.com/gsi/client', async: true }))
+      }
+    </script>
     <title>Utessa</title>
   </head>
   <body>

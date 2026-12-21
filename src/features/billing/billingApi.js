@@ -61,7 +61,7 @@ export function formatDate(iso) {
 export const LIVE_STATUSES = ['trialing', 'active', 'past_due', 'unpaid', 'incomplete', 'paused']
 
 export const MODULE_INFO = {
-  crm: { name: 'CRM', color: '#2BBFBF', desc: 'Patient leads, call tracking, referrals, pipelines and contact history.' },
+  crm: { name: 'Patient Access', color: '#2BBFBF', desc: 'Patient leads, call tracking, referrals, pipelines and contact history.' },
   ops: { name: 'Operations', color: '#2F5D78', desc: 'Staff, vendors with BAA flags, providers, documents and dashboard.' },
   mkt: { name: 'Marketing & Outreach', color: '#7F88DD', desc: 'Review requests, email campaigns, social posting and text campaigns.' },
   tc: { name: 'Time Clock', color: '#E5AE1B', desc: 'Clock in and out, timesheets, mobile app and payroll export.' },

@@ -711,7 +711,7 @@ function ExistingCaller({ match, number, direction, line, elapsed, linkedNote, e
               <Button size="sm" variant="secondary" onClick={() => editors.open.appointment(null, ctx)}><Icon name="calendar" /> Book or change</Button>
               <Button size="sm" variant="secondary" onClick={() => editors.open.task(null, { ...ctx, title: `Call back ${p.fullName}` })}>Add task</Button>
               <Button size="sm" variant="secondary" onClick={() => editors.open.opportunity(null, ctx)}>Opportunity</Button>
-              <Button size="sm" variant="secondary" onClick={() => editors.open.referral(null, { ...ctx, mode: 'existing' })}>Referral</Button>
+              <Button size="sm" variant="secondary" onClick={() => editors.open.referral(null, ctx)}>Referral</Button>
             </div>
           </Card>
 
@@ -732,7 +732,7 @@ function ExistingCaller({ match, number, direction, line, elapsed, linkedNote, e
                 ))}
                 {match.openReferrals.map((r) => (
                   <li key={r.id} className="flex items-center justify-between gap-2">
-                    <span>Referral · {r.serviceRequested || r.referralPartnerName || 'Referral'}</span>
+                    <AppLink to={`/app/crm/referrals/${r.id}`} className="text-navy hover:text-brand-700">Referral · {r.serviceRequested || r.referralPartnerName || 'Referral'}</AppLink>
                     <EnumPill list={REFERRAL_STATUSES} value={r.status} dot={false} />
                   </li>
                 ))}

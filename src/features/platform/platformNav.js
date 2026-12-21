@@ -13,6 +13,7 @@ export const PLATFORM_NAV = [
     tone: 'lav',
     items: [
       { id: 'orgs', label: 'Organizations', to: '/platform/organizations' },
+      { id: 'practice-checks', label: 'Practice checks', to: '/platform/practice-checks' },
       { id: 'access', label: 'Account access', to: '/platform/access' },
       { id: 'signups', label: 'Early access sign-ups', to: '/platform/signups' },
     ],

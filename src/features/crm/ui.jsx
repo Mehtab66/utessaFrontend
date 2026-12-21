@@ -961,7 +961,7 @@ export function Modal({ open, title, subtitle, onClose, children, footer, size =
 /**
  * Config-driven form in a modal.
  * sections: [{ title, hint, fields: [{ name, label, type, required, options, span, placeholder, hint, show(values) }] }]
- * Field types: text, email, tel, number, date, datetime, textarea, select, checkbox, patient, member, partner, heading
+ * Field types: text, email, tel, number, date, datetime, textarea, select, checkbox, file, patient, member, partner, heading, info
  */
 export function FormModal({ open, title, subtitle, sections, initial, onSubmit, onClose, submitLabel = 'Save', size = 'lg', extraFooter }) {
   const [values, setValues] = useState(initial || {})
@@ -1062,6 +1062,11 @@ export function Field({ field, value, values, onChange, team = [], partners = []
   if (field.type === 'heading') {
     return <p className="m-0 text-[12px] font-semibold text-mist-700 sm:col-span-2">{field.label}</p>
   }
+  if (field.type === 'info') {
+    // A short note inside the form; text may depend on the other values
+    const text = typeof field.text === 'function' ? field.text(values || {}) : field.text
+    return <p className={`m-0 rounded-[5px] border px-3 py-2.5 text-[13px] sm:col-span-2 ${field.tone === 'warn' ? 'border-sun-100 bg-sun-50 text-sun-700' : 'border-mist-200 bg-mist-25 text-mist-800'}`}>{text}</p>
+  }
   if (field.type === 'checkbox') {
     // disabled may depend on the other values, e.g. greyed out until another box is ticked
     const off = typeof field.disabled === 'function' ? field.disabled(values || {}) : Boolean(field.disabled)
@@ -1091,6 +1096,10 @@ export function Field({ field, value, values, onChange, team = [], partners = []
     )
   } else if (field.type === 'textarea') {
     control = <textarea className={INPUT} rows={field.rows || 3} value={value ?? ''} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} />
+  } else if (field.type === 'file') {
+    control = <input className={INPUT} type="file" accept={field.accept} onChange={(e) => onChange(e.target.files[0] || null)} />
+  } else if (field.type === 'custom') {
+    control = field.render(value, onChange)
   } else if (field.type === 'patient') {
     control = <PatientPicker value={value} label={values?.[`__${field.name}Label`]} onChange={onChange} lifecycle={field.lifecycle} />
   } else {

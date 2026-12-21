@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react'
 import {
   APPT_MODES, APPT_STATUSES, APPT_TYPES, CONTACT_METHODS, LANGUAGES, LEAD_SOURCES, LEAD_STATUSES, LIFECYCLES, OPEN_LEAD_STATUSES,
-  OPP_STAGES, PARTNER_STATUSES, PARTNER_TYPES, PRIORITIES, REFERRAL_STATUSES, TARGET_METRICS, TASK_STATUSES,
+  OPP_STAGES, PARTNER_STATUSES, PARTNER_TYPES, PRIORITIES, TARGET_METRICS, TASK_STATUSES,
   TASK_TYPES, crm,
 } from './crmApi'
 import { Button, FormModal, fromLocalInput, nullify, toLocalInput, useCrmRefs } from './ui'
 import { calendarApi } from '../calendar/calendarApi'
+import ReferralForm from './ReferralForm'
 
 const yesNo = (v) => v === true || v === 'true'
 
@@ -178,55 +179,6 @@ const taskSections = [
   },
 ]
 
-/* ─── Referral ─────────────────────────────────────────────────────────── */
-const referralSections = (isEdit) => [
-  {
-    title: 'Referred patient',
-    hint: isEdit ? null : 'Pick an existing record, or enter the new patient — a lead is created automatically.',
-    fields: [
-      { name: 'mode', label: 'Patient', type: 'select', noEmpty: true, options: [{ value: 'existing', label: 'Existing patient / lead' }, { value: 'new', label: 'New patient' }], show: () => !isEdit },
-      { name: 'patientId', label: 'Patient / lead *', type: 'patient', span: 2, show: (v) => isEdit || v.mode !== 'new', required: true },
-      { name: 'patientFirstName', label: 'First name *', show: (v) => !isEdit && v.mode === 'new', required: true },
-      { name: 'patientLastName', label: 'Last name', show: (v) => !isEdit && v.mode === 'new' },
-      { name: 'patientPhone', label: 'Phone *', type: 'tel', show: (v) => !isEdit && v.mode === 'new', required: true },
-      { name: 'patientDateOfBirth', label: 'Date of birth', type: 'date', show: (v) => !isEdit && v.mode === 'new' },
-      { name: 'patientEmail', label: 'Email', type: 'email', show: (v) => !isEdit && v.mode === 'new' },
-    ],
-  },
-  {
-    title: 'Referral source',
-    fields: [
-      { name: 'referralPartnerId', label: 'Referring partner', type: 'partner', emptyLabel: 'Not in directory' },
-      { name: 'referringProviderName', label: 'Referring provider' },
-      { name: 'referringProviderNpi', label: 'Referring NPI' },
-      { name: 'direction', label: 'Direction', type: 'select', noEmpty: true, options: [{ value: 'INBOUND', label: 'Inbound (to us)' }, { value: 'OUTBOUND', label: 'Outbound (we refer out)' }] },
-    ],
-  },
-  {
-    title: 'Clinical & authorization',
-    fields: [
-      { name: 'serviceRequested', label: 'Service requested', placeholder: 'e.g. Cardiology consult' },
-      { name: 'referredToProvider', label: 'Referred to provider' },
-      { name: 'diagnosisCodes', label: 'Diagnosis codes (ICD-10)', placeholder: 'e.g. M17.11, I10' },
-      { name: 'insurancePayer', label: 'Insurance / payer' },
-      { name: 'authorizationNumber', label: 'Authorization #' },
-      { name: 'authorizationExpiresOn', label: 'Authorization expires', type: 'date' },
-      { name: 'reason', label: 'Reason for referral', type: 'textarea' },
-    ],
-  },
-  {
-    title: 'Workflow',
-    fields: [
-      { name: 'status', label: 'Status', type: 'select', options: REFERRAL_STATUSES, noEmpty: true },
-      { name: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, noEmpty: true },
-      { name: 'receivedOn', label: 'Received on', type: 'date' },
-      { name: 'dueOn', label: 'Process by', type: 'date', hint: 'Default: 3 days (1 day if urgent).' },
-      { name: 'assignedUserId', label: 'Coordinator', type: 'member' },
-      { name: 'notes', label: 'Notes', type: 'textarea' },
-    ],
-  },
-]
-
 /* ─── Referral partner ─────────────────────────────────────────────────── */
 const partnerSections = [
   {
@@ -322,18 +274,8 @@ export function useCrmEditors({ onSaved, toast } = {}) {
           : { title: '', patientId: '', taskType: 'CALL', priority: 'MEDIUM', dueAt: toLocalInput(due.toISOString()), assignedUserId: '', status: 'OPEN', notes: '', ...defaults },
       })
     },
-    referral: (row, defaults = {}) => setState({
-      kind: 'referral',
-      row,
-      initial: row
-        ? { ...row, referralPartnerId: row.referralPartnerId || '', assignedUserId: row.assignedUserId || '', authorizationExpiresOn: row.authorizationExpiresOn || '', dueOn: row.dueOn || '', __patientIdLabel: row.patientName }
-        : {
-            mode: defaults.patientId ? 'existing' : 'new', patientId: '', patientFirstName: '', patientLastName: '', patientPhone: '', patientDateOfBirth: '', patientEmail: '',
-            referralPartnerId: '', referringProviderName: '', referringProviderNpi: '', direction: 'INBOUND', serviceRequested: '', referredToProvider: '',
-            diagnosisCodes: '', insurancePayer: '', authorizationNumber: '', authorizationExpiresOn: '', reason: '', status: 'RECEIVED', priority: 'MEDIUM',
-            receivedOn: new Date().toISOString().slice(0, 10), dueOn: '', assignedUserId: '', notes: '', ...defaults,
-          },
-    }),
+    /** New referral or edit. defaults: direction, patientId, sourceFaxId, referralPartnerId … */
+    referral: (row, defaults = {}) => setState({ kind: 'referral', row, initial: defaults }),
     partner: (row) => setState({
       kind: 'partner',
       row,
@@ -436,27 +378,12 @@ export function useCrmEditors({ onSaved, toast } = {}) {
           await done('task', result, isEdit ? 'Task updated' : 'Task created')
         }}
       />
-      <FormModal
+      <ReferralForm
         open={kind === 'referral'}
-        title={isEdit ? 'Edit referral' : state?.initial?.sourceFaxId ? 'Create referral from fax' : 'Log referral'}
-        subtitle={isEdit ? null : state?.initial?.sourceFaxId
-          ? `From the fax sent by ${state.initial.__faxFrom || 'an outside office'}. The fax is attached to this referral and filed to the patient. A “process referral” task is created automatically.`
-          : 'A “process referral” task is created for the coordinator automatically.'}
-        sections={referralSections(isEdit)}
-        initial={state?.initial}
+        row={state?.row}
+        defaults={state?.initial}
         onClose={close}
-        size="xl"
-        onSubmit={async (v) => {
-          const body = nullify(v)
-          delete body.mode
-          if (!isEdit && v.mode === 'new') body.patientId = null
-          if (!isEdit && v.mode !== 'new') {
-            body.patientFirstName = null
-            body.patientPhone = null
-          }
-          const result = isEdit ? await crm.updateReferral(state.row.id, body) : await crm.createReferral(body)
-          await done('referral', result, isEdit ? 'Referral updated' : 'Referral logged')
-        }}
+        onSaved={(result, message) => done('referral', result, message)}
       />
       <FormModal
         open={kind === 'partner'}

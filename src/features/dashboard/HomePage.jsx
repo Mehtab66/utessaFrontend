@@ -5,6 +5,7 @@ import { useAuth } from '../../shared/auth/AuthContext'
 import Icon from '../../shared/ui/Icon'
 import { MODULES, accessibleModuleIds, canOpen, enabledModuleIds, moduleHome, navForRole, permissionsFor, isModulePaused } from '../../shared/security/roles'
 import { workspace } from '../workspace/workspaceApi'
+import { mailApi } from './mailApi'
 import { GoogleConnectPrompt } from '../calendar/GoogleConnect'
 import { TodayMeetingsList } from '../calendar/TodayMeetings'
 import { useTodayMeetings } from '../calendar/useTodayMeetings'
@@ -24,6 +25,7 @@ const WIDGETS = [
   { id: 'overview', label: 'Module overview', hint: 'Live numbers from the modules you use' },
   { id: 'pages', label: 'Your pages', hint: 'Every page your role can open' },
   { id: 'mywork', label: 'My work', hint: 'Tasks assigned to you' },
+  { id: 'inbox', label: 'Inbox', hint: 'Unread email and team emails assigned to you' },
   { id: 'meetings', label: "Today's meetings", hint: 'Your Google meetings today, with Join' },
   { id: 'calendar', label: 'Coming up', hint: 'Events in the next two weeks' },
   { id: 'attention', label: 'Needs attention', hint: 'Alerts from your modules' },
@@ -74,10 +76,23 @@ function greeting() {
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
 
+/** Widgets added after a person saved their layout: shown once, then their choice is kept. */
+const ADDED_LATER = ['inbox']
+
 function readWidgets(key) {
   try {
     const raw = localStorage.getItem(key)
-    return raw ? JSON.parse(raw) : DEFAULT_WIDGETS
+    if (!raw) return DEFAULT_WIDGETS
+    const saved = JSON.parse(raw)
+    const known = JSON.parse(localStorage.getItem(`${key}.known`) || '[]')
+    const fresh = ADDED_LATER.filter((id) => !known.includes(id) && !saved.includes(id))
+    if (fresh.length) {
+      localStorage.setItem(`${key}.known`, JSON.stringify([...known, ...fresh]))
+      const next = [...saved, ...fresh]
+      localStorage.setItem(key, JSON.stringify(next))
+      return next
+    }
+    return saved
   } catch {
     return DEFAULT_WIDGETS
   }
@@ -87,6 +102,7 @@ export default function HomePage() {
   const { user } = useAuth()
   const [summary, setSummary] = useState(null)
   const [ws, setWs] = useState(null)
+  const [mail, setMail] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(false)
@@ -113,8 +129,9 @@ export default function HomePage() {
     ;(async () => {
       setLoading(true)
       setError('')
-      const [dash, work] = await Promise.allSettled([api('/api/v1/dashboard/summary'), workspace.summary()])
+      const [dash, work, counts] = await Promise.allSettled([api('/api/v1/dashboard/summary'), workspace.summary(), mailApi.counts()])
       if (!alive) return
+      if (counts.status === 'fulfilled') setMail(counts.value)
       if (dash.status === 'fulfilled') setSummary(dash.value)
       else setError(dash.reason?.message || 'Could not load dashboard')
       if (work.status === 'fulfilled') setWs(work.value)
@@ -259,6 +276,17 @@ export default function HomePage() {
                   />
                 )}
               </div>
+            </div>
+          </Widget>
+        )}
+
+        {/* Inbox (only once an email account or team mailbox is connected) */}
+        {show('inbox') && (editing || mail?.connected) && (
+          <Widget {...wprops('inbox')} icon="inbox" title="Inbox" right={<Link to="/app/inbox" className="text-[14px] text-mist-600 no-underline hover:text-ink-950">Open Inbox →</Link>}>
+            <div className="grid grid-cols-3 gap-2">
+              <MiniStat to="/app/inbox" label="Unread in your email" value={mail?.unread} />
+              <MiniStat to="/app/inbox" label="Unread in team mailboxes" value={mail?.teamUnread} />
+              <MiniStat to="/app/inbox" label="Team emails assigned to you" value={mail?.assignedToMe} />
             </div>
           </Widget>
         )}
@@ -433,9 +461,9 @@ function EyeIcon({ off }) {
   )
 }
 
-function MiniStat({ label, value, danger }) {
+function MiniStat({ label, value, danger, to = '/app/my-work' }) {
   return (
-    <Link to="/app/my-work" className="rounded-[5px] border border-mist-200 bg-mist-25 px-4 py-3 no-underline transition hover:border-brand-200">
+    <Link to={to} className="rounded-[5px] border border-mist-200 bg-mist-25 px-4 py-3 no-underline transition hover:border-brand-200">
       <span className={`block font-mono text-[24px] font-semibold leading-none ${danger ? 'text-danger-600' : 'text-ink-950'}`}>{value ?? '—'}</span>
       <span className="mt-1 block text-[12.5px] text-mist-500">{label}</span>
     </Link>

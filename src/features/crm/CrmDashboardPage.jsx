@@ -32,10 +32,10 @@ export default function CrmDashboardPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="CRM dashboard"
+        title="Dashboard"
         actions={
           <>
-            <Button variant="secondary" onClick={() => editors.open.referral()}><Icon name="plus" /> Referral</Button>
+            <Button variant="secondary" onClick={() => editors.open.referral(null, { direction: 'OUTBOUND' })}><Icon name="plus" /> New referral</Button>
             <Button onClick={() => editors.open.patient()}><Icon name="plus" /> New lead</Button>
           </>
         }

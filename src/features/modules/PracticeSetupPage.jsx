@@ -4,7 +4,7 @@ import { useAuth } from '../../shared/auth/AuthContext'
 import { GoogleCalendarSettingsCard } from '../calendar/GoogleConnect'
 
 const MODULE_OPTIONS = [
-  { id: 'crm', label: 'CRM', description: 'Patient leads, callbacks, pipelines, and contact history.' },
+  { id: 'crm', label: 'Patient Access', description: 'CRM and referrals: patient leads, calls, referrals in and out.' },
   { id: 'ops', label: 'Operations', description: 'Providers, staff, vendors, document vault, and training.' },
   { id: 'mkt', label: 'Marketing & outreach', description: 'Reviews, campaigns, social posting, and provider leads.' },
   { id: 'tc', label: 'Time clock', description: 'Clock in/out, timesheets, and payroll exports.' },

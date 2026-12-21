@@ -20,7 +20,7 @@ import { tc } from '../timeclock/timeclockApi'
 
 const STATUS_LABEL = { ACTIVE: 'Active', ONBOARDING: 'Onboarding', SUSPENDED: 'Suspended', INACTIVE: 'Inactive' }
 const STATUS_TONE = { ACTIVE: 'green', ONBOARDING: 'amber', SUSPENDED: 'red', INACTIVE: 'gray' }
-const MODULE_NAME = { crm: 'CRM', ops: 'Operations', mkt: 'Marketing', tc: 'Time Clock', pm: 'Projects' }
+const MODULE_NAME = { crm: 'Patient Access', ops: 'Operations', mkt: 'Marketing', tc: 'Time Clock', pm: 'Projects' }
 
 /* Same "Current / Due in 20d / Expired" colours as the provider profile */
 function DueStatus({ date, number }) {

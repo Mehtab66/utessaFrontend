@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { roleLabel } from '../../shared/security/roles'
-import { FAX_DOC_TYPES, PHI_PATTERN, PRESENCE, QUICK_REPLIES, crm, labelOf, toneOf } from './crmApi'
+import { PHI_PATTERN, PRESENCE, QUICK_REPLIES, crm, labelOf, toneOf } from './crmApi'
 import { RingCentralCallLog, formatPhone } from './CallDeskPage'
 import { useRingCentralPhone } from './RingCentralPhone'
 import { useCrmEditors } from './CrmEditors'
 import {
-  Alert, Avatar, Button, Card, DataTable, Field, Loading, Modal, PatientPicker, Pill, SearchInput, Segmented,
+  Alert, Avatar, Button, Card, DataTable, Field, Loading, Modal, Pill, SearchInput, Segmented,
   fmtDateTime, fmtRelative, useAsync, useCrmRefs, useDebounced, useToast, AppLink,
 } from './ui'
 import Select from '../../shared/ui/Select'
@@ -17,7 +17,6 @@ const SECTIONS = [
   { id: 'calls', label: 'Calls', icon: 'phone' },
   { id: 'texts', label: 'Texts', icon: 'message', badge: 'unreadTexts' },
   { id: 'voicemail', label: 'Voicemail', icon: 'voicemail', badge: 'newVoicemails' },
-  { id: 'fax', label: 'Fax', icon: 'note', badge: 'unfiledFaxes' },
   { id: 'recordings', label: 'Recordings', icon: 'play' },
   { id: 'contacts', label: 'Contacts', icon: 'users' },
   { id: 'video', label: 'Video visits', icon: 'calendar' },
@@ -49,6 +48,9 @@ export default function PhonePage() {
       toast(err.message, 'error')
     }
   }
+
+  // Old links and bookmarks: faxes have their own page
+  if (params.get('s') === 'fax') return <Navigate to="/app/crm/faxes" replace />
 
   const lines = o?.practice?.lines || []
   const queues = (o?.practice?.queues || []).map((q) => q.name)
@@ -148,9 +150,8 @@ export default function PhonePage() {
             )}
             {o && section === 'texts' && <TextsSection overview={o} params={params} toast={toast} onChanged={overview.reload} onDetails={setCtx} />}
             {o && section === 'voicemail' && <VoicemailSection toast={toast} onChanged={overview.reload} onText={(phone, name) => go('texts', { to: phone, name: name || '' })} />}
-            {o && section === 'fax' && <FaxSection overview={o} toast={toast} onChanged={overview.reload} />}
             {o && section === 'recordings' && <RecordingsSection overview={o} />}
-            {o && section === 'contacts' && <ContactsSection onDetails={setCtx} onText={(c) => go('texts', { to: c.phone, name: c.name })} onFax={(c) => go('fax', { to: c.fax, name: c.name })} />}
+            {o && section === 'contacts' && <ContactsSection onDetails={setCtx} onText={(c) => go('texts', { to: c.phone, name: c.name })} onFax={(c) => navigate(`/app/crm/faxes?to=${encodeURIComponent(formatPhone(c.fax))}&name=${encodeURIComponent(c.name)}`)} />}
             {o && section === 'video' && <VideoSection toast={toast} />}
             {o && section === 'handling' && <HandlingSection overview={o} toast={toast} onSaved={overview.reload} />}
             {o && section === 'system' && <SystemSection overview={o} />}
@@ -626,283 +627,6 @@ function LogVoicemailModal({ open, onClose, onSaved }) {
   )
 }
 
-/* ─── Fax ──────────────────────────────────────────────────────────────── */
-const FAX_STATUS = {
-  QUEUED: ['amber', 'Queued'],
-  SENT: ['green', 'Sent'],
-  FAILED: ['red', 'Failed'],
-  RECEIVED: ['blue', 'Needs filing'],
-  FILED: ['green', 'Filed'],
-}
-
-function FaxSection({ overview, toast, onChanged }) {
-  const [params] = useSearchParams()
-  const faxes = useAsync(() => crm.faxes(), [])
-  const [tab, setTab] = useState('IN')
-  const [selId, setSelId] = useState(null)
-  const [sendOpen, setSendOpen] = useState(Boolean(params.get('to')))
-  const [receiveOpen, setReceiveOpen] = useState(false)
-  const list = (faxes.data || []).filter((f) => tab === 'ALL' || f.direction === tab)
-  const sel = (faxes.data || []).find((f) => f.id === selId) || list[0]
-  const faxNumber = overview.practice.faxNumber
-
-  const refresh = async () => { await faxes.reload(); onChanged() }
-
-  return (
-    <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
-      <Card title="Fax" actions={<Button size="sm" onClick={() => setSendOpen(true)}><Icon name="plus" /> Send a fax</Button>} bodyClassName="p-0">
-        <div className="flex items-center justify-between gap-2 border-b border-mist-100 px-4 py-2.5">
-          <Segmented value={tab} onChange={setTab} options={[{ value: 'IN', label: 'Received' }, { value: 'OUT', label: 'Sent' }, { value: 'ALL', label: 'All' }]} />
-          <button type="button" className="text-[12.5px] font-semibold text-brand-700" onClick={() => setReceiveOpen(true)}>Add scanned</button>
-        </div>
-        <p className="m-0 border-b border-mist-100 px-4 py-2 text-[12px] text-mist-600">{faxNumber ? `Fax number ${faxNumber}` : 'Set the practice fax number under Call handling.'}</p>
-        {faxes.loading ? <div className="px-4"><Loading /></div> : list.length === 0 ? <p className="m-0 px-4 py-6 text-sm text-mist-600">No faxes here.</p> : (
-          <ul className="m-0 list-none p-0">
-            {list.map((f) => {
-              const [tone, label] = FAX_STATUS[f.status] || FAX_STATUS.RECEIVED
-              return (
-                <li key={f.id}>
-                  <button type="button" onClick={() => setSelId(f.id)} className={`flex w-full items-center gap-3 border-b border-mist-100 px-4 py-3 text-left ${sel?.id === f.id ? 'bg-brand-50' : 'hover:bg-mist-25'}`}>
-                    <Icon name={f.direction === 'IN' ? 'download' : 'upload'} className="h-4 w-4 text-mist-600" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13.5px] font-semibold text-navy">{f.partyName || formatPhone(f.faxNumber)}</span>
-                      <span className="block truncate text-[12px] text-mist-600">{fmtRelative(f.createdAt)} · {f.pages || 1} page{f.pages === 1 ? '' : 's'}{f.subject ? ` · ${f.subject}` : ''}</span>
-                    </span>
-                    <Pill tone={tone}>{label}</Pill>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </Card>
-
-      <Card>
-        {!sel ? <p className="m-0 py-6 text-center text-sm text-mist-600">Select a fax.</p> : <FaxDetail fax={sel} toast={toast} onChanged={refresh} />}
-      </Card>
-
-      <SendFaxModal open={sendOpen} direction="OUT" initialTo={params.get('to') || ''} initialName={params.get('name') || ''} onClose={() => setSendOpen(false)} onSaved={async (f) => { setSendOpen(false); toast(overview.phoneStatus === 'CONNECTED' ? 'Fax sent' : 'Fax queued — it sends once the phone system is connected'); setTab('OUT'); setSelId(f.id); await refresh() }} />
-      <SendFaxModal open={receiveOpen} direction="IN" onClose={() => setReceiveOpen(false)} onSaved={async (f) => { setReceiveOpen(false); toast('Fax added'); setTab('IN'); setSelId(f.id); await refresh() }} />
-    </div>
-  )
-}
-
-// last 10 digits, so "+1 (555) 123-4567" and "5551234567" compare equal
-const last10 = (n) => (n || '').replace(/\D/g, '').slice(-10)
-const localDay = (iso) => {
-  const d = new Date(iso)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-function FaxDetail({ fax, toast, onChanged }) {
-  const { partners } = useCrmRefs()
-  const editors = useCrmEditors({ toast, onSaved: () => onChanged() })
-  // the referring office, found by the number the fax came from
-  const partner = useMemo(() => {
-    const d = last10(fax.faxNumber)
-    return d.length === 10 ? partners.find((x) => last10(x.fax) === d) || null : null
-  }, [partners, fax.faxNumber])
-  const linked = fax.referrals || []
-  const createReferral = () => editors.open.referral(null, {
-    sourceFaxId: fax.id,
-    referralPartnerId: partner?.id || '',
-    receivedOn: localDay(fax.createdAt),
-    ...(fax.patientId ? { mode: 'existing', patientId: fax.patientId, __patientIdLabel: fax.patientName } : {}),
-    __faxFrom: partner?.name || fax.partyName || formatPhone(fax.faxNumber),
-  })
-  const [patientId, setPatientId] = useState('')
-  const [docType, setDocType] = useState('Referral')
-  const [fwdOpen, setFwdOpen] = useState(false)
-  const [fwd, setFwd] = useState({ faxNumber: '', partyName: '' })
-  const [error, setError] = useState('')
-  const [tone, label] = FAX_STATUS[fax.status] || FAX_STATUS.RECEIVED
-  const [url, setUrl] = useState(null)
-  const isImage = fax.contentType?.startsWith('image/') && fax.contentType !== 'image/tiff'
-
-  useEffect(() => {
-    setPatientId('')
-    setError('')
-    setFwdOpen(false)
-    let objectUrl = null
-    let alive = true
-    setUrl(null)
-    crm.faxDocumentBlob(fax.id)
-      .then((u) => {
-        objectUrl = u
-        if (alive) setUrl(u)
-        else URL.revokeObjectURL(u)
-      })
-      .catch(() => alive && setError('The document could not be loaded.'))
-    return () => {
-      alive = false
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [fax.id])
-
-  return (
-    <div>
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="m-0 flex-1 text-[17px] font-semibold text-navy">{fax.subject || (fax.direction === 'IN' ? 'Received fax' : 'Sent fax')}</h3>
-        <Pill tone={tone} dot>{label}</Pill>
-      </div>
-      <p className="m-0 mt-0.5 text-[12.5px] text-mist-600">
-        {fax.direction === 'IN' ? 'From' : 'To'} {fax.partyName || 'unknown'} · <span className="font-mono">{formatPhone(fax.faxNumber)}</span> · {fmtDateTime(fax.createdAt)} · {fax.pages || 1} page{fax.pages === 1 ? '' : 's'}
-        {fax.coverPage ? ' · with cover page' : ''}
-      </p>
-      <div className="mt-3 overflow-hidden rounded-[5px] border border-mist-200 bg-mist-50">
-        {!url ? (
-          <div className="p-6"><Loading label="Loading document…" /></div>
-        ) : isImage ? (
-          <img src={url} alt={`Fax ${fax.fileName || ''}`} className="max-h-[420px] w-full object-contain" />
-        ) : fax.contentType === 'application/pdf' ? (
-          <iframe title="Fax document" src={url} className="h-[420px] w-full bg-white" />
-        ) : (
-          <p className="m-0 p-6 text-center text-[13px] text-mist-600">Preview isn’t available for TIFF files — download it below.</p>
-        )}
-      </div>
-      <a href={url || undefined} download={fax.fileName || 'fax'} className="mt-1.5 inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-700"><Icon name="download" className="h-3.5 w-3.5" /> {fax.fileName || 'Open document'}</a>
-
-      {fax.direction === 'IN' && (
-        <div className="mt-4 rounded-[5px] border border-mist-200 p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="m-0 text-[13.5px] font-semibold text-navy">Is this a patient referral?</p>
-              <p className="m-0 mt-0.5 text-[12.5px] text-mist-600">
-                {partner
-                  ? <>From <b className="font-semibold text-ink-950">{partner.name}</b>, matched by fax number.</>
-                  : 'The sender isn’t in your referral partners yet. You can pick or add one in the form.'}
-              </p>
-            </div>
-            <Button onClick={createReferral}><Icon name="plus" /> {linked.length ? 'Create another referral' : 'Create referral'}</Button>
-          </div>
-          {linked.length > 0 && (
-            <ul className="m-0 mt-3 list-none space-y-1.5 border-t border-mist-100 p-0 pt-3">
-              {linked.map((r) => (
-                <li key={r.id} className="flex items-center gap-2 text-[13px] text-mist-700">
-                  <Icon name="check" className="h-3.5 w-3.5 text-success-600" />
-                  Referral created for <b className="font-semibold text-ink-950">{r.patientName || 'a patient'}</b>
-                  <AppLink fallback="hide" to={`/app/crm/referrals?open=${r.id}`} className="ml-auto font-semibold text-brand-700">Open referral</AppLink>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-      {editors.node}
-
-      {fax.direction === 'IN' && (
-        fax.status === 'FILED' ? (
-          <p className="m-0 mt-3 rounded-[5px] bg-brand-50 px-3.5 py-2.5 text-[13px] text-brand-900">
-            Filed to <AppLink className="font-semibold" to={`/app/crm/patients/${fax.patientId}`}>{fax.patientName}</AppLink> as {fax.documentType || 'a document'} by {fax.filedByName} · {fmtRelative(fax.filedAt)}
-          </p>
-        ) : (
-          <div className="mt-4 grid gap-3 rounded-[5px] border border-mist-200 p-3.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:items-end">
-            <label className="block text-[12.5px] font-semibold text-navy">File to patient<PatientPicker value={patientId} onChange={setPatientId} /></label>
-            <Field field={{ name: 'dt', label: 'Document type', type: 'select', options: FAX_DOC_TYPES, noEmpty: true }} value={docType} onChange={setDocType} />
-            <Button disabled={!patientId} onClick={async () => {
-              try {
-                await crm.fileFax(fax.id, { patientId, documentType: docType })
-                toast('Filed to the patient’s timeline')
-                await onChanged()
-              } catch (err) {
-                setError(err.message)
-              }
-            }}>File to chart</Button>
-          </div>
-        )
-      )}
-      {error && <p className="m-0 mt-2 text-[13px] font-semibold text-warn">{error}</p>}
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button variant="secondary" onClick={() => setFwdOpen((v) => !v)}><Icon name="arrowRight" /> Forward</Button>
-        <CallButton phone={fax.faxNumber} small={false} />
-        <span className="text-[12px] text-mist-500">{fax.createdByName ? `Added by ${fax.createdByName}` : ''}</span>
-      </div>
-      {fwdOpen && (
-        <div className="mt-3 grid gap-3 rounded-[5px] border border-mist-200 p-3.5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <Field field={{ name: 'fn', label: 'Fax number *', type: 'tel' }} value={fwd.faxNumber} onChange={(v) => setFwd((p) => ({ ...p, faxNumber: v }))} />
-          <Field field={{ name: 'pn', label: 'Recipient' }} value={fwd.partyName} onChange={(v) => setFwd((p) => ({ ...p, partyName: v }))} />
-          <Button onClick={async () => {
-            try {
-              await crm.forwardFax(fax.id, { faxNumber: fwd.faxNumber, partyName: fwd.partyName || null })
-              toast('Forward queued')
-              setFwdOpen(false)
-              setFwd({ faxNumber: '', partyName: '' })
-              await onChanged()
-            } catch (err) {
-              setError(err.message)
-            }
-          }}>Forward</Button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function SendFaxModal({ open, direction, initialTo = '', initialName = '', onClose, onSaved }) {
-  const [f, setF] = useState({ faxNumber: initialTo, partyName: initialName, patientId: '', subject: '', documentType: 'Medical records', coverPage: true, coverNote: '' })
-  const [file, setFile] = useState(null)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const set = (k) => (v) => setF((p) => ({ ...p, [k]: v }))
-  const out = direction === 'OUT'
-
-  async function submit() {
-    if (!file) return setError('Attach the document.')
-    setBusy(true)
-    setError('')
-    try {
-      const form = new FormData()
-      form.append('direction', direction)
-      form.append('faxNumber', f.faxNumber)
-      if (f.partyName) form.append('partyName', f.partyName)
-      if (f.patientId) form.append('patientId', f.patientId)
-      if (f.subject) form.append('subject', f.subject)
-      if (f.documentType) form.append('documentType', f.documentType)
-      form.append('coverPage', String(out && f.coverPage))
-      if (out && f.coverPage && f.coverNote) form.append('coverNote', f.coverNote)
-      form.append('file', file)
-      const res = await crm.createFax(form)
-      setFile(null)
-      setF({ faxNumber: '', partyName: '', patientId: '', subject: '', documentType: 'Medical records', coverPage: true, coverNote: '' })
-      await onSaved(res)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Modal
-      open={open}
-      size="md"
-      title={out ? 'Send a fax' : 'Add a received fax'}
-      subtitle={out ? null : 'For faxes that arrived on a fax machine — scan and upload them here to file to a chart.'}
-      onClose={onClose}
-      footer={<>
-        {error && <span className="mr-auto max-w-[60%] text-[13px] font-semibold text-warn">{error}</span>}
-        <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button onClick={submit} disabled={busy}>{busy ? 'Uploading…' : out ? 'Send fax' : 'Add fax'}</Button>
-      </>}
-    >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field field={{ name: 'fn', label: out ? 'Fax number *' : 'Sender’s fax number *', type: 'tel', placeholder: '(972) 555-0191' }} value={f.faxNumber} onChange={set('faxNumber')} />
-        <Field field={{ name: 'pn', label: out ? 'Recipient name' : 'Sender', placeholder: 'e.g. Plano Family Medicine' }} value={f.partyName} onChange={set('partyName')} />
-        <label className="block text-[12.5px] font-semibold text-navy sm:col-span-2">About patient (optional)<PatientPicker value={f.patientId} onChange={set('patientId')} /></label>
-        <Field field={{ name: 's', label: 'Subject' }} value={f.subject} onChange={set('subject')} />
-        <Field field={{ name: 'dt', label: 'Document type', type: 'select', options: FAX_DOC_TYPES, noEmpty: true }} value={f.documentType} onChange={set('documentType')} />
-        <label className="block text-[12.5px] font-semibold text-navy sm:col-span-2">
-          Document * <span className="font-normal text-mist-600">PDF, TIFF, JPG or PNG · up to 10 MB</span>
-          <input type="file" accept=".pdf,.tif,.tiff,.jpg,.jpeg,.png,application/pdf,image/tiff,image/jpeg,image/png" onChange={(e) => setFile(e.target.files?.[0] || null)} className="mt-1 block w-full text-[13px] file:mr-3 file:rounded-lg file:border file:border-mist-300 file:bg-white file:px-3 file:py-2 file:text-[13px] file:font-semibold" />
-        </label>
-        {out && <Field field={{ name: 'cp', label: 'Add a cover page with the confidentiality notice', type: 'checkbox' }} value={f.coverPage} onChange={set('coverPage')} />}
-        {out && f.coverPage && <Field field={{ name: 'cn', label: 'Cover page note', type: 'textarea', placeholder: 'e.g. Records request for upcoming visit' }} value={f.coverNote} onChange={set('coverNote')} />}
-      </div>
-    </Modal>
-  )
-}
-
 /* ─── Recordings ───────────────────────────────────────────────────────── */
 function RecordingsSection({ overview }) {
   const days = overview.practice.recordingRetentionDays || 90
@@ -1204,7 +928,7 @@ function SystemSection({ overview }) {
           ['Texts waiting to send', overview.queuedTexts],
           ['Faxes waiting to send', overview.queuedFaxes],
           ['Voicemail to handle', overview.newVoicemails],
-          ['Faxes to file', overview.unfiledFaxes],
+          ['Faxes to sort', overview.unfiledFaxes],
         ].map(([l, v]) => (
           <div key={l} className="rounded-[5px] bg-mist-50 px-3.5 py-3">
             <p className="m-0 font-mono text-[20px] font-semibold text-navy">{v}</p>
@@ -1214,7 +938,7 @@ function SystemSection({ overview }) {
       </div>
       <p className="m-0 mt-4 text-[13px] font-semibold text-navy">What the connection turns on</p>
       <ul className="m-0 mt-1.5 grid list-none gap-1.5 p-0 text-[13px] text-mist-800 sm:grid-cols-2">
-        {['Incoming calls ring here and open the caller’s record', 'Click-to-call from any record', 'Queued texts and faxes are sent', 'Voicemail audio and transcripts arrive automatically', 'Call recordings attach to each call', 'Extensions and live status for the whole team'].map((t) => (
+        {['Incoming calls ring here and open the caller’s record', 'Click-to-call from any record', 'Texts and faxes are sent, and new faxes arrive', 'Voicemail audio and transcripts arrive automatically', 'Call recordings attach to each call', 'Extensions and live status for the whole team'].map((t) => (
           <li key={t} className="flex items-start gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 text-brand-700" strokeWidth={2.2} />{t}</li>
         ))}
       </ul>
