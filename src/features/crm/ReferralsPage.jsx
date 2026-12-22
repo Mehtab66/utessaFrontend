@@ -7,7 +7,7 @@ import { PARTNER_STATUSES, PARTNER_TYPES, PRIORITIES, REFERRAL_STATUSES, crm, la
 import { dueCol } from '../operations/opsShared'
 import { useCrmEditors } from './CrmEditors'
 import { useReferralSteps } from './ReferralSteps'
-import { FindPractice, MyPractice, WaitingReferrals } from './UtessaNetwork'
+import { FindPractice, MyPractice, SenderMissing, WaitingReferrals } from './UtessaNetwork'
 import { doctorOf, isOut, officeOf, openSourceFax } from './referralShared'
 import {
   Alert, Button, ConfirmModal, DataTable, EnumPill, FilterSelect, PageHeader, SearchInput, Tabs, Toolbar, bulkResult, deleteAction, Pill,
@@ -76,6 +76,7 @@ export default function ReferralsPage() {
           )
           : (
             <>
+              <Button variant="secondary" onClick={() => setPanel('mine')}>Utessa network</Button>
               <Button variant="secondary" onClick={() => editors.open.referral(null, { direction: 'INBOUND' })}>Log incoming</Button>
               <Button onClick={() => editors.open.referral(null, { direction: 'OUTBOUND' })}><Icon name="plus" /> New referral</Button>
             </>
@@ -90,7 +91,8 @@ export default function ReferralsPage() {
           { value: 'partners', label: 'Partners', count: partners.data?.length },
         ]}
       />
-      {tab === 'incoming' && <WaitingReferrals onJoin={() => setPanel('mine')} />}
+      {tab === 'outgoing' && <SenderMissing panel={panel} onJoin={() => setPanel('mine')} />}
+      {tab === 'incoming' && <WaitingReferrals panel={panel} onJoin={() => setPanel('mine')} />}
       {tab === 'partners'
         ? <PartnerDirectory state={partners} editors={editors} toast={toast} />
         : <ReferralList key={tab} out={tab === 'outgoing'} state={referrals} toast={toast} late={params.get('attention') === '1'} />}

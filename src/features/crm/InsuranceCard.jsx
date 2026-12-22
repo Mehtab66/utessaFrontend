@@ -229,7 +229,7 @@ function InsuranceForm({ rank, info, onClose, onSave }) {
         fields: [
           {
             name: 'payer', label: 'Insurance company *', type: 'custom', span: 2,
-            render: (value, onChange) => <PayerPicker value={value} onChange={onChange} list={info.mode === 'LIVE'} />,
+            render: (value, onChange) => <PayerPicker value={value} onChange={onChange} list={info.mode === 'LIVE' || info.mode === 'TEST'} />,
           },
           { name: 'memberId', label: 'Member ID' },
           { name: 'groupNumber', label: 'Group number' },

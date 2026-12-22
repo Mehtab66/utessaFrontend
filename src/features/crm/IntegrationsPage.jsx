@@ -3,7 +3,7 @@ import Icon from '../../shared/ui/Icon'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { permissionsFor } from '../../shared/security/roles'
 import { EHR_PROVIDERS, PHONE_PROVIDERS, crm } from './crmApi'
-import { Alert, Button, Card, Field, Loading, PageHeader, Pill, fmtDateTime, formatPhone, useAsync, useToast } from './ui'
+import { Alert, Button, Card, Field, FormModal, INPUT, Loading, Modal, PageHeader, Pill, fmtDateTime, formatPhone, useAsync, useToast } from './ui'
 import { useRingCentralPhone } from './RingCentralPhone'
 
 const STATUS = {
@@ -31,7 +31,7 @@ export default function IntegrationsPage() {
       <Alert>{error}</Alert>
       <Alert tone="info">
         Live connectors are being rolled out. Save your preferences now — Utessa marks the connection as requested and
-        queues new patients and appointments so nothing is missed when the link goes live. Credentials are never stored on this page.
+        queues new patients and appointments so nothing is missed when the link goes live. Don’t type passwords into these preferences.
       </Alert>
       {!canEdit && <Alert tone="warn">Only owners, admins and office managers can change integration settings.</Alert>}
       <RingCentralCard canEdit={canEdit} toast={toast} />
@@ -199,7 +199,8 @@ function InsuranceChecksCard({ canEdit, toast }) {
     >
       {!data ? (error ? <Alert>{error}</Alert> : <Loading />) : (
         <div className="space-y-3">
-          {data.mode === 'OFF' && <Alert tone="info">Utessa’s connection to the insurers is not on yet. You can save these settings now.</Alert>}
+          <AvailityAccount account={data.account} canEdit={canEdit} onChanged={(next, text) => { setData(next); toast(text) }} />
+          {data.mode === 'OFF' && !data.account.connected && <Alert tone="info">Checks are off until your practice connects its Availity account. You can save the settings below now.</Alert>}
           {data.mode === 'TEST' && <Alert tone="warn">Test mode: “Check now” shows a made-up answer from Availity’s demo. Nothing about your patients is sent.</Alert>}
           <fieldset disabled={!canEdit} className="m-0 border-0 p-0">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -221,6 +222,113 @@ function InsuranceChecksCard({ canEdit, toast }) {
         </div>
       )}
     </Card>
+  )
+}
+
+/** The practice's own Availity account. Availity bills the practice for its checks. */
+function AvailityAccount({ account: a, canEdit, onChanged }) {
+  const [open, setOpen] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const keyField = (name, label, hint) => ({
+    name, label, type: 'custom', span: 2, hint,
+    render: (value, onChange) => <input className={INPUT} type={name === 'clientSecret' ? 'password' : 'text'} autoComplete="new-password" spellCheck={false} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />,
+  })
+  const keepHint = a.connected ? 'Leave both keys empty to keep the saved ones.' : null
+
+  async function connect(v) {
+    const next = await crm.connectAvaility({
+      mode: v.mode,
+      clientId: v.clientId?.trim() || null,
+      clientSecret: v.clientSecret?.trim() || null,
+      monthlyLimit: Number(v.monthlyLimit) || 0,
+      agreed: Boolean(v.agreed),
+    })
+    setOpen(false)
+    onChanged(next, 'Availity account saved')
+  }
+
+  async function disconnect() {
+    setBusy(true)
+    setProblem('')
+    try {
+      const next = await crm.disconnectAvaility()
+      setRemoving(false)
+      onChanged(next, 'Availity account disconnected')
+    } catch (err) {
+      setProblem(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="rounded-[5px] border border-mist-200 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="m-0 text-[14px] font-semibold text-navy">Your Availity account</p>
+          <p className="m-0 mt-0.5 text-[12.5px] text-mist-600">
+            {a.connected
+              ? `Client ID ending in ${a.clientIdEnd || '…'} · ${a.mode === 'LIVE' ? 'real patients' : 'sandbox test'} · connected by ${a.connectedByName || 'your practice'}, ${fmtDateTime(a.connectedAt)}`
+              : a.utessaAccount
+                ? 'Not connected. Checks go through Utessa’s account until you connect your own.'
+                : 'Not connected. Connect it to check insurance. Availity bills your practice for the checks.'}
+          </p>
+        </div>
+        {canEdit && (
+          <div className="flex gap-2">
+            {a.connected && <Button variant="danger" onClick={() => { setProblem(''); setRemoving(true) }}>Disconnect</Button>}
+            <Button variant={a.connected ? 'secondary' : 'primary'} onClick={() => setOpen(true)}>{a.connected ? 'Change' : 'Connect Availity'}</Button>
+          </div>
+        )}
+      </div>
+      {a.problem && <p className="m-0 mt-2 text-[13px] font-semibold text-warn">{a.problem}</p>}
+      <FormModal
+        open={open}
+        size="md"
+        title="Your Availity account"
+        subtitle="Utessa checks the keys with Availity before it saves them. They are stored encrypted and never shown again."
+        initial={{ mode: a.mode || 'TEST', clientId: '', clientSecret: '', monthlyLimit: a.monthlyLimit, agreed: false }}
+        sections={[{
+          fields: [
+            {
+              name: 'mode', label: 'What are these keys for?', type: 'select', noEmpty: true, span: 2,
+              options: [{ value: 'TEST', label: 'Sandbox test (made-up patients, free)' }, ...(a.liveOpen || a.mode === 'LIVE' ? [{ value: 'LIVE', label: 'Real patients' }] : [])],
+              hint: a.liveOpen ? null : 'Checks for real patients are not open in Utessa yet.',
+            },
+            keyField('clientId', 'Client ID', keepHint || 'From your app at build.availity.com.'),
+            keyField('clientSecret', 'Client secret', keepHint || 'Availity shows it only once, when you create it.'),
+            { name: 'monthlyLimit', label: 'Most real checks in a month', type: 'number', min: 1, max: 100000, hint: 'Stops a mistake from becoming a large bill.' },
+            {
+              name: 'agreed', type: 'checkbox', span: 2, show: (v) => v.mode === 'LIVE' && Boolean(v.clientId || v.clientSecret || a.mode !== 'LIVE'),
+              label: 'Our practice signed Availity’s agreement and BAA, and lets Utessa send checks with this account.',
+              hint: 'Availity bills your practice for these checks.',
+            },
+          ],
+        }]}
+        submitLabel="Test and save"
+        onSubmit={connect}
+        onClose={() => setOpen(false)}
+      />
+      <Modal
+        open={removing}
+        size="sm"
+        title="Disconnect Availity?"
+        onClose={() => setRemoving(false)}
+        footer={(
+          <>
+            <Button variant="secondary" onClick={() => setRemoving(false)}>Cancel</Button>
+            <Button variant="danger" disabled={busy} onClick={disconnect}>{busy ? 'Disconnecting…' : 'Disconnect'}</Button>
+          </>
+        )}
+      >
+        <p className="m-0 text-[13.5px] text-navy">
+          Utessa deletes your saved keys. {a.utessaAccount ? 'New checks then go through Utessa’s account.' : 'Insurance checks stop until you connect again.'} Earlier answers stay.
+        </p>
+        {problem && <p className="m-0 mt-2 text-[13px] font-semibold text-warn">{problem}</p>}
+      </Modal>
+    </div>
   )
 }
 

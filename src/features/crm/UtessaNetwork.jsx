@@ -1,4 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAuth } from '../../shared/auth/AuthContext'
+import Icon from '../../shared/ui/Icon'
+import { BackupCodes, TwoStepScan } from '../team/TwoStepParts'
+import { myAccount } from '../team/teamApi'
 import { crm } from './crmApi'
 import {
   Alert, AppLink, Button, Card, DetailGrid, Field, Loading, Modal, Pill, SearchInput, SidePanel, fmtDate, fmtDateTime, formatPhone, nullify,
@@ -35,22 +39,56 @@ const PROFILE = [
   { name: 'listed', label: 'Show us in the directory', type: 'checkbox', span: 2, hint: 'Practices on Utessa can find you. Offices that already have your NPI can send to you either way.' },
 ]
 
+const JOIN_STEPS = [['find', 'Your practice'], ['details', 'Check details'], ['signin', 'Protect sign-in']]
+
+/** Where a practice is while it joins, like the steps of the New patient window. */
+function JoinSteps({ step, signIn }) {
+  const steps = signIn ? JOIN_STEPS : JOIN_STEPS.slice(0, 2)
+  const at = steps.findIndex(([key]) => key === step)
+  return (
+    <ol className="m-0 mb-5 flex list-none flex-wrap gap-x-5 gap-y-2 p-0">
+      {steps.map(([key, label], i) => (
+        <li key={key} aria-current={i === at ? 'step' : undefined} className={`flex items-center gap-2 text-[13px] font-bold ${i === at ? 'text-navy' : i < at ? 'text-brand-700' : 'text-mist-500'}`}>
+          <span className={`flex h-[26px] w-[26px] items-center justify-center rounded-full border-2 text-[12px] ${i === at ? 'border-brand-600 bg-brand-600 text-white' : i < at ? 'border-brand-600 text-brand-700' : 'border-mist-300'}`}>
+            {i < at ? <Icon name="check" className="h-3.5 w-3.5" strokeWidth={2.6} /> : i + 1}
+          </span>
+          {label}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 /** Our practice in the Utessa network: join, the check, and the profile other practices see. */
 export function MyPractice({ open, onClose, toast }) {
+  // Backup codes are shown only once, so the window stays open until the person says they saved them
+  const keepOpen = useRef(null)
+  const close = useCallback(() => { if (keepOpen.current) keepOpen.current(); else onClose() }, [onClose])
   return (
-    <Modal open={open} onClose={onClose} title="Utessa network" subtitle="Send and receive referrals directly with other practices on Utessa. Receiving and replying are always free.">
-      {open && <MyPracticeForm onClose={onClose} toast={toast} />}
+    <Modal open={open} onClose={close} title="Utessa network" subtitle="Send and receive referrals directly with other practices on Utessa. Receiving and replying are always free.">
+      {open && <MyPracticeForm onClose={onClose} keepOpen={keepOpen} toast={toast} />}
     </Modal>
   )
 }
 
-function MyPracticeForm({ onClose, toast }) {
+function MyPracticeForm({ onClose, keepOpen, toast }) {
+  const { user } = useAuth()
   const { team } = useCrmRefs()
   const { data, loading, error, setData } = useAsync(() => crm.networkMe(), [])
   const [v, setV] = useState(null)
   const [found, setFound] = useState(null)
   const [busy, setBusy] = useState('')
   const [problem, setProblem] = useState('')
+  const [step, setStep] = useState('find') // find, details, signin; a practice that joined before starts on its profile
+  const [setup, setSetup] = useState(null) // two-step sign-in: { secret, otpauthUrl }
+  const [code, setCode] = useState('')
+  const [codes, setCodes] = useState(null) // backup codes, until the person says they saved them
+  const [turnedOn, setTurnedOn] = useState(false) // two-step sign-in was turned on in this window
+
+  useEffect(() => {
+    keepOpen.current = codes ? () => setProblem('Save your backup codes first, then continue below.') : null
+    return () => { keepOpen.current = null }
+  }, [codes, keepOpen])
 
   useEffect(() => {
     if (data) setV({ ...data, ownerUserId: data.ownerUserId || '', acceptTerms: false })
@@ -75,16 +113,21 @@ function MyPracticeForm({ onClose, toast }) {
   // A first join, a new NPI or a refused check goes to Utessa staff again
   const needsCheck = data.status === 'NONE' || data.status === 'REJECTED' || npi !== data.npi
   const registry = found?.npi === npi ? found : null
-  const showProfile = !needsCheck || registry
+  const joining = data.status === 'NONE'
+  const showProfile = joining ? step === 'details' && registry : !needsCheck || registry
+  const protectedSignIn = data.twoStepOn || turnedOn
 
   const find = () => act('find', async () => {
     if (!/^\d{10}$/.test(npi)) throw new Error('An NPI has 10 digits.')
     const r = await crm.networkLookup(npi)
-    setFound(r)
+    // Fills what is empty, or what an earlier NPI filled; typed text stays
+    const fill = (p, name, key = name) => (!p[name] || p[name] === found?.[key] ? r[key] || '' : p[name])
     setV((p) => ({
-      ...p, npi, displayName: p.displayName || r.name, specialty: p.specialty || r.specialty, phone: p.phone || r.phone, fax: p.fax || r.fax,
-      street: p.street || r.street, city: p.city || r.city, state: p.state || r.state, zip: p.zip || r.zip,
+      ...p, npi, displayName: fill(p, 'displayName', 'name'),
+      ...Object.fromEntries(['specialty', 'phone', 'fax', 'street', 'city', 'state', 'zip'].map((name) => [name, fill(p, name)])),
     }))
+    setFound(r)
+    if (joining) setStep('details')
   })
   const save = () => act('save', async () => {
     const fields = ['npi', 'acceptTerms', ...PROFILE.map((f) => f.name)]
@@ -92,14 +135,67 @@ function MyPracticeForm({ onClose, toast }) {
     const saved = await crm.saveNetworkMe({ ...body, npi, acceptTerms: Boolean(v.acceptTerms), acceptingNew: Boolean(v.acceptingNew), listed: Boolean(v.listed) })
     setData(saved)
     setFound(null)
+    setStep('find')
+    setSetup(null)
+    setCodes(null)
     toast(needsCheck ? 'Sent to Utessa for the check' : 'Profile saved')
     if (!needsCheck) onClose()
   })
+  // Two-step sign-in is set up here too, so nobody has to leave a half-filled form
+  const toSignIn = () => act('setup', async () => {
+    if (!String(v.displayName || '').trim()) throw new Error('Enter the practice name.')
+    if (!/^\S+@\S+\.\S+$/.test(String(v.notifyEmail || '').trim())) throw new Error('Enter an email for notices.')
+    setCode('')
+    setSetup(await myAccount.twoStepSetup())
+    setStep('signin')
+  })
+  const turnOn = () => act('code', async () => {
+    if (code.length !== 6) throw new Error('Enter the 6-digit code from your app.')
+    setCodes((await myAccount.twoStepEnable(code)).codes)
+    setTurnedOn(true)
+  })
   const [tone, label] = STATUS[data.status] || []
+
+  if (step === 'signin' && codes) {
+    return (
+      <div className="space-y-4">
+        {joining && <JoinSteps step={step} signIn={!data.twoStepOn} />}
+        <div>
+          <h3 className="m-0 text-[15px] font-semibold text-ink-950">Two-step sign-in is on. Save your backup codes</h3>
+          <p className="m-0 mt-0.5 text-[13.5px] text-mist-700">Use one if your phone isn't with you. Each code works once. You won't see them again.</p>
+        </div>
+        <BackupCodes codes={codes} email={user?.email} onCopied={() => toast('Copied')} />
+        <Alert>{problem}</Alert>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" disabled={Boolean(busy)} onClick={() => { setProblem(''); setCodes(null); setStep('details') }}>I saved them. Back to details</Button>
+          <Button disabled={Boolean(busy)} onClick={save}>{busy === 'save' ? 'Sending…' : 'I saved them. Send for the check'}</Button>
+        </div>
+      </div>
+    )
+  }
+  if (step === 'signin' && setup) {
+    return (
+      <form onSubmit={(e) => { e.preventDefault(); turnOn() }} noValidate className="space-y-4">
+        {joining && <JoinSteps step={step} signIn={!data.twoStepOn} />}
+        <div>
+          <h3 className="m-0 text-[15px] font-semibold text-ink-950">Protect your sign-in with your phone</h3>
+          <p className="m-0 mt-0.5 text-[13.5px] text-mist-700">
+            Referrals contain patient information. So after your password, Utessa will also ask for a code from your phone. You need a free authenticator app, such as Google Authenticator or Microsoft Authenticator. Install it from your phone's app store if you don't have one.
+          </p>
+        </div>
+        <TwoStepScan setup={setup} code={code} onCode={(x) => { setCode(x); setProblem('') }} />
+        <Alert>{problem}</Alert>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" disabled={Boolean(busy)} onClick={() => { setProblem(''); setStep('details') }}>Back</Button>
+          <Button type="submit" disabled={Boolean(busy)}>{busy === 'code' ? 'Checking…' : 'Turn on'}</Button>
+        </div>
+      </form>
+    )
+  }
 
   return (
     <div className="space-y-4">
-      <Alert>{problem}</Alert>
+      {!joining && <Alert>{problem}</Alert>}
       {data.status === 'PENDING' && (
         <section className="rounded-[5px] border border-brand-100 bg-brand-50 px-5 py-4">
           <h3 className="m-0 text-[15px] font-semibold text-ink-950">Utessa will call {formatPhone(data.registryPhone)}</h3>
@@ -130,12 +226,21 @@ function MyPracticeForm({ onClose, toast }) {
       {!data.canEdit ? (
         <p className="m-0 text-[13.5px] text-mist-700">{data.status === 'NONE' ? 'Your practice has not joined yet. An owner or admin can do it here.' : 'An owner or admin can change the profile.'}</p>
       ) : (
-        <form onSubmit={(e) => { e.preventDefault(); if (showProfile) save(); else find() }} className="space-y-4">
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="min-w-[200px] flex-1"><Field field={{ name: 'npi', label: 'NPI of the practice *', placeholder: '10 digits' }} value={v.npi} onChange={set('npi')} /></div>
-            {needsCheck && <Button variant={registry ? 'secondary' : 'primary'} disabled={Boolean(busy)} onClick={find} type="button">{busy === 'find' ? 'Searching…' : 'Find in the NPI registry'}</Button>}
-          </div>
-          {needsCheck && registry && (
+        <form noValidate onSubmit={(e) => { e.preventDefault(); if (!showProfile) find(); else if (needsCheck && !protectedSignIn) toSignIn(); else save() }} className="space-y-4">
+          {joining && <JoinSteps step={step} signIn={!data.twoStepOn} />}
+          {joining && step === 'find' && (
+            <div>
+              <h3 className="m-0 text-[15px] font-semibold text-ink-950">Find your practice</h3>
+              <p className="m-0 mt-0.5 text-[13.5px] text-mist-700">Enter your practice's NPI and we fill in the details from the public NPI registry. After you finish, Utessa calls your practice once to check that it is you.</p>
+            </div>
+          )}
+          {(!joining || step === 'find') && (
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-[200px] flex-1"><Field field={{ name: 'npi', label: 'NPI of the practice *', placeholder: '10 digits' }} value={v.npi} onChange={set('npi')} /></div>
+              {needsCheck && !joining && <Button variant={registry ? 'secondary' : 'primary'} disabled={Boolean(busy)} onClick={find} type="button">{busy === 'find' ? 'Searching…' : 'Find in the NPI registry'}</Button>}
+            </div>
+          )}
+          {needsCheck && registry && (!joining || showProfile) && (
             <div className="rounded-[5px] border border-mist-200 bg-mist-25 px-4 py-3 text-[13.5px] text-navy">
               <p className="m-0 font-semibold">{registry.name}</p>
               <p className="m-0">{registry.address}</p>
@@ -160,12 +265,17 @@ function MyPracticeForm({ onClose, toast }) {
               )}
             </>
           )}
-          {needsCheck && !data.twoStepOn && (
-            <Alert tone="warn">First turn on two-step sign-in for yourself in <AppLink to="/app/profile?section=security" className="font-semibold text-brand-700">My profile, Sign-in and security</AppLink>.</Alert>
-          )}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={onClose}>Close</Button>
-            {showProfile && <Button type="submit" disabled={Boolean(busy) || (needsCheck && (!v.acceptTerms || !data.twoStepOn))}>{busy === 'save' ? 'Saving…' : needsCheck ? 'Send for the check' : 'Save'}</Button>}
+          {joining && <Alert>{problem}</Alert>}
+          <div className="flex flex-wrap justify-end gap-2">
+            {joining && showProfile
+              ? <Button variant="secondary" disabled={Boolean(busy)} onClick={() => { setProblem(''); setStep('find') }}>Back</Button>
+              : <Button variant="secondary" onClick={onClose}>Close</Button>}
+            {joining && !showProfile && <Button type="submit" disabled={Boolean(busy)}>{busy === 'find' ? 'Searching…' : 'Find my practice'}</Button>}
+            {showProfile && (
+              <Button type="submit" disabled={Boolean(busy) || (needsCheck && !v.acceptTerms)}>
+                {busy === 'save' ? 'Saving…' : busy === 'setup' ? 'Opening…' : !needsCheck ? 'Save' : protectedSignIn ? 'Send for the check' : 'Next: protect your sign-in'}
+              </Button>
+            )}
           </div>
         </form>
       )}
@@ -174,27 +284,57 @@ function MyPracticeForm({ onClose, toast }) {
 }
 
 /** Referrals sent to the owner's email by secure link: they are not in the list until both practices are checked. */
-export function WaitingReferrals({ onJoin }) {
-  const { data, error } = useAsync(() => crm.networkWaiting(), [])
+export function WaitingReferrals({ panel, onJoin }) {
+  // Asked again when the network window closes: joining changes what this says
+  const { data: all, error } = useAsync(() => Promise.all([crm.networkWaiting(), crm.networkMe()]), [panel])
   if (error) return <Alert>{error}</Alert>
+  const [data, me] = all || []
   if (!data?.length) return null
+  const joined = me.status === 'VERIFIED'
+  const one = data.length === 1
+  const it = one ? 'It moves' : 'They move'
+  const explain = joined
+    ? `Your practice is in the Utessa network. ${it} into this list by ${one ? 'itself' : 'themselves'} once the sender joins too. Until then, open ${one ? 'it' : 'them'} here with a code we email you.`
+    : me.status === 'PENDING'
+      ? `Utessa still has to check your practice by phone. ${it} into this list once your practice and the sender are both checked. Until then, open ${one ? 'it' : 'them'} here with a code we email you.`
+      : `Open ${one ? 'it' : 'them'} here with a code we email you. To get referrals straight into this list, your practice and the sender both need to join the Utessa network.`
   return (
     <section className="mb-4 rounded-[5px] border border-brand-100 bg-brand-50 px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-[280px]">
           <h2 className="m-0 text-[15px] font-semibold text-ink-950">{data.length === 1 ? '1 referral was sent to you by secure link' : `${data.length} referrals were sent to you by secure link`}</h2>
-          <p className="m-0 mt-0.5 text-[13.5px] text-mist-800">Open it here with a code we email you. It moves into this list once your practice and the sender are both checked in the Utessa network.</p>
+          <p className="m-0 mt-0.5 text-[13.5px] text-mist-800">{explain}</p>
         </div>
-        <Button variant="secondary" onClick={onJoin}>Utessa network</Button>
+        {!joined && <Button variant="secondary" onClick={onJoin}>{me.status === 'PENDING' ? 'See the check' : 'Join the Utessa network'}</Button>}
       </div>
       <ul className="m-0 mt-3 list-none border-t border-brand-100 p-0">
         {data.map((w) => (
           <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-100 py-2.5 text-[13.5px] text-navy last:border-0 last:pb-0">
-            <span><b className="font-semibold">{w.practiceName}</b>, sent {fmtDateTime(w.sentAt)}{w.openedAt ? ', opened before' : ', not opened yet'}</span>
+            <span><b className="font-semibold">{w.practiceName}</b>, sent {fmtDateTime(w.sentAt)}{w.openedAt ? ', opened before' : ', not opened yet'}{joined && w.senderChecked === false && <span className="block text-[12.5px] text-mist-600">Waiting for {w.practiceName} to join the Utessa network</span>}</span>
             <a href={`/referral#${w.token}`} target="_blank" rel="noreferrer" className="font-semibold text-brand-700">Open referral</a>
           </li>
         ))}
       </ul>
+    </section>
+  )
+}
+
+/** For the sender: offices that got our secure links are already in the network, only we are missing. */
+export function SenderMissing({ panel, onJoin }) {
+  const { data: me } = useAsync(() => crm.networkMe(), [panel])
+  const n = me?.referralsWaiting || 0
+  if (!n || me.status === 'VERIFIED') return null
+  const pending = me.status === 'PENDING'
+  return (
+    <section className="mb-4 flex flex-wrap items-start justify-between gap-3 rounded-[5px] border border-brand-100 bg-brand-50 px-5 py-4">
+      <div className="min-w-0 flex-1 basis-[280px]">
+        <h2 className="m-0 text-[15px] font-semibold text-ink-950">{pending ? 'Your practice still has to be checked by phone' : 'Join the Utessa network to share referrals directly'}</h2>
+        <p className="m-0 mt-0.5 text-[13.5px] text-mist-800">
+          {n === 1 ? '1 referral you sent is at an office that is already in the network.' : `${n} referrals you sent are at offices that are already in the network.`}{' '}
+          Once your practice {pending ? 'is checked' : 'joins and is checked'}, {n === 1 ? 'it moves' : 'they move'} into their Utessa account, and you both see the same status and messages.
+        </p>
+      </div>
+      <Button variant={pending ? 'secondary' : 'primary'} onClick={onJoin}>{pending ? 'See the check' : 'Join the Utessa network'}</Button>
     </section>
   )
 }

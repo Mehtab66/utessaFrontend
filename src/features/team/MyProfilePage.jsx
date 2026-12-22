@@ -7,11 +7,11 @@ import {
   Alert, AppLink, Button, Card, ConfirmModal, DataTable, DetailGrid, Empty, FormModal, Loading, Pill, fmtDate, fmtDateTime,
   INPUT, Modal, fmtRelative, initials, useAsync, useCanOpen, useToast,
 } from '../crm/ui'
-import { QrCode } from '../../shared/ui/QrCode'
 import { Toggle } from '../workspace/kit'
 import { DOC_CATALOG, EXPIRING_DOCS, LinkButton, ProfileHeader, UploadModal, dueState, fmtSize, requiredDocs } from '../operations/opsShared'
 import { ENROLL_TONE } from '../operations/InsuranceCredentialingPage'
 import { PRIV_TONE } from '../operations/HospitalPrivilegesPage'
+import { BackupCodes, TwoStepScan } from './TwoStepParts'
 import { myAccount, myProfile, myProfileSave, team } from './teamApi'
 import { ops } from '../operations/opsApi'
 import { GoogleAccountCard, MicrosoftAccountCard, ZoomAccountCard } from '../calendar/GoogleConnect'
@@ -917,15 +917,6 @@ function TwoStepCard({ account, reloadAccount, showToast }) {
       setBusy(false)
     }
   }
-  const codesText = (codes || []).join('\n')
-  function download() {
-    const blob = new Blob([`Utessa backup codes for ${account.email}\nEach code works once.\n\n${codesText}\n`], { type: 'text/plain' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = 'utessa-backup-codes.txt'
-    a.click()
-    URL.revokeObjectURL(a.href)
-  }
 
   return (
     <Card
@@ -961,26 +952,7 @@ function TwoStepCard({ account, reloadAccount, showToast }) {
       >
         {setup && (
           <form onSubmit={confirm} className="space-y-4">
-            <p className="m-0 text-[13px] text-mist-700"><b className="font-semibold text-ink-950">1.</b> In your authenticator app, add an account and scan this QR code.</p>
-            <div className="flex flex-wrap items-center gap-5">
-              <div className="rounded-[5px] border border-mist-200 p-2"><QrCode text={setup.otpauthUrl} size={176} /></div>
-              <div className="min-w-0 flex-1 text-[12.5px] text-mist-600">
-                Can't scan it? Choose "Enter a setup key" in the app and type this key:
-                <code className="mt-1.5 block break-all rounded-[5px] bg-mist-50 px-2.5 py-2 font-mono text-[13px] text-ink-950">{setup.secret}</code>
-              </div>
-            </div>
-            <label className="block text-[13px] text-mist-700">
-              <b className="font-semibold text-ink-950">2.</b> Enter the 6-digit code the app shows for Utessa.
-              <input
-                className={`${INPUT} max-w-[180px] font-mono tracking-[0.2em]`}
-                value={code}
-                onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setErr('') }}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                placeholder="123456"
-                autoFocus
-              />
-            </label>
+            <TwoStepScan setup={setup} code={code} onCode={(v) => { setCode(v); setErr('') }} />
             <Alert>{err}</Alert>
           </form>
         )}
@@ -994,13 +966,7 @@ function TwoStepCard({ account, reloadAccount, showToast }) {
         onClose={() => setCodes(null)}
         footer={<Button onClick={() => { setCodes(null); showToast('Two-step sign-in is on') }}>I saved them</Button>}
       >
-        <div className="grid grid-cols-2 gap-2 rounded-[5px] border border-mist-200 bg-mist-25 p-3 font-mono text-[14px] text-ink-950">
-          {(codes || []).map((c) => <span key={c}>{c}</span>)}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={() => { navigator.clipboard?.writeText(codesText); showToast('Copied') }}>Copy</Button>
-          <Button size="sm" variant="secondary" onClick={download}><Icon name="download" className="h-4 w-4" />Download</Button>
-        </div>
+        {codes && <BackupCodes codes={codes} email={account.email} onCopied={() => showToast('Copied')} />}
       </Modal>
 
       <FormModal

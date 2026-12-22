@@ -166,7 +166,7 @@ export default function WelcomeTour({ scope = 'full', modules = [], pages = {}, 
     setIndex(Math.max(0, Math.min(steps.length - 1, to)))
   }, [index, steps, onModuleDone])
 
-  // Finishing the tour takes the person to the home screen.
+  // Finishing the tour takes the person to the home screen; closing it early leaves them on the page they see.
   const next = () => (step.kind === 'done' ? finish('/app') : goTo(index + 1))
   const back = () => goTo(index - 1)
   const skipModule = () => {
@@ -318,7 +318,7 @@ export default function WelcomeTour({ scope = 'full', modules = [], pages = {}, 
         message="You won’t see the rest of the tour. You can replay it any time from your profile menu → Take the tour."
         confirmLabel="Close tour"
         danger={false}
-        onConfirm={() => { setConfirmSkip(false); finish('/app') }}
+        onConfirm={() => { setConfirmSkip(false); finish() }}
         onClose={() => setConfirmSkip(false)}
       />
     </>

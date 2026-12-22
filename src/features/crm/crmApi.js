@@ -105,6 +105,8 @@ export const crm = {
   insurancePayers: (q) => api(`${BASE}/insurance/payers${qs({ q })}`),
   insuranceSettings: () => api(`${BASE}/insurance/settings`),
   saveInsuranceSettings: (body) => api(`${BASE}/insurance/settings`, { method: 'PUT', body }),
+  connectAvaility: (body) => api(`${BASE}/insurance/account`, { method: 'PUT', body }),
+  disconnectAvaility: () => api(`${BASE}/insurance/account`, { method: 'DELETE' }),
   referralStep: (id, step, body = {}) => api(`${BASE}/referrals/${id}/steps/${step}`, { method: 'POST', body: { ...body, timeZone: tz() } }),
   resendReferral: (id, partnerId) => api(`${BASE}/referrals/${id}/resend`, { method: 'POST', body: { partnerId } }),
   referralMessage: (id, text) => api(`${BASE}/referrals/${id}/messages`, { method: 'POST', body: { text } }),
