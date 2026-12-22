@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { REFERRAL_STATUSES, crm, labelOf } from './crmApi'
-import { CANCEL_REASONS, DECLINE_REASONS_IN, DECLINE_REASONS_OUT, DOC_FILES, OTHER_WAYS, isOut, officeOf } from './referralShared'
-import { FormModal, formatPhone, fromLocalInput, toLocalInput } from './ui'
+import { CANCEL_REASONS, DECLINE_REASONS_IN, DECLINE_REASONS_OUT, DOC_FILES, JOIN_TO_SEND, OTHER_WAYS, isOut, officeOf } from './referralShared'
+import { AppLink, FormModal, formatPhone, fromLocalInput, toLocalInput } from './ui'
 
 const FAX = { value: 'FAX', label: 'Fax from Utessa' }
 const LINK = { value: 'LINK', label: 'Secure link by email' }
@@ -24,6 +24,11 @@ function contact(r, ctx, { others = [], show = () => true } = {}) {
     initial: { how, faxNumber: formatPhone(r.officeFax) || '', email: r.officeEmail || '', faxChecked: false, emailChecked: false },
     fields: [
       { name: 'how', label: 'How?', type: 'select', noEmpty: true, span: 2, options: ways, show },
+      !shared && ctx.networkStatus && ctx.networkStatus !== 'VERIFIED' && !ctx.network?.problem && {
+        name: 'direct', type: 'info', show,
+        text: ctx.networkStatus === 'PENDING' ? 'After Utessa checks your practice by phone, you can also send straight to practices in the Utessa network.'
+          : <>{JOIN_TO_SEND} <AppLink to="/app/crm/referrals?network=1" className="font-semibold text-brand-700">Join the Utessa network</AppLink></>,
+      },
       ctx.network?.problem && { name: 'join', type: 'info', text: ctx.network.problem, show },
       ctx.network && { name: 'who', type: 'info', text: `${ctx.network.officeLegalName}, NPI ${ctx.network.officeNpi}${ctx.network.officeAddress ? `, ${ctx.network.officeAddress}` : ''}. Utessa checked this practice by phone.`, show: (v) => show(v) && inUtessa(v) },
       direct && !ctx.network.acceptingNew && { name: 'closed', type: 'info', tone: 'warn', text: 'This practice says it is not accepting new referrals now.', show: (v) => show(v) && inUtessa(v) && !shared },
@@ -90,7 +95,7 @@ const authorization = {
   }),
 }
 
-/** The form for each step: what it asks and what it sends. ctx: { canFax, link, linkProblem, linkWarning, missing, partners, network, sendProblem }. */
+/** The form for each step: what it asks and what it sends. ctx: { canFax, link, linkProblem, linkWarning, missing, partners, network, networkStatus, sendProblem }. */
 const STEPS = {
   send: (r, ctx) => {
     if (ctx.network?.shared) {
@@ -129,7 +134,7 @@ const STEPS = {
         if (inUtessa(v)) return crm.referralStep(r.id, 'send-utessa', { note: linkNote })
         return byLink(v) ? crm.referralStep(r.id, 'send-link', { ...v, note: linkNote }) : crm.referralStep(r.id, 'send', { ...v, note: faxNote })
       },
-      done: (v) => (inUtessa(v) ? 'Referral sent in Utessa' : byLink(v) ? 'Email sent to the office' : 'Sending the fax'),
+      done: (v, result) => (inUtessa(v) || result?.sentHow === 'UTESSA' ? 'Referral sent. It is in their Utessa list now.' : byLink(v) ? 'Email sent to the office' : 'Sending the fax'),
     }
   },
   'sent-another-way': (r) => ({
@@ -356,7 +361,7 @@ export function useReferralSteps({ toast, onDone }) {
       onSubmit={async (v) => {
         const result = await def.run(v)
         setState(null)
-        toast(typeof def.done === 'function' ? def.done(v) : def.done)
+        toast(typeof def.done === 'function' ? def.done(v, result) : def.done)
         await onDone(state.step, result)
       }}
     />

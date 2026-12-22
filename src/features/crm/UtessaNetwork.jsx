@@ -3,6 +3,8 @@ import { useAuth } from '../../shared/auth/AuthContext'
 import Icon from '../../shared/ui/Icon'
 import { BackupCodes, TwoStepScan } from '../team/TwoStepParts'
 import { myAccount } from '../team/teamApi'
+import { JOIN_TO_SEND } from './referralShared'
+import { inAppPath } from '../outside/outsideApi'
 import { crm } from './crmApi'
 import {
   Alert, AppLink, Button, Card, DetailGrid, Field, Loading, Modal, Pill, SearchInput, SidePanel, fmtDate, fmtDateTime, formatPhone, nullify,
@@ -60,12 +62,17 @@ function JoinSteps({ step, signIn }) {
 }
 
 /** Our practice in the Utessa network: join, the check, and the profile other practices see. */
-export function MyPractice({ open, onClose, toast }) {
+export function MyPractice({ open, verified, onClose, toast }) {
   // Backup codes are shown only once, so the window stays open until the person says they saved them
   const keepOpen = useRef(null)
   const close = useCallback(() => { if (keepOpen.current) keepOpen.current(); else onClose() }, [onClose])
   return (
-    <Modal open={open} onClose={close} title="Utessa network" subtitle="Send and receive referrals directly with other practices on Utessa. Receiving and replying are always free.">
+    <Modal
+      open={open}
+      onClose={close}
+      title={verified ? 'My practice' : 'Utessa network'}
+      subtitle={verified ? 'What other practices in the Utessa network see about you.' : 'Send and receive referrals directly with other practices on Utessa. Receiving and replying are always free.'}
+    >
       {open && <MyPracticeForm onClose={onClose} keepOpen={keepOpen} toast={toast} />}
     </Modal>
   )
@@ -283,7 +290,7 @@ function MyPracticeForm({ onClose, keepOpen, toast }) {
   )
 }
 
-/** Referrals sent to the owner's email by secure link: they are not in the list until both practices are checked. */
+/** Referrals sent to the owner's email by secure link: they are not in the list until our practice is checked. */
 export function WaitingReferrals({ panel, onJoin }) {
   // Asked again when the network window closes: joining changes what this says
   const { data: all, error } = useAsync(() => Promise.all([crm.networkWaiting(), crm.networkMe()]), [panel])
@@ -292,12 +299,12 @@ export function WaitingReferrals({ panel, onJoin }) {
   if (!data?.length) return null
   const joined = me.status === 'VERIFIED'
   const one = data.length === 1
-  const it = one ? 'It moves' : 'They move'
+  const it = one ? 'it' : 'them'
   const explain = joined
-    ? `Your practice is in the Utessa network. ${it} into this list by ${one ? 'itself' : 'themselves'} once the sender joins too. Until then, open ${one ? 'it' : 'them'} here with a code we email you.`
+    ? `Open ${it} here.`
     : me.status === 'PENDING'
-      ? `Utessa still has to check your practice by phone. ${it} into this list once your practice and the sender are both checked. Until then, open ${one ? 'it' : 'them'} here with a code we email you.`
-      : `Open ${one ? 'it' : 'them'} here with a code we email you. To get referrals straight into this list, your practice and the sender both need to join the Utessa network.`
+      ? `Open ${it} here. After Utessa checks your practice by phone, referrals come straight into this list.`
+      : `Open ${it} here. Join the Utessa network to get referrals straight into this list.`
   return (
     <section className="mb-4 rounded-[5px] border border-brand-100 bg-brand-50 px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -310,8 +317,8 @@ export function WaitingReferrals({ panel, onJoin }) {
       <ul className="m-0 mt-3 list-none border-t border-brand-100 p-0">
         {data.map((w) => (
           <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-100 py-2.5 text-[13.5px] text-navy last:border-0 last:pb-0">
-            <span><b className="font-semibold">{w.practiceName}</b>, sent {fmtDateTime(w.sentAt)}{w.openedAt ? ', opened before' : ', not opened yet'}{joined && w.senderChecked === false && <span className="block text-[12.5px] text-mist-600">Waiting for {w.practiceName} to join the Utessa network</span>}</span>
-            <a href={`/referral#${w.token}`} target="_blank" rel="noreferrer" className="font-semibold text-brand-700">Open referral</a>
+            <span><b className="font-semibold">{w.practiceName}</b>, sent {fmtDateTime(w.sentAt)}{w.openedAt ? ', opened before' : ', not opened yet'}</span>
+            <AppLink to={inAppPath(w.id)} className="font-semibold text-brand-700">Open referral</AppLink>
           </li>
         ))}
       </ul>
@@ -319,32 +326,54 @@ export function WaitingReferrals({ panel, onJoin }) {
   )
 }
 
-/** For the sender: offices that got our secure links are already in the network, only we are missing. */
-export function SenderMissing({ panel, onJoin }) {
-  const { data: me } = useAsync(() => crm.networkMe(), [panel])
-  const n = me?.referralsWaiting || 0
-  if (!n || me.status === 'VERIFIED') return null
-  const pending = me.status === 'PENDING'
+/** For a sender that did not join: joining lets it send straight to other practices. status: our own place in the network. */
+export function JoinToSend({ status, onJoin }) {
+  if (!status || status === 'VERIFIED') return null
+  const pending = status === 'PENDING'
   return (
-    <section className="mb-4 flex flex-wrap items-start justify-between gap-3 rounded-[5px] border border-brand-100 bg-brand-50 px-5 py-4">
+    <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-brand-100 bg-brand-50 px-5 py-4">
       <div className="min-w-0 flex-1 basis-[280px]">
-        <h2 className="m-0 text-[15px] font-semibold text-ink-950">{pending ? 'Your practice still has to be checked by phone' : 'Join the Utessa network to share referrals directly'}</h2>
-        <p className="m-0 mt-0.5 text-[13.5px] text-mist-800">
-          {n === 1 ? '1 referral you sent is at an office that is already in the network.' : `${n} referrals you sent are at offices that are already in the network.`}{' '}
-          Once your practice {pending ? 'is checked' : 'joins and is checked'}, {n === 1 ? 'it moves' : 'they move'} into their Utessa account, and you both see the same status and messages.
-        </p>
+        <h2 className="m-0 text-[15px] font-semibold text-ink-950">{pending ? 'Utessa still has to check your practice by phone' : 'Send referrals directly'}</h2>
+        <p className="m-0 mt-0.5 text-[13.5px] text-mist-800">{pending ? 'After that you can choose a practice in the Utessa network and send the referral straight to it.' : JOIN_TO_SEND}</p>
       </div>
-      <Button variant={pending ? 'secondary' : 'primary'} onClick={onJoin}>{pending ? 'See the check' : 'Join the Utessa network'}</Button>
+      <Button variant="secondary" onClick={onJoin}>{pending ? 'See the check' : 'Join the Utessa network'}</Button>
     </section>
   )
 }
 
-/** Verified practices on Utessa, in alphabetical order. */
-export function FindPractice({ open, onClose, toast, onAdded, onRefer }) {
+/**
+ * The network itself: verified practices, in alphabetical order. me: our own place in it. editing: our own details are
+ * open on top, so Escape closes those first.
+ */
+export function FindPractice({ open, me, editing, onClose, onMine, toast, onAdded, onRefer }) {
   return (
-    <SidePanel open={open} onClose={onClose} width="w-[680px]" title="Find a practice" subtitle="Practices on Utessa that were checked, in alphabetical order.">
+    <SidePanel
+      open={open}
+      onClose={onClose}
+      escapeEnabled={!editing}
+      width="w-[680px]"
+      title={me?.status === 'VERIFIED' ? 'Utessa network' : 'Find a practice'}
+      subtitle="Practices on Utessa that were checked, in alphabetical order."
+    >
+      {me && <MyPlace me={me} onMine={onMine} />}
       <PracticeList toast={toast} onAdded={onAdded} onRefer={onRefer} />
     </SidePanel>
+  )
+}
+
+/** One line about our own practice, with the way to its details. */
+function MyPlace({ me, onMine }) {
+  const [text, action] = {
+    VERIFIED: ['Your practice is verified', me.canEdit ? 'Edit my practice' : 'My practice'],
+    PENDING: ['Your practice is waiting for the check', 'See the check'],
+    REJECTED: ['Your practice was not approved', 'See why'],
+  }[me.status] || ['Join to send referrals straight into their Utessa account', 'Join the Utessa network']
+  const left = me.status === 'VERIFIED' && me.sendsLeft != null ? ` · ${me.sendsLeft} of ${me.sendsPerMonth} new referrals left this month` : ''
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[5px] border border-brand-100 bg-brand-50 px-4 py-2">
+      <p className="m-0 text-[13.5px] text-navy"><b className="font-semibold text-ink-950">{text}</b>{left}</p>
+      <Button size="sm" variant="ghost" onClick={onMine}>{action}</Button>
+    </div>
   )
 }
 
@@ -422,7 +451,8 @@ export function SharedCard({ d, out }) {
       <DetailGrid items={[
         [out ? 'Sent to' : 'Sent by', n.officeName],
         n.officeLegalName !== n.officeName && ['Registered name', n.officeLegalName],
-        ['NPI', n.officeNpi],
+        n.officeNpi && ['NPI', n.officeNpi],
+        !out && !n.officeChecked && ['Phone check by Utessa', 'Not done, this practice has not joined the network'],
         [out ? 'Sent' : 'Received', fmtDateTime(n.sentAt)],
         out && ['First opened', n.openedAt ? `${fmtDateTime(n.openedAt)} by ${n.openedBy}` : 'Not yet'],
       ].filter(Boolean)} />

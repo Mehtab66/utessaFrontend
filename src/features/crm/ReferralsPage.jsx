@@ -7,7 +7,7 @@ import { PARTNER_STATUSES, PARTNER_TYPES, PRIORITIES, REFERRAL_STATUSES, crm, la
 import { dueCol } from '../operations/opsShared'
 import { useCrmEditors } from './CrmEditors'
 import { useReferralSteps } from './ReferralSteps'
-import { FindPractice, MyPractice, SenderMissing, WaitingReferrals } from './UtessaNetwork'
+import { FindPractice, JoinToSend, MyPractice, WaitingReferrals } from './UtessaNetwork'
 import { doctorOf, isOut, officeOf, openSourceFax } from './referralShared'
 import {
   Alert, Button, ConfirmModal, DataTable, EnumPill, FilterSelect, PageHeader, SearchInput, Tabs, Toolbar, bulkResult, deleteAction, Pill,
@@ -52,7 +52,13 @@ export default function ReferralsPage() {
   const editors = useCrmEditors({ toast, onSaved: () => Promise.all([referrals.reload(), partners.reload()]) })
   const { refreshRefs } = useCrmRefs()
   // ?network=1: straight from making a free account
-  const [panel, setPanel] = useState(params.get('network') ? 'mine' : null)
+  const [panel, setPanel] = useState(params.get('network') ? 'network' : null)
+  const [editing, setEditing] = useState(false) // our own details, on top of the list of practices
+  const panels = `${panel}${editing}`
+  const { data: me, error: meError } = useAsync(() => crm.networkMe(), [panels])
+  const verified = me?.status === 'VERIFIED'
+  // "Utessa network" shows the practices once ours is verified, and the way in before that
+  const shown = panel !== 'network' ? panel : verified ? 'find' : me || meError ? 'mine' : null
   const openCount = (out) => referrals.data?.filter((r) => r.open && isOut(r) === out).length
 
   // Older links: ?open=<referralId>
@@ -69,14 +75,14 @@ export default function ReferralsPage() {
         actions={tab === 'partners'
           ? (
             <>
-              <Button variant="secondary" onClick={() => setPanel('mine')}>Utessa network</Button>
-              <Button variant="secondary" onClick={() => setPanel('find')}>Find a practice</Button>
+              <Button variant="secondary" onClick={() => setPanel('network')}>Utessa network</Button>
+              {me && !verified && <Button variant="secondary" onClick={() => setPanel('find')}>Find a practice</Button>}
               <Button onClick={() => editors.open.partner()}><Icon name="plus" /> Partner</Button>
             </>
           )
           : (
             <>
-              <Button variant="secondary" onClick={() => setPanel('mine')}>Utessa network</Button>
+              <Button variant="secondary" onClick={() => setPanel('network')}>Utessa network</Button>
               <Button variant="secondary" onClick={() => editors.open.referral(null, { direction: 'INBOUND' })}>Log incoming</Button>
               <Button onClick={() => editors.open.referral(null, { direction: 'OUTBOUND' })}><Icon name="plus" /> New referral</Button>
             </>
@@ -91,14 +97,17 @@ export default function ReferralsPage() {
           { value: 'partners', label: 'Partners', count: partners.data?.length },
         ]}
       />
-      {tab === 'outgoing' && <SenderMissing panel={panel} onJoin={() => setPanel('mine')} />}
-      {tab === 'incoming' && <WaitingReferrals panel={panel} onJoin={() => setPanel('mine')} />}
+      {tab === 'outgoing' && <JoinToSend status={me?.status} onJoin={() => setPanel('mine')} />}
+      {tab === 'incoming' && <WaitingReferrals panel={panels} onJoin={() => setPanel('mine')} />}
       {tab === 'partners'
         ? <PartnerDirectory state={partners} editors={editors} toast={toast} />
         : <ReferralList key={tab} out={tab === 'outgoing'} state={referrals} toast={toast} late={params.get('attention') === '1'} />}
-      <MyPractice open={panel === 'mine'} onClose={() => setPanel(null)} toast={toast} />
+      <MyPractice open={editing || shown === 'mine'} verified={verified} onClose={() => (editing ? setEditing(false) : setPanel(null))} toast={toast} />
       <FindPractice
-        open={panel === 'find'}
+        open={shown === 'find'}
+        me={me}
+        editing={editing}
+        onMine={() => { setPanel('find'); setEditing(true) }}
         onClose={() => setPanel(null)}
         toast={toast}
         onAdded={() => Promise.all([partners.reload(), refreshRefs()])}

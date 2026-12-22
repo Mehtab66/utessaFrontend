@@ -1,6 +1,9 @@
-import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../shared/api/client'
+import { useAuth } from '../../shared/auth/AuthContext'
+import { inAppPath, outside, savedSession } from '../outside/outsideApi'
+import { formatPhone } from '../crm/ui'
 import { Wordmark } from '../../shared/ui/Logo'
 
 const SIZE_OPTIONS = [
@@ -13,13 +16,41 @@ const SIZE_OPTIONS = [
   { value: 301, label: '300+' },
 ]
 
+/** The normal sign-up, also for an office that opened a referral and has no account yet (see OutsideReferralPage). */
 export default function SignupPage() {
+  const { state } = useLocation()
+  return state?.referral ? <FromReferral /> : <SignupForm />
+}
+
+/** The code from the referral email proved the address, so it is filled in, fixed, and not checked a second time. */
+function FromReferral() {
   const navigate = useNavigate()
+  const { isAuthenticated } = useAuth()
+  const [referral, setReferral] = useState(null)
+  useEffect(() => {
+    let gone = false
+    outside.view(savedSession.get()).then((v) => {
+      if (gone) return
+      if (v.account && !v.account.hasAccount) setReferral(v)
+      else navigate(isAuthenticated ? inAppPath(v.account.linkId) : '/referral', { replace: true })
+    }).catch(() => {
+      if (gone) return
+      savedSession.set('')
+      navigate('/referral', { replace: true }) // the short visit ended: a new code
+    })
+    return () => { gone = true }
+  }, [navigate, isAuthenticated])
+  return referral && <SignupForm referral={referral} />
+}
+
+function SignupForm({ referral }) {
+  const navigate = useNavigate()
+  const { setSessionUser } = useAuth()
   const [form, setForm] = useState({
-    fullName: '',
-    email: '',
+    fullName: referral?.personName || '',
+    email: referral?.account.email || '',
     password: '',
-    organizationName: '',
+    organizationName: referral?.officeName || '',
     teamSizeBand: '',
     phone: '',
     termsAccepted: false,
@@ -109,6 +140,30 @@ export default function SignupPage() {
     if (!form.termsAccepted) return setError('Accept the terms and BAA to create your account.')
 
     setSubmitting(true)
+    if (referral) {
+      try {
+        await outside.createAccount(savedSession.get(), {
+          practiceName: form.organizationName.trim(),
+          fullName: form.fullName.trim(),
+          password: form.password,
+          phone: form.phone.trim() || null,
+          teamSizeBand: Number(form.teamSizeBand),
+          termsAccepted: form.termsAccepted,
+        })
+        const me = await api('/api/v1/auth/me')
+        setSessionUser(me)
+        navigate(inAppPath(referral.account.linkId), { replace: true })
+      } catch (err) {
+        if (err.status === 401) {
+          savedSession.set('')
+          navigate('/referral', { replace: true })
+          return
+        }
+        setError(err.message)
+        setSubmitting(false)
+      }
+      return
+    }
     try {
       const res = await api('/api/v1/auth/signup', {
         method: 'POST',
@@ -151,15 +206,26 @@ export default function SignupPage() {
       <main className="auth-form-panel">
         <div className="auth-topbar">
           <Wordmark />
-          <span>
-            Have an account?{' '}
-            <Link to="/login">Sign in</Link>
-          </span>
+          {!referral && (
+            <span>
+              Have an account?{' '}
+              <Link to="/login">Sign in</Link>
+            </span>
+          )}
         </div>
 
         <form className="auth-form-wrap" onSubmit={onSubmit} noValidate>
           <h1>Create your account</h1>
-          <p className="auth-subtitle">Start your 14-day free trial. No credit card required.</p>
+          <p className="auth-subtitle">
+            {referral
+              ? <><b>{referral.practiceName}</b> sent you a referral{referral.serviceRequested ? ` for ${referral.serviceRequested}` : ''}. Create your free account to open it. No credit card required.</>
+              : 'Start your 14-day free trial. No credit card required.'}
+          </p>
+          {referral && (referral.urgent || !referral.open) && (
+            <p role="status" style={{ margin: '0 0 16px', padding: '12px 14px', borderRadius: 5, background: '#FFF8E6', border: '1px solid #F3DFA8', color: '#6B4E00', fontSize: 14 }}>
+              {referral.open ? `This referral is urgent.${referral.practicePhone ? ` You can also call the practice at ${formatPhone(referral.practicePhone)}.` : ''}` : referral.statusText}
+            </p>
+          )}
 
           <div className="auth-grid-2">
             <div className="auth-field">
@@ -188,6 +254,7 @@ export default function SignupPage() {
                   id="email"
                   type="email"
                   value={form.email}
+                  readOnly={Boolean(referral)}
                   onChange={(e) => update('email', e.target.value)}
                   onFocus={() => setFieldFocus((v) => ({ ...v, email: true }))}
                   onBlur={() => setFieldFocus((v) => ({ ...v, email: false }))}
@@ -195,7 +262,7 @@ export default function SignupPage() {
                   placeholder="Enter your work email"
                 />
               </div>
-              <div className="auth-field-status">{requiredFieldHint('email') || ''}</div>
+              <div className="auth-field-status" style={referral ? { color: '#5A5F85' } : undefined}>{referral ? 'The referral was sent here.' : requiredFieldHint('email') || ''}</div>
             </div>
           </div>
 
@@ -303,7 +370,7 @@ export default function SignupPage() {
             className="auth-primary-btn"
             disabled={submitting || !isFormValid}
           >
-            {submitting ? 'Creating account…' : 'Create account'}
+            {submitting ? 'Creating account…' : referral ? 'Create account and open the referral' : 'Create account'}
           </button>
         </form>
       </main>
@@ -315,7 +382,9 @@ export default function SignupPage() {
             <span>Run your whole practice</span>
             <span> from one place</span>
           </h2>
-          <p>Try CRM, Operations, Marketing, Time Clock and Projects free for 14 days. HIPAA-ready with a signed BAA, and no credit card to start.</p>
+          <p>{referral
+            ? 'Receive and answer referrals for free. Accept, book the visit and send your report in one place.'
+            : 'Try CRM, Operations, Marketing, Time Clock and Projects free for 14 days. HIPAA-ready with a signed BAA, and no credit card to start.'}</p>
           <ul className="auth-pills">
             <li><i style={{ background: '#5CE1E6' }} />Patient Access</li>
             <li><i style={{ background: '#C9CDF2' }} />Operations</li>

@@ -15,6 +15,12 @@ function keep(key) {
 }
 export const savedToken = keep('utessa.outside.token')
 export const savedSession = keep('utessa.outside.session')
+export function forgetLink() {
+  savedSession.set('')
+  savedToken.set('')
+}
+/** The page inside Utessa for a referral that came by secure link. The id is not a secret: only its owner can open it. */
+export const inAppPath = (linkId) => `/app/crm/referrals/shared/${linkId}`
 
 const withSession = (session) => ({ headers: { 'X-Referral-Session': session } })
 

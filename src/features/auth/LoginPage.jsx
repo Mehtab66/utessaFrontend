@@ -26,6 +26,11 @@ export default function LoginPage() {
       navigate('/platform', { state: { bootDashboard: true } })
       return
     }
+    const next = location.state?.next
+    if (user.onboardingDone && next?.startsWith('/app/')) {
+      navigate(next, { replace: true })
+      return
+    }
     navigate(user.onboardingDone ? '/app' : '/welcome', {
       state: user.onboardingDone ? { bootDashboard: true } : undefined,
     })

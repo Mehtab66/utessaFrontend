@@ -305,6 +305,10 @@ export function AuthorizationCard({ r, onEdit }) {
   const [tone, label] = STATES[r.authorizationStatus] || ['gray', 'Not checked yet']
   const more = r.authorizationStatus && r.authorizationStatus !== 'NOT_NEEDED'
   const dates = [r.authorizationStartsOn && `from ${fmtDate(r.authorizationStartsOn)}`, r.authorizationExpiresOn && `until ${fmtDate(r.authorizationExpiresOn)}`].filter(Boolean).join(' ')
+  // Nothing to show but the status: one line instead of an empty card
+  if (!more && !r.authorizationNumber && !dates && !r.authorizationVisits && !r.authorizationProblem) {
+    return <Card title="Authorization" actions={<><Pill tone={tone}>{label}</Pill>{r.open && <Button size="sm" variant="ghost" onClick={onEdit}>Edit</Button>}</>} />
+  }
   return (
     <Card title="Authorization" actions={r.open && <Button size="sm" variant="ghost" onClick={onEdit}>Edit</Button>}>
       {r.authorizationProblem && <div className="mb-3"><Alert tone="warn">{r.authorizationProblem}.</Alert></div>}

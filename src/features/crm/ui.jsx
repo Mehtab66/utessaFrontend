@@ -350,7 +350,7 @@ export function Card({ title, actions, children, className = '', bodyClassName =
   return (
     <section className={`min-w-0 rounded-[5px] border border-mist-200 bg-white ${className}`}>
       {(title || actions) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-mist-200 px-5 py-3.5">
+        <div className={`flex flex-wrap items-center justify-between gap-2 px-5 py-3.5${children === undefined ? '' : ' border-b border-mist-200'}`}>
           <div className="min-w-0">
             {title && <h2 className="m-0 text-[15px] font-semibold text-ink-950">{title}</h2>}
             {subtitle && <p className="m-0 mt-0.5 text-[12.5px] text-mist-600">{subtitle}</p>}
@@ -360,7 +360,7 @@ export function Card({ title, actions, children, className = '', bodyClassName =
       )}
       {/* Default padding unless the caller sets its own all-round padding (with both, "p-5" wins over "p-0").
           One-side classes such as "pt-2" or "py-8" still sit on top of the default, as before. */}
-      <div className={`${/(^|\s)p-/.test(bodyClassName) ? '' : 'p-5'} ${bodyClassName}`}>{children}</div>
+      {children !== undefined && <div className={`${/(^|\s)p-/.test(bodyClassName) ? '' : 'p-5'} ${bodyClassName}`}>{children}</div>}
     </section>
   )
 }

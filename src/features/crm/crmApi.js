@@ -114,6 +114,7 @@ export const crm = {
   referralSamePatient: (id, patientId) => api(`${BASE}/referrals/${id}/same-patient`, { method: 'POST', body: { patientId } }),
   networkMe: () => api(`${BASE}/network/me`),
   networkWaiting: () => api(`${BASE}/network/waiting`),
+  openWaiting: (linkId) => api(`${BASE}/network/waiting/${linkId}/open`, { method: 'POST' }),
   saveNetworkMe: (body) => api(`${BASE}/network/me`, { method: 'PUT', body }),
   networkNewCode: () => api(`${BASE}/network/me/new-code`, { method: 'POST' }),
   networkLookup: (npi) => api(`${BASE}/network/lookup`, { method: 'POST', body: { npi } }),

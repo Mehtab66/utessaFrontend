@@ -483,8 +483,10 @@ export default function AppShell() {
   const tourProgressKey = user?.userId ? `utessa.tourProgress.${user.userId}` : null
   const tourModule = activeMeta?.module && enabledIds.includes(activeMeta.module) ? activeMeta.module : null
   const loaderBusy = welcomeLoader || Boolean(addLoader)
+  // A new office that came for a referral reads it first; the tour starts on the next page
+  const openingReferral = location.pathname.startsWith('/app/crm/referrals/shared/')
   useEffect(() => {
-    if (!user?.userId || user?.superAdmin || !user?.onboardingDone || loaderBusy || tour) return
+    if (!user?.userId || user?.superAdmin || !user?.onboardingDone || loaderBusy || tour || openingReferral) return
     if (signupTour) { setSignupTour(false); setTour({ scope: 'full', modules: enabledIds }); return }
     // A tour left half-way (browser closed) picks up where it stopped.
     const saved = savedTourProgress(tourProgressKey)
@@ -493,7 +495,7 @@ export default function AppShell() {
       setTour({ scope: saved.scope, modules: saved.modules }); return
     }
     if (tourModule && !toursSeen.has(tourModule)) setTour({ scope: 'module', modules: [tourModule] })
-  }, [user?.userId, user?.superAdmin, user?.onboardingDone, loaderBusy, tour, signupTour, tourModule, toursSeen, enabledIds, tourProgressKey])
+  }, [user?.userId, user?.superAdmin, user?.onboardingDone, loaderBusy, tour, openingReferral, signupTour, tourModule, toursSeen, enabledIds, tourProgressKey])
   const markToursSeen = useCallback((ids) => {
     setToursSeen((prev) => new Set([...prev, ...ids]))
     saveToursSeen(ids).catch(() => { /* not saved: the tour may show once more, that's fine */ })

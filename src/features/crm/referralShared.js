@@ -52,3 +52,5 @@ export async function openFile(load, toast) {
   }
 }
 export const openSourceFax = (faxId, toast) => openFile(() => crm.faxDocumentBlob(faxId), toast)
+
+export const JOIN_TO_SEND = 'Join the Utessa network to choose a practice and send the referral straight to it, without a fax or a link. It is free.'

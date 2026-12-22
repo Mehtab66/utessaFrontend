@@ -4,8 +4,9 @@ import { PRIORITIES, REFERRAL_STATUSES, crm, labelOf } from './crmApi'
 import { useCrmEditors } from './CrmEditors'
 import { Messages, SecureLink } from './ReferralLinkCards'
 import { AuthorizationCard, InsuranceCard } from './InsuranceCard'
+import { ReferralColumns, ReferralFacts, ReferralPath } from './ReferralParts'
 import { useReferralSteps } from './ReferralSteps'
-import { SamePatient, SharedCard } from './UtessaNetwork'
+import { JoinToSend, SamePatient, SharedCard } from './UtessaNetwork'
 import { DOC_FILES, doctorOf, isOut, officeOf, openFile, openSourceFax, pathOf } from './referralShared'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { RecordMeetings } from '../calendar/RecordMeetings'
@@ -26,6 +27,7 @@ export default function ReferralDetailPage() {
   const { user } = useAuth()
   const { data, loading, error, setData } = useAsync(() => crm.referralDetail(id), [id])
   const { data: privateSteps } = useAsync(() => crm.referralPrivateSteps(), [])
+  const { data: me } = useAsync(() => crm.networkMe(), [])
   const [problem, setProblem] = useState(location.state?.problem || '')
   const [meetings, setMeetings] = useState(false)
   const d = data?.referral?.id === id ? data : null
@@ -54,7 +56,7 @@ export default function ReferralDetailPage() {
   const missing = d ? d.requiredDocuments.filter((t) => !d.documents.some((x) => x.documentType === t)) : []
   const ctx = {
     canFax: d?.canFax, link: d?.link, linkProblem: d?.linkProblem, linkWarning: d?.linkWarning, missing, partners,
-    network: d?.network, sendProblem: d?.sendProblem,
+    network: d?.network, sendProblem: d?.sendProblem, networkStatus: me?.status,
     hasReport: d?.documents.some((x) => x.kind === 'REPORT'),
   }
 
@@ -83,16 +85,18 @@ export default function ReferralDetailPage() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="m-0 text-[24px] tracking-[-0.02em] text-ink-950" style={{ fontWeight: 500 }}>
-            <AppLink to={`/app/crm/patients/${r.patientId}`} className="text-ink-950 hover:text-brand-700">{r.patientName}</AppLink>
-          </h1>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <h1 className="m-0 text-[24px] tracking-[-0.02em] text-ink-950" style={{ fontWeight: 500 }}>
+              <AppLink to={`/app/crm/patients/${r.patientId}`} className="text-ink-950 hover:text-brand-700">{r.patientName}</AppLink>
+            </h1>
+            {r.priority && <Pill tone={PRIORITIES.find((p) => p.value === r.priority)?.tone}>{labelOf(PRIORITIES, r.priority)} priority</Pill>}
+            <EnumPill list={REFERRAL_STATUSES} value={r.status} dot={false} />
+          </div>
           <p className="m-0 mt-1 text-[13.5px] text-mist-600">
             {r.serviceRequested || 'Referral'} · {out ? 'to' : 'from'} {officeOf(r)}{doctor && doctor !== officeOf(r) ? `, ${doctor}` : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <EnumPill list={PRIORITIES} value={r.priority} dot={false} />
-          <EnumPill list={REFERRAL_STATUSES} value={r.status} dot={false} />
           <Button size="sm" variant="secondary" onClick={() => setMeetings(true)}>Meetings</Button>
           {r.open && <Button size="sm" variant="secondary" onClick={() => editors.open.referral(r)}>Edit</Button>}
           {r.open && <Button size="sm" variant="danger" onClick={() => steps.open('cancel', r)}>Cancel referral</Button>}
@@ -106,57 +110,61 @@ export default function ReferralDetailPage() {
         </div>
       )}
 
-      <div><Path r={r} /></div>
+      <ReferralPath {...pathOf(r)} />
       {d.network?.duplicates.length > 0 && <SamePatient d={d} toast={toast} setData={setData} />}
       <NextStep r={r} d={d} missing={missing} ctx={ctx} steps={steps} />
+      {out && r.status === 'DRAFT' && <JoinToSend status={me?.status} onJoin={() => navigate('/app/crm/referrals?network=1')} />}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-4">
-          <Card title="Referral details">
-            <div className="mb-3">
-              <p className="m-0 text-[12.5px] font-medium text-mist-600">Reason</p>
-              <p className="m-0 mt-0.5 whitespace-pre-line break-words text-[13.5px] text-navy">{r.reason || 'Not entered'}</p>
-            </div>
-            <DetailGrid items={[
-              ['Diagnosis (ICD-10)', r.diagnosisCodes || 'Not entered'],
+      <ReferralColumns
+        side={(
+          <>
+            <Card title="Who is working on it" actions={r.open && (
+              <>
+                {!out && privateSteps?.length > 0 && <Button size="sm" variant="ghost" onClick={() => steps.open('private', [r], { privateSteps })}>Private step</Button>}
+                <Button size="sm" variant="ghost" onClick={() => steps.open('owner', [r])}>Change owner</Button>
+              </>
+            )}>
+              <DetailGrid items={[
+                ['Owner', r.assignedName || 'Nobody'],
+                r.open && !r.privateStep && ['Next step', <span key="n" className={r.attention ? 'font-semibold text-danger-600' : ''}>{r.nextStep}</span>],
+                r.open && r.privateStep && ['Private step', r.privateStep],
+                r.open && r.dueOn && ['Due', <span key="d" className={r.overdue ? 'font-semibold text-danger-600' : ''}>{fmtDate(r.dueOn)}{r.overdue ? ', late' : ''}</span>],
+                r.closedReason && ['Closed because', r.closedReason],
+              ]} />
+            </Card>
+            {d.network?.shared && <SharedCard d={d} out={out} />}
+            {d.link && !d.network?.shared && <SecureLink d={d} toast={toast} onChanged={refresh} />}
+            {(d.link || d.network?.shared || d.messages.length > 0) && <Messages key={r.id} d={d} setData={setData} />}
+            <History d={d} />
+          </>
+        )}
+      >
+        <ReferralFacts
+          reason={r.reason}
+          groups={[
+            ['Referral', [
               ['Appointment', r.appointmentAt ? `${fmtDateTime(r.appointmentAt)}${r.appointmentProvider ? ` with ${r.appointmentProvider}` : ''}` : 'Not booked yet'],
-              ['Date of birth', r.patientDateOfBirth ? fmtDate(r.patientDateOfBirth) : 'Not entered'],
-              ['Patient phone', r.patientPhone ? formatPhone(r.patientPhone) : 'Not entered'],
-              user?.referralsOnly && ['Insurance', [r.insurancePayer || 'Not entered', r.memberId && `ID ${r.memberId}`].filter(Boolean).join(', ')],
-              [out ? 'Specialist’s office' : 'Referring office', officeOf(r)],
-              ['Office fax', r.officeFax ? formatPhone(r.officeFax) : 'Not entered'],
-              ['Office email', r.officeEmail || 'Not entered'],
-              ['Office phone', r.officePhone ? formatPhone(r.officePhone) : 'Not entered'],
-              [out ? 'Our doctor' : 'Referring doctor', r.referringProviderName || 'Not entered'],
-              r.notes && ['Internal notes', r.notes],
-            ]} />
-          </Card>
-          <Documents d={d} missing={missing} toast={toast} setData={setData} />
-          {!user?.referralsOnly && <InsuranceCard key={`${r.id}${r.insurancePayer}${r.memberId}`} patientId={r.patientId} referral={r} toast={toast} onChanged={refresh} />}
-          <AuthorizationCard r={r} onEdit={() => steps.open('authorization', r)} />
-        </div>
-
-        <div className="min-w-0 space-y-4">
-          <Card title="Who is working on it" actions={r.open && (
-            <>
-              {!out && privateSteps?.length > 0 && <Button size="sm" variant="ghost" onClick={() => steps.open('private', [r], { privateSteps })}>Private step</Button>}
-              <Button size="sm" variant="ghost" onClick={() => steps.open('owner', [r])}>Change owner</Button>
-            </>
-          )}>
-            <DetailGrid items={[
-              ['Owner', r.assignedName || 'Nobody'],
-              r.open && !r.privateStep && ['Next step', <span key="n" className={r.attention ? 'font-semibold text-danger-600' : ''}>{r.nextStep}</span>],
-              r.open && r.privateStep && ['Private step', r.privateStep],
-              r.open && r.dueOn && ['Due', <span key="d" className={r.overdue ? 'font-semibold text-danger-600' : ''}>{fmtDate(r.dueOn)}{r.overdue ? ', late' : ''}</span>],
-              r.closedReason && ['Closed because', r.closedReason],
-            ]} />
-          </Card>
-          {d.network?.shared && <SharedCard d={d} out={out} />}
-          {d.link && !d.network?.shared && <SecureLink d={d} toast={toast} onChanged={refresh} />}
-          {(d.link || d.network?.shared || d.messages.length > 0) && <Messages key={r.id} d={d} setData={setData} />}
-          <History d={d} />
-        </div>
-      </div>
+              ['Diagnosis (ICD-10)', r.diagnosisCodes],
+              [out ? 'Our doctor' : 'Referring doctor', r.referringProviderName],
+              r.notes && ['Internal notes', <span key="n" className="whitespace-pre-line">{r.notes}</span>],
+            ]],
+            ['Patient', [
+              ['Date of birth', r.patientDateOfBirth && fmtDate(r.patientDateOfBirth)],
+              ['Phone', r.patientPhone && formatPhone(r.patientPhone)],
+              user?.referralsOnly && ['Insurance', [r.insurancePayer, r.memberId && `ID ${r.memberId}`].filter(Boolean).join(', ')],
+            ]],
+            [out ? 'Specialist’s office' : 'Referring office', [
+              ['Name', officeOf(r)],
+              ['Phone', r.officePhone && formatPhone(r.officePhone)],
+              ['Email', r.officeEmail],
+              ['Fax', r.officeFax && formatPhone(r.officeFax)],
+            ]],
+          ]}
+        />
+        <Documents d={d} missing={missing} toast={toast} setData={setData} />
+        {!user?.referralsOnly && <InsuranceCard key={`${r.id}${r.insurancePayer}${r.memberId}`} patientId={r.patientId} referral={r} toast={toast} onChanged={refresh} />}
+        <AuthorizationCard r={r} onEdit={() => steps.open('authorization', r)} />
+      </ReferralColumns>
 
       <SidePanel open={meetings} onClose={() => setMeetings(false)} width="w-[640px]" title="Meetings" subtitle={`Referral · ${r.patientName}`}>
         <RecordMeetings
@@ -170,28 +178,6 @@ export default function ReferralDetailPage() {
       {editors.node}
       {toastNode}
     </div>
-  )
-}
-
-/** Where the referral is: done steps, the current one, and what is left. */
-function Path({ r }) {
-  const { steps, at, bad } = pathOf(r)
-  return (
-    <ol className="m-0 flex list-none gap-1 overflow-x-auto p-0" aria-label="Progress">
-      {steps.map((s, i) => (
-        <li
-          key={s.key}
-          aria-current={i === at ? 'step' : undefined}
-          className={`min-w-[104px] flex-1 whitespace-nowrap border-t-[3px] px-1 pt-2 text-[12.5px] ${
-            i === at
-              ? bad ? 'border-danger-600 font-semibold text-danger-700' : 'border-brand-600 font-semibold text-brand-800'
-              : i < at ? 'border-brand-600 text-mist-700' : 'border-mist-200 text-mist-500'
-          }`}
-        >
-          {s.label}
-        </li>
-      ))}
-    </ol>
   )
 }
 

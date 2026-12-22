@@ -100,6 +100,7 @@ import { canOpen, hidesOwnTime } from '../shared/security/roles'
 import InviteAcceptPage from '../features/team/InviteAcceptPage'
 import { ForgotPasswordPage, ResetPasswordPage } from '../features/auth/PasswordResetPages'
 import MyProfilePage from '../features/team/MyProfilePage'
+import SharedReferralPage from '../features/crm/SharedReferralPage'
 import { useAuth } from '../shared/auth/AuthContext'
 import { practiceScope } from '../shared/auth/practiceSession'
 import PracticeSetupPage from '../features/modules/PracticeSetupPage'
@@ -207,6 +208,7 @@ export default function AppRouter() {
             <Route path="crm/patients" element={<FeatureRoute permission="patients" element={<PatientListPage key="patients" mode="PATIENT" />} />} />
             <Route path="crm/patients/:id" element={<FeatureRoute permission="patients" element={<PatientDetailPage />} />} />
             <Route path="crm/referrals" element={<FeatureRoute permission="referrals" element={<ReferralsPage />} />} />
+            <Route path="crm/referrals/shared/:linkId" element={<FeatureRoute permission="referrals" element={<SharedReferralPage />} />} />
             <Route path="crm/referrals/:id" element={<FeatureRoute permission="referrals" element={<ReferralDetailPage />} />} />
             <Route path="crm/faxes" element={<FeatureRoute permission="faxes" element={<FaxesPage />} />} />
             <Route path="crm/faxes/:id" element={<FeatureRoute permission="faxes" element={<FaxDetailPage />} />} />
