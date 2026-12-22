@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, matchPath, useLocation, useNavigate } from 'react-router-dom'
 import UiIcon from '../shared/ui/Icon'
+import PaidCrown from '../shared/ui/PaidCrown'
 import { useCurrentDetailCrumb } from '../shared/ui/detailCrumb'
 import { crm } from '../features/crm/crmApi'
 import { useAuth } from '../shared/auth/AuthContext'
@@ -259,7 +260,7 @@ function PagesMenu({ groups, counts, isActivePage }) {
                   <NavLink key={item.id} to={item.to} end={item.end ?? true} role="menuitem" onClick={() => setOpen(false)} data-current={current || undefined} className="menu-item">
                     <UiIcon name={icon} />
                     <span className="flex-1">{item.label}</span>
-                    <Count c={counts[item.id]} active={current} />
+                    {item.paid ? <PaidCrown /> : <Count c={counts[item.id]} active={current} />}
                   </NavLink>
                 )
               })}
@@ -300,7 +301,8 @@ export function useModuleModel(module, items) {
       .map((g) => {
         const gi = g.items.map((id) => byId[id]).filter(Boolean)
         gi.forEach((i) => used.add(i.id))
-        return { ...g, items: gi }
+        // Pages that need the paid plan come last in their folder
+        return { ...g, items: [...gi.filter((i) => !i.paid), ...gi.filter((i) => i.paid)] }
       })
       .filter((g) => g.items.length)
     const rest = items.filter((i) => !used.has(i.id))
@@ -450,7 +452,7 @@ function PageSidebar({ moduleKey, groups, activeGroupId, counts, collapsed, onEx
 
   const pageLink = (item, flat = false) => {
     const [icon, desc] = PAGE_META[item.id] || ['dot', '']
-    const c = counts[item.id]
+    const c = item.paid ? null : counts[item.id]
     return (
       <NavLink
         key={item.id}
@@ -465,7 +467,8 @@ function PageSidebar({ moduleKey, groups, activeGroupId, counts, collapsed, onEx
           <>
             <UiIcon name={icon} className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : 'text-mist-500'}`} />
             {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
-            {!collapsed && <Count c={c} active={isActive} />}
+            {!collapsed && (item.paid ? <PaidCrown /> : <Count c={c} active={isActive} />)}
+            {collapsed && item.paid && <PaidCrown className="absolute right-1 top-0.5 h-3 w-3" />}
             {collapsed && c?.n ? <span className={`absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full ${c.danger ? 'bg-danger-600' : 'bg-brand-600'}`} /> : null}
           </>
         )}

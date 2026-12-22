@@ -55,7 +55,7 @@ export default function ReferralDetailPage() {
 
   const missing = d ? d.requiredDocuments.filter((t) => !d.documents.some((x) => x.documentType === t)) : []
   const ctx = {
-    canFax: d?.canFax, link: d?.link, linkProblem: d?.linkProblem, linkWarning: d?.linkWarning, missing, partners,
+    canFax: d?.canFax, freeAccount: Boolean(user?.referralsOnly), link: d?.link, linkProblem: d?.linkProblem, linkWarning: d?.linkWarning, missing, partners,
     network: d?.network, sendProblem: d?.sendProblem, networkStatus: me?.status,
     hasReport: d?.documents.some((x) => x.kind === 'REPORT'),
   }

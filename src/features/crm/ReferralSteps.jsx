@@ -12,6 +12,10 @@ const inUtessa = (v) => v.how === 'UTESSA'
 /** The email was confirmed before and the office has a working link there. */
 const linkWorks = (r, ctx) => ['SENT', 'OPENED'].includes(ctx.link?.state) && ctx.link.email === r.officeEmail?.toLowerCase()
 
+/** Why Utessa can't fax. A free account has no Phone page, so it gets a way that works for it. */
+const noFax = (r, ctx) => (!ctx.freeAccount ? 'Utessa can’t send faxes yet. Connect RingCentral on the Phone page.'
+  : `Sending faxes from Utessa needs the paid Patient Access plan.${isOut(r) ? ' You can close this, click “See the fax pages” under Documents, print them and fax them yourself.' : ''}${r.status === 'DRAFT' ? ' Then click “Sent another way”.' : ''}`)
+
 /** How to reach the other office: which way, where, and a tick that the address was checked. others: more ways to choose. */
 function contact(r, ctx, { others = [], show = () => true } = {}) {
   const shared = ctx.network?.shared
@@ -32,7 +36,7 @@ function contact(r, ctx, { others = [], show = () => true } = {}) {
       ctx.network?.problem && { name: 'join', type: 'info', text: ctx.network.problem, show },
       ctx.network && { name: 'who', type: 'info', text: `${ctx.network.officeLegalName}, NPI ${ctx.network.officeNpi}${ctx.network.officeAddress ? `, ${ctx.network.officeAddress}` : ''}. Utessa checked this practice by phone.`, show: (v) => show(v) && inUtessa(v) },
       direct && !ctx.network.acceptingNew && { name: 'closed', type: 'info', tone: 'warn', text: 'This practice says it is not accepting new referrals now.', show: (v) => show(v) && inUtessa(v) && !shared },
-      !ctx.canFax && { name: 'nofax', type: 'info', tone: 'warn', text: 'Utessa can’t send faxes yet. Connect RingCentral on the Phone page.', show: (v) => show(v) && byFax(v) },
+      !ctx.canFax && { name: 'nofax', type: 'info', tone: 'warn', text: noFax(r, ctx), show: (v) => show(v) && byFax(v) },
       { name: 'faxNumber', label: 'Fax number *', type: 'tel', required: true, span: 2, show: (v) => show(v) && byFax(v) },
       { name: 'faxChecked', label: 'I checked that this is the office’s fax number', type: 'checkbox', span: 2, show: (v) => show(v) && byFax(v) },
       { name: 'email', label: 'Office email *', type: 'email', required: true, span: 2, hint: 'The one-time code to open the link goes to this email too. An office that is new to Utessa makes a free account to see the referral.', show: (v) => show(v) && byLink(v) },
@@ -59,7 +63,7 @@ function tell(r, ctx, { label, hint = 'They see the status only, not your notes.
   return {
     initial: { ...c.initial, tellOffice: linkWorks(r, ctx) || Boolean(ctx.canFax && r.officeFax) },
     fields: [
-      { name: 'tellOffice', label: label || `Tell ${officeOf(r)}`, type: 'checkbox', span: 2, disabled: !possible, hint: possible ? hint : 'Connect RingCentral on the Phone page to send faxes.' },
+      { name: 'tellOffice', label: label || `Tell ${officeOf(r)}`, type: 'checkbox', span: 2, disabled: !possible, hint: possible ? hint : noFax(r, ctx) },
       ...c.fields,
     ],
     read: (v) => (v.tellOffice ? c.read(v) : { ...v, how: null, email: null, faxNumber: null }),
@@ -95,7 +99,7 @@ const authorization = {
   }),
 }
 
-/** The form for each step: what it asks and what it sends. ctx: { canFax, link, linkProblem, linkWarning, missing, partners, network, networkStatus, sendProblem }. */
+/** The form for each step: what it asks and what it sends. ctx: { canFax, freeAccount, link, linkProblem, linkWarning, missing, partners, network, networkStatus, sendProblem }. */
 const STEPS = {
   send: (r, ctx) => {
     if (ctx.network?.shared) {
@@ -285,6 +289,7 @@ const STEPS = {
       fields: [
         { name: 'appointmentAt', label: 'Date and time *', type: 'datetime', required: true },
         { name: 'providerName', label: 'Provider' },
+        ...(ctx.freeAccount ? [{ name: 'paidNote', type: 'info', text: 'This saves the date on the referral. With the paid plan, the visit also goes on your Utessa calendar in Appointments.' }] : []),
         ...t.fields,
       ],
       run: (v) => crm.referralStep(r.id, 'schedule', { ...t.read(v), appointmentAt: fromLocalInput(v.appointmentAt) }),

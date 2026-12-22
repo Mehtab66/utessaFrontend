@@ -7,7 +7,7 @@ import { LEAD_SOURCES, LEAD_STATUSES, OPEN_LEAD_STATUSES, PRIORITIES, crm, label
 import { useCrmEditors } from './CrmEditors'
 import LeadImportModal from './LeadImportModal'
 import {
-  Alert, Avatar, Button, ConfirmModal, DataTable, EnumPill, FilterSelect, PageHeader, Pill, PromptModal, SearchInput,
+  Alert, Avatar, Button, ConfirmModal, DataTable, EnumPill, FilterSelect, FromReferral, PageHeader, Pill, PromptModal, SearchInput,
   Segmented, Toolbar, fmtDate, fmtRelative, formatPhone, useAsync, useCrmRefs, useDebounced, useToast,
 } from './ui'
 
@@ -26,6 +26,13 @@ const PATIENT_COLUMN_INFO = {
   lastContactAt: ['date', 'When someone last reached them'],
   createdAt: ['date', 'Date the record was added'],
 }
+
+const sourceOf = (r) => (
+  <div className="whitespace-nowrap">
+    {r.source || (r.referral ? null : '—')}
+    {r.referral && <span className="block max-w-[240px] truncate text-[12px]" title={r.referral.from || undefined}><FromReferral referral={r.referral} /></span>}
+  </div>
+)
 
 const BOARD_COLUMNS = ['NEW', 'ATTEMPTING_CONTACT', 'CONTACTED', 'QUALIFIED', 'APPOINTMENT_SCHEDULED', 'SHOWED']
 
@@ -122,7 +129,7 @@ export default function PatientListPage({ mode = 'LEAD' }) {
       ? { key: 'leadStatus', label: 'Status', toneList: LEAD_STATUSES, render: (r) => <EnumPill list={LEAD_STATUSES} value={r.leadStatus} />, sortValue: (r) => LEAD_STATUSES.findIndex((s) => s.value === r.leadStatus) }
       : { key: 'mrn', label: 'MRN', render: (r) => r.mrn || '—' },
     { key: 'priority', label: 'Priority', toneList: PRIORITIES, render: (r) => <EnumPill list={PRIORITIES} value={r.priority} />, sortValue: (r) => PRIORITIES.findIndex((s) => s.value === r.priority) },
-    isLead ? { key: 'source', label: 'Source', render: (r) => r.source || '—' } : { key: 'dateOfBirth', label: 'DOB', render: (r) => fmtDate(r.dateOfBirth), nowrap: true },
+    isLead ? { key: 'source', label: 'Source', render: sourceOf } : { key: 'dateOfBirth', label: 'DOB', render: (r) => fmtDate(r.dateOfBirth), nowrap: true },
     { key: 'interestedService', label: isLead ? 'Interest' : 'Service', render: (r) => r.interestedService || '—' },
     { key: 'insurancePayer', label: 'Insurance', render: (r) => (r.insurancePayer ? <span>{r.insurancePayer}{r.insuranceVerified && <Icon name="check" title="Verified" className="ml-1 inline h-3.5 w-3.5 text-brand-800" strokeWidth={2.4} />}</span> : '—') },
     { key: 'ownerName', label: 'Owner', nowrap: true, render: (r) => r.ownerName || <span className="text-mist-500">Unassigned</span> },
@@ -149,7 +156,7 @@ export default function PatientListPage({ mode = 'LEAD' }) {
       : { key: 'leadStatus', label: 'Lead status', desc: 'Status before converting', type: 'status', toneList: LEAD_STATUSES, render: (r) => <EnumPill list={LEAD_STATUSES} value={r.leadStatus} /> },
     isLead
       ? { key: 'dateOfBirth', label: 'DOB', desc: 'Date of birth', type: 'date', nowrap: true, render: (r) => fmtDate(r.dateOfBirth) }
-      : { key: 'source', label: 'Source', desc: 'Where the record came from', type: 'status' },
+      : { key: 'source', label: 'Source', desc: 'Where the record came from', type: 'status', render: sourceOf },
     { key: 'sourceDetail', label: 'Source detail', desc: 'More about the source' },
     { key: 'campaign', label: 'Campaign', desc: 'Marketing campaign' },
     { key: 'referralPartnerName', label: 'Referred by', desc: 'Referral partner', type: 'person' },
@@ -330,6 +337,7 @@ function LeadBoard({ rows, counts, onOpen, onMove }) {
                   </div>
                   <p className="m-0 mt-0.5 text-[12px] text-mist-500">{r.phone || r.email || '—'}</p>
                   <p className="m-0 mt-1 truncate text-[12px] text-mist-700">{r.interestedService || r.reasonForVisit || r.source || ''}</p>
+                  {r.referral && <p className="m-0 mt-0.5 truncate text-[12px] font-medium text-brand-700">From referral{r.referral.from ? `: ${r.referral.from}` : ''}</p>}
                   <div className="mt-1.5 flex items-center justify-between text-[11px] text-mist-500">
                     <span>{r.ownerName || 'Unassigned'}</span>
                     <span>{r.nextFollowUp ? `F/U ${fmtDate(r.nextFollowUp)}` : fmtRelative(r.createdAt)}</span>

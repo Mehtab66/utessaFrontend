@@ -12,7 +12,7 @@ import { InsuranceCard } from './InsuranceCard'
 import { officeOf } from './referralShared'
 import { RecordMeetings } from '../calendar/RecordMeetings'
 import {
-  Alert, Avatar, Button, Card, ConfirmModal, DataTable, DetailGrid, EnumPill, Field, Loading, Modal, Pill, PromptModal,
+  Alert, Avatar, Button, Card, ConfirmModal, DataTable, DetailGrid, EnumPill, Field, FromReferral, Loading, Modal, Pill, PromptModal,
   StagePath, Tabs, Timeline, ageFrom, formatPhone, fmtDate, fmtDateTime, fmtMoney, fmtRelative, useAsync, useToast, AppLink,
 } from './ui'
 
@@ -296,6 +296,7 @@ export default function PatientDetailPage() {
             <DetailGrid items={[
               ['Source', p.source],
               ['Source detail', p.sourceDetail],
+              p.referral && ['Referral', <FromReferral key="r" referral={p.referral} />],
               ['Referring partner', p.referralPartnerName],
               ['Campaign', p.campaign],
               ['Interest', p.interestedService],

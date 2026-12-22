@@ -27,7 +27,7 @@ export function pathOf(r) {
 }
 
 export const DECLINE_REASONS_OUT = ['Insurance not accepted', 'Not accepting new patients', 'Missing documents', 'Outside their specialty', 'Other']
-export const DECLINE_REASONS_IN = ['Insurance not accepted', 'Not accepting new patients', 'Outside our specialty', 'Patient declined', 'Duplicate referral', 'Other']
+export const DECLINE_REASONS_IN = ['Insurance not accepted', 'Not accepting new patients', 'Outside our specialty', 'Patient declined', 'Could not reach patient', 'Duplicate referral', 'Other']
 export const CANCEL_REASONS = ['Patient no longer needs it', 'Patient chose another office', 'Duplicate referral', 'Created by mistake', 'Other']
 export const OTHER_WAYS = [
   { value: 'PORTAL', label: 'Their website or EHR' },

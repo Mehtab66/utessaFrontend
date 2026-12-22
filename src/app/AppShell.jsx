@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, Outlet, matchPath, useLocation, useNavigate } 
 import { useAuth } from '../shared/auth/AuthContext'
 import { Wordmark } from '../shared/ui/Logo'
 import LogoLoader from '../shared/ui/LogoLoader'
-import { accessibleModuleIds, moduleHome, navForRole, permissionsFor, roleLabel, serviceAllowed, isModulePaused } from '../shared/security/roles'
+import { accessibleModuleIds, moduleHome, navForRole, paidPages, permissionsFor, roleLabel, serviceAllowed, isModulePaused } from '../shared/security/roles'
 import { tc as timeclock } from '../features/timeclock/timeclockApi'
 import { pm as projectsApi } from '../features/projects/projectsApi'
 import { workspace, WORKSPACE_CHANGED } from '../features/workspace/workspaceApi'
@@ -158,7 +158,7 @@ const SECTION_TITLE_MAP = {
 
 /* ─── AppShell ──────────────────────────────────────────────────────────── */
 export default function AppShell() {
-  const { user, loading, logout, isAuthenticated } = useAuth()
+  const { user, loading, logout, isAuthenticated, recheck } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -310,6 +310,13 @@ export default function AppShell() {
     billing.entitlements().then((e) => { if (alive) setEntitlements(e) }).catch(() => {})
     return () => { alive = false }
   }, [isAuthenticated, user?.userId, user?.organizationId, user?.superAdmin, user?.onboardingDone, pricingOpen, location.pathname])
+
+  // From a paid page's preview: the real page opens in its place as soon as the trial is on
+  const startTrial = useCallback(async () => {
+    const started = await billing.startTrial()
+    await recheck()
+    setEntitlements(started)
+  }, [recheck])
 
   /* Everything below follows the person's role and the practice's plan: a page, module, tool or
      button the role can't open is not shown at all (instead of showing and then refusing). */
@@ -467,10 +474,12 @@ export default function AppShell() {
   const moreTools = tools.filter(t => !pinned.includes(t.id))
   const activeTool = CORE_BY_ID[activeSection]
   const toolsActive = !!activeTool && !activeTool.notInTools && !pinned.includes(activeTool.id)
-  const crmItems = sections.find(sec => sec.title === 'Patient Access')?.items.map(item => ({
+  // A free account also sees the paid pages, with a crown
+  const crmPages = sections.find(sec => sec.title === 'Patient Access')?.items
+  const crmItems = (crmPages ? [...crmPages, ...paidPages(user?.role, services)] : []).map(item => ({
     ...item,
     end: item.to === '/app/crm' || !['/app/crm/patients', '/app/crm/opportunities', '/app/crm/referrals'].includes(item.to),
-  })) ?? []
+  }))
   const subItems = activeSection === 'crm' ? crmItems : activeSubItems
   const activeMeta = MAIN_SECTIONS.find(s => s.id === activeSection)
   const moduleMode = Boolean(activeMeta?.module && subItems.length > 0)
@@ -1028,7 +1037,7 @@ export default function AppShell() {
         {/* Page card — scrollable */}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-mist-200 bg-[#F8F9FC] shadow-[var(--shadow-card)]">
           <main className="min-w-0 flex-1 overflow-y-auto px-5 py-5">
-            <Outlet />
+            <Outlet context={{ openPlans: () => setPricingOpen(true), trialDays: entitlements?.trialDaysAvailable || 0, startTrial }} />
           </main>
         </div>
       </div>

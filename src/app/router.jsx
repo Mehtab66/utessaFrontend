@@ -96,7 +96,7 @@ import FlagsPage from '../features/platform/FlagsPage'
 import PlatformStaffPage from '../features/platform/StaffPage'
 import AuditPage from '../features/platform/AuditPage'
 import LoginsPage from '../features/platform/LoginsPage'
-import { canOpen, hidesOwnTime } from '../shared/security/roles'
+import { canOpen, isPaidPage, hidesOwnTime } from '../shared/security/roles'
 import InviteAcceptPage from '../features/team/InviteAcceptPage'
 import { ForgotPasswordPage, ResetPasswordPage } from '../features/auth/PasswordResetPages'
 import MyProfilePage from '../features/team/MyProfilePage'
@@ -111,12 +111,14 @@ import TeamBoardPage from '../features/workspace/TeamBoardPage'
 import TeamPage from '../features/workspace/TeamPage'
 import ModulesPage from '../features/workspace/ModulesPage'
 import BillingPage from '../features/billing/BillingPage'
+import PaidPage from '../features/crm/PaidPage'
 
 /* Strict role-based access: a page opens only when the user's role holds the permission and the
    practice has that module on. The backend checks the same rules on every API call. */
 function FeatureRoute({ permission, element, ownTime }) {
   const { user } = useAuth()
   const { search } = useLocation()
+  if (isPaidPage(user?.role, user?.accessServices, permission)) return <PaidPage />
   if (!canOpen(user?.role, user?.accessServices, permission)) {
     return <Navigate to="/app" replace />
   }

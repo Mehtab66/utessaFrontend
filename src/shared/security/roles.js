@@ -50,9 +50,12 @@ let practicePerms = null
 let ownTimeOff = false
 /* No paid plan for Patient Access: the referral pages work, faxes don't. */
 let referralsOnly = false
+/* Pages the role may use but the practice hasn't paid for (from /auth/me). */
+let lockedPerms = new Set()
 
 /** Called by AuthContext with /auth/me: what the signed-in person's role may use. */
-export function setSessionPermissions(role, permissions, tracksOwnTime = true, onlyReferrals = false) {
+export function setSessionPermissions(role, permissions, tracksOwnTime = true, onlyReferrals = false, lockedPages = []) {
+  lockedPerms = new Set(lockedPages || [])
   referralsOnly = onlyReferrals === true
   ownTimeOff = tracksOwnTime === false
   sessionPerms = role && Array.isArray(permissions) && permissions.length ? { role: normalizeRole(role), set: new Set(permissions) } : null
@@ -262,6 +265,22 @@ const holds = (perms, perm) => !(PAID_PAGES.includes(perm) && referralsOnly) && 
 export function canOpen(role, enabledServices, perm) {
   if (MODULE_BY_ID[perm]) return isModuleEnabled(enabledServices, perm)
   return holds(permissionsFor(role), perm) && serviceAllowed(enabledServices, perm)
+}
+
+/** A page the role would have if the practice paid: it gets the yellow crown and opens a short preview. */
+export function isPaidPage(role, enabledServices, perm) {
+  if (!referralsOnly || !serviceAllowed(enabledServices, perm)) return false
+  const perms = permissionsFor(role)
+  if (holds(perms, perm)) return false
+  if (PAID_PAGES.includes(perm)) return EITHER[perm].some((p) => perms.has(p) || lockedPerms.has(p))
+  return lockedPerms.has(perm)
+}
+
+/** The Patient Access menu pages behind the paid plan, marked paid. Empty when the practice pays. */
+export function paidPages(role, enabledServices) {
+  return NAV_SECTIONS.find((s) => s.title === 'Patient Access').items
+    .filter((i) => isPaidPage(role, enabledServices, i.perm))
+    .map((i) => ({ ...i, paid: true }))
 }
 
 /** Can this role turn modules on/off? Mirrors backend RoleGuard "settings". */

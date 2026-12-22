@@ -317,6 +317,16 @@ export function AppLink({ to, fallback = 'text', children, className = '', ...pr
   return <span className={plain || undefined}>{children}</span>
 }
 
+/** "From referral: Dr. Patel's office" on a lead or patient, opens the referral. */
+export function FromReferral({ referral, className = '' }) {
+  if (!referral) return null
+  return (
+    <AppLink to={`/app/crm/referrals/${referral.id}`} onClick={(e) => e.stopPropagation()} className={`font-medium text-brand-700 hover:underline ${className}`}>
+      From referral{referral.from ? `: ${referral.from}` : ''}
+    </AppLink>
+  )
+}
+
 /** Can the signed-in person open this /app URL? For buttons that navigate. */
 export function useCanOpen() {
   const { user } = useAuth()

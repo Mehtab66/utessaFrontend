@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
+import PaidCrown from '../../shared/ui/PaidCrown'
 import { useAuth } from '../../shared/auth/AuthContext'
-import { permissionsFor } from '../../shared/security/roles'
+import { isPaidPage, permissionsFor } from '../../shared/security/roles'
 import { PARTNER_STATUSES, PARTNER_TYPES, PRIORITIES, REFERRAL_STATUSES, crm, labelOf } from './crmApi'
 import { dueCol } from '../operations/opsShared'
 import { useCrmEditors } from './CrmEditors'
@@ -61,6 +62,8 @@ export default function ReferralsPage() {
   const shown = panel !== 'network' ? panel : verified ? 'find' : me || meError ? 'mine' : null
   const openCount = (out) => referrals.data?.filter((r) => r.open && isOut(r) === out).length
 
+  const received = referrals.data?.filter((r) => !isOut(r)).length || 0
+
   // Older links: ?open=<referralId>
   const openId = params.get('open')
   useEffect(() => {
@@ -99,6 +102,12 @@ export default function ReferralsPage() {
       />
       {tab === 'outgoing' && <JoinToSend status={me?.status} onJoin={() => setPanel('mine')} />}
       {tab === 'incoming' && <WaitingReferrals panel={panels} onJoin={() => setPanel('mine')} />}
+      {tab === 'incoming' && received >= 5 && isPaidPage(user?.role, user?.accessServices, 'referralreports') && (
+        <p className="m-0 mb-3 flex flex-wrap items-center gap-1.5 text-[13.5px] text-mist-800">
+          <PaidCrown /> You received {received} referrals.
+          <Link to="/app/crm/referral-reports" className="font-semibold text-brand-700">See who sends you the most</Link>
+        </p>
+      )}
       {tab === 'partners'
         ? <PartnerDirectory state={partners} editors={editors} toast={toast} />
         : <ReferralList key={tab} out={tab === 'outgoing'} state={referrals} toast={toast} late={params.get('attention') === '1'} />}

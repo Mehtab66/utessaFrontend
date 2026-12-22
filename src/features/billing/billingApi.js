@@ -20,6 +20,8 @@ const withKey = (key) => ({ 'Idempotency-Key': key })
 export const billing = {
   pricing: () => api(`${BASE}/pricing`),
   entitlements: () => api(`${BASE}/entitlements`),
+  /** A free account's one free trial → the new entitlements */
+  startTrial: () => api(`${BASE}/trial`, { method: 'POST' }),
   subscription: () => api(`${BASE}/subscription`),
   invoices: (limit = 24) => api(`${BASE}/invoices?limit=${limit}`),
   refresh: () => api(`${BASE}/subscription/refresh`, { method: 'POST' }),

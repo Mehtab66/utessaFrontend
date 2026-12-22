@@ -21,7 +21,7 @@ function accessKey(me) {
   return JSON.stringify([
     me.userId, me.organizationId, me.role, me.roleKey, me.roleName,
     [...(me.permissions || [])].sort(), [...(me.enabledServices || [])].sort(), [...(me.entitledModules || [])].sort(),
-    me.onboardingDone, me.emailVerified, me.tracksOwnTime, me.referralsOnly,
+    me.onboardingDone, me.emailVerified, me.tracksOwnTime, me.referralsOnly, [...(me.lockedPages || [])].sort(),
   ])
 }
 
@@ -34,7 +34,7 @@ export function AuthProvider({ children }) {
   const apply = useCallback((me) => {
     const next = withAccess(me)
     commitPracticeScope(next)
-    setSessionPermissions(next?.role, next?.permissions, next?.tracksOwnTime, next?.referralsOnly)
+    setSessionPermissions(next?.role, next?.permissions, next?.tracksOwnTime, next?.referralsOnly, next?.lockedPages)
     setUser(next)
   }, [])
 
