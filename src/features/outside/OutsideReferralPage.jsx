@@ -216,6 +216,7 @@ function Shared({ session, first, onEnded, onClose }) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
+  const [joined, setJoined] = useState(false)
 
   const fail = useCallback((err) => {
     if (err.status === 401) onEnded()
@@ -266,6 +267,23 @@ function Shared({ session, first, onEnded, onClose }) {
   if (!view) return <Frame><Alert>{error}</Alert>{!error && <Loading />}</Frame>
   const v = view
   const receiver = v.audience === 'RECEIVER'
+  // The patient stays hidden until the office has its own Utessa account
+  if (receiver && v.account && !v.account.hasAccount) {
+    return (
+      <Join
+        v={v}
+        session={session}
+        onEnded={onEnded}
+        onClose={onClose}
+        onJoined={async () => {
+          setView(await outside.view(session))
+          setJoined(true)
+          setDone('Your Utessa account is ready. You can answer the referral now.')
+          window.scrollTo(0, 0)
+        }}
+      />
+    )
+  }
   // A web form the practice has not turned into a referral yet: only the status is there
   const waiting = !receiver && v.status === 'NEW' && v.files.length === 0 && v.messages.length === 0
   return (
@@ -280,7 +298,7 @@ function Shared({ session, first, onEnded, onClose }) {
         </header>
 
         <Alert>{error}</Alert>
-        {done && <p role="status" className="m-0 rounded-[5px] border border-success-200 bg-success-50 px-3.5 py-3 text-sm font-medium text-success-600">{done}</p>}
+        {done && <p role="status" className="mx-0 mb-4 mt-0 rounded-[5px] border border-success-200 bg-success-50 px-3.5 py-3 text-sm font-medium text-success-600">{done}</p>}
         {v.urgent && v.open && <Alert tone="warn">This referral is urgent.</Alert>}
 
         <Status key={v.status} v={v} receiver={receiver} busy={busy} onAnswer={(body) => act('answer', () => outside.answer(session, body), 'Thank you. The practice can see your answer.')} />
@@ -313,13 +331,14 @@ function Shared({ session, first, onEnded, onClose }) {
           />
         )}
         {!waiting && <Messages v={v} busy={busy} onSend={(text) => act('message', () => outside.message(session, text), 'Message sent.')} />}
-        {v.account && <Account account={v.account} session={session} onEnded={onEnded} />}
+        {v.account && <Account account={v.account} signedIn={joined} />}
       </div>
     </Frame>
   )
 }
 
-const SignIn = () => <a href="/login" className="mt-4 inline-flex h-10 items-center rounded-[5px] bg-brand-600 px-4 text-[14px] font-semibold text-white no-underline hover:bg-brand-700">Sign in to Utessa</a>
+const LINK_BUTTON = 'mt-4 inline-flex h-10 items-center rounded-[5px] bg-brand-600 px-4 text-[14px] font-semibold text-white no-underline hover:bg-brand-700'
+const SignIn = () => <a href="/login" className={LINK_BUTTON}>Sign in to Utessa</a>
 
 const ACCOUNT_FIELDS = [
   { name: 'practiceName', label: 'Practice name *', span: 2 },
@@ -327,25 +346,23 @@ const ACCOUNT_FIELDS = [
   { name: 'password', label: 'Password *', type: 'password', hint: 'At least 8 characters.' },
 ]
 
-/** The free account: offered after the referral, never needed to answer it. */
-function Account({ account, session, onEnded }) {
-  const [form, setForm] = useState(null)
+/** The first step for an office that is new to Utessa: what waits, and the free account that opens it. */
+function Join({ v, session, onJoined, onEnded, onClose }) {
+  const [form, setForm] = useState({ practiceName: v.officeName || '', fullName: v.personName || '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const many = account.received >= 3
 
   async function create(e) {
     e.preventDefault()
     if (busy) return
-    if (!form.practiceName?.trim() || !form.fullName?.trim()) { setError('Enter your practice name and your name.'); return }
+    if (!form.practiceName.trim() || !form.fullName.trim()) { setError('Enter your practice name and your name.'); return }
     if ((form.password || '').length < 8) { setError('Use a password of at least 8 characters.'); return }
     if (!form.termsAccepted) { setError('Accept the terms and BAA to create your account.'); return }
     setBusy(true)
     setError('')
     try {
       await outside.createAccount(session, { ...form, practiceName: form.practiceName.trim(), fullName: form.fullName.trim() })
-      // A full page load, so the app starts with the new sign-in
-      window.location.assign('/app/crm/referrals?tab=partners&network=1')
+      await onJoined()
     } catch (err) {
       setBusy(false)
       if (err.status === 401) onEnded()
@@ -353,30 +370,43 @@ function Account({ account, session, onEnded }) {
     }
   }
 
-  if (account.hasAccount) {
-    return (
-      <Box title="You have a Utessa account">
-        <p className="m-0 text-[13.5px] text-navy">Join the Utessa network there, and referrals to {account.email} come straight into your account.</p>
-        <SignIn />
-      </Box>
-    )
-  }
   return (
-    <Box title={many ? `You got ${account.received} referrals this way. Keep them in one place.` : 'Get your referrals in one place'}>
-      <p className="m-0 text-[13.5px] text-navy">With a free Utessa account you see all referrals in one list, without links and codes. Receiving and replying are always free. You can also keep using the link.</p>
-      {!form ? (
-        <Button className="mt-4" variant={many ? 'primary' : 'secondary'} onClick={() => setForm({})}>Create a free account</Button>
-      ) : (
-        <form onSubmit={create} className="mt-4 space-y-3" noValidate>
-          <Alert>{error}</Alert>
-          <p className="m-0 text-[13px] text-mist-700">You will sign in with <b className="font-semibold">{account.email}</b>.</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {ACCOUNT_FIELDS.map((f) => <Field key={f.name} field={f} value={form[f.name]} onChange={(x) => setForm((p) => ({ ...p, [f.name]: x }))} />)}
+    <Frame wide practice={{ name: v.practiceName, phone: v.practicePhone }}>
+      <div className="space-y-4">
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="m-0 break-words text-[24px] tracking-[-0.02em] text-ink-950" style={{ fontWeight: 500 }}>{v.practiceName} sent you a referral</h1>
+            <p className="m-0 mt-1 text-[13.5px] text-mist-700">{[v.serviceRequested, `reference ${v.reference}`, v.sentOn && `sent ${fmtDate(v.sentOn)}`].filter(Boolean).join(' · ')}</p>
           </div>
-          <Field field={{ name: 'termsAccepted', label: 'I agree to the Terms of Service and Privacy Policy, and I’m authorized to accept the Business Associate Agreement (BAA) on behalf of this practice.', type: 'checkbox' }} value={form.termsAccepted} onChange={(x) => setForm((p) => ({ ...p, termsAccepted: x }))} />
-          <Submit busy={busy}>Create free account</Submit>
-        </form>
-      )}
+          <Button variant="secondary" size="sm" onClick={onClose}>Close</Button>
+        </header>
+        {v.urgent && v.open && <Alert tone="warn">This referral is urgent.{v.practicePhone ? ` You can also call the practice at ${formatPhone(v.practicePhone)}.` : ''}</Alert>}
+        {!v.open && <Alert tone="info">{v.statusText}</Alert>}
+        <Box title="Create your free Utessa account to open it">
+          <p className="m-0 text-[13.5px] text-navy">Then you can see the patient and the documents, accept or decline, and send the visit date. Receiving and answering referrals is always free. No card needed.</p>
+          <form onSubmit={create} className="mt-4 space-y-3" noValidate>
+            <Alert>{error}</Alert>
+            <p className="mx-0 mb-3 mt-0 text-[13px] text-mist-700">You will sign in with <b className="break-all font-semibold">{v.account.email}</b>.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {ACCOUNT_FIELDS.map((f) => <Field key={f.name} field={f} value={form[f.name]} onChange={(x) => setForm((p) => ({ ...p, [f.name]: x }))} />)}
+            </div>
+            <Field field={{ name: 'termsAccepted', label: 'I agree to the Terms of Service and Privacy Policy, and I’m authorized to accept the Business Associate Agreement (BAA) on behalf of this practice.', type: 'checkbox' }} value={form.termsAccepted} onChange={(x) => setForm((p) => ({ ...p, termsAccepted: x }))} />
+            <Submit busy={busy}>Create account and open the referral</Submit>
+          </form>
+        </Box>
+      </div>
+    </Frame>
+  )
+}
+
+/** Under the referral: the way into the office's own account. */
+function Account({ account, signedIn }) {
+  return (
+    <Box title={signedIn ? 'Get the next referrals without a link' : 'You have a Utessa account'}>
+      <p className="m-0 text-[13.5px] text-navy">Join the Utessa network in your account. Referrals to {account.email} from practices in the network then come straight into your list.</p>
+      {signedIn
+        ? <a href="/app/crm/referrals?network=1" className={LINK_BUTTON}>Open my Utessa account</a>
+        : <SignIn />}
     </Box>
   )
 }

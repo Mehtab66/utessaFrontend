@@ -217,6 +217,8 @@ function NextStep({ r, d, missing, ctx, steps }) {
       case 'FAX_FAILED': return ['The fax did not go through', `${lastFax?.errorText || ''} Check the fax number with the office, then send again.`.trim(), other, b('Send again', 'send')]
       case 'DELIVERED': return net
         ? ['Waiting for their answer', net.openedAt ? `${net.openedBy} at ${net.officeName} opened the referral on ${fmtDateTime(net.openedAt)}.` : `It is in ${net.officeName}’s Utessa account. You will see here when they open it.`, b('Update status', 'answer', 'secondary')]
+        : d.link?.lastOpenedAt && d.link.needsAccount
+        ? ['Waiting for the office to join Utessa', `${d.link.lastOpenedBy || 'The office'} opened the link on ${fmtDateTime(d.link.lastOpenedAt)}, but has no Utessa account yet. They see the patient and can answer after they create one. It is free.`, b('Send again', 'send', 'secondary'), update]
         : d.link?.lastOpenedAt
         ? ['Waiting for their answer', `${d.link.lastOpenedBy || 'The office'} opened the referral on ${fmtDateTime(d.link.lastOpenedAt)}.`, b('Send again', 'send', 'secondary'), update]
         : ['Find out if they accepted', 'The fax arrived, but nobody has confirmed they read it.', b('Send again', 'send', 'secondary'), update]

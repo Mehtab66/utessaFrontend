@@ -30,7 +30,7 @@ function contact(r, ctx, { others = [], show = () => true } = {}) {
       !ctx.canFax && { name: 'nofax', type: 'info', tone: 'warn', text: 'Utessa can’t send faxes yet. Connect RingCentral on the Phone page.', show: (v) => show(v) && byFax(v) },
       { name: 'faxNumber', label: 'Fax number *', type: 'tel', required: true, span: 2, show: (v) => show(v) && byFax(v) },
       { name: 'faxChecked', label: 'I checked that this is the office’s fax number', type: 'checkbox', span: 2, show: (v) => show(v) && byFax(v) },
-      { name: 'email', label: 'Office email *', type: 'email', required: true, span: 2, hint: 'The one-time code to open the link goes to this email too.', show: (v) => show(v) && byLink(v) },
+      { name: 'email', label: 'Office email *', type: 'email', required: true, span: 2, hint: 'The one-time code to open the link goes to this email too. An office that is new to Utessa makes a free account to see the referral.', show: (v) => show(v) && byLink(v) },
       { name: 'emailChecked', label: 'I checked that this is the office’s email', type: 'checkbox', span: 2, show: (v) => show(v) && byLink(v) && !known(v) },
       ctx.linkWarning && { name: 'local', type: 'info', tone: 'warn', text: ctx.linkWarning, show: (v) => show(v) && byLink(v) },
     ],
@@ -118,7 +118,7 @@ const STEPS = {
         { name: 'what', type: 'info', text: (v) => (inUtessa(v)
           ? 'The referral and your documents go straight into their Utessa account. You see here when they open it, accept it, book the visit and send the report.'
           : byLink(v)
-          ? 'They get an email without patient details. The link opens the referral and your documents, and they can accept, decline, send the visit date and the report there. They don’t need an account.'
+          ? 'They get an email without patient details. The link opens the referral and your documents, and they can accept, decline, send the visit date and the report there. A new office makes a free account first.'
           : 'They will receive a cover page, the referral form, a reply form with tick boxes, and the documents you added.') },
         { ...note('Optional'), name: 'faxNote', label: 'Message on the cover page', hint: 'Don’t write the patient’s name or health details here.', show: byFax },
         { ...note('Optional'), name: 'linkNote', label: 'Message to the office', hint: 'They read it with the referral.', show: (v) => byLink(v) || inUtessa(v) },
