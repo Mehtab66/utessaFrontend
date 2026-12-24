@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { mktPublic } from './marketingApi'
 
 /** Plain page frame for patients who open a link from a text or email. The practice name is the heading. */
-function Frame({ title, children }) {
+export function Frame({ title, children }) {
   return (
     <div className="flex min-h-screen items-start justify-center bg-mist-25 px-4 py-12">
       <main className="w-full max-w-md rounded-[5px] border border-mist-200 bg-white p-6">

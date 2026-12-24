@@ -96,6 +96,9 @@ import FlagsPage from '../features/platform/FlagsPage'
 import PlatformStaffPage from '../features/platform/StaffPage'
 import AuditPage from '../features/platform/AuditPage'
 import LoginsPage from '../features/platform/LoginsPage'
+import JobsPage from '../features/platform/JobsPage'
+import SuggestionsPage from '../features/platform/SuggestionsPage'
+import SuggestionStopPage from '../features/workspace/SuggestionStopPage'
 import { canOpen, isPaidPage, hidesOwnTime } from '../shared/security/roles'
 import InviteAcceptPage from '../features/team/InviteAcceptPage'
 import { ForgotPasswordPage, ResetPasswordPage } from '../features/auth/PasswordResetPages'
@@ -111,6 +114,7 @@ import NotesPage from '../features/workspace/NotesPage'
 import TeamBoardPage from '../features/workspace/TeamBoardPage'
 import TeamPage from '../features/workspace/TeamPage'
 import ModulesPage from '../features/workspace/ModulesPage'
+import PracticeAutomationsPage from '../features/workspace/AutomationsPage'
 import BillingPage from '../features/billing/BillingPage'
 import PaidPage from '../features/crm/PaidPage'
 
@@ -158,6 +162,7 @@ export default function AppRouter() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/u/:token" element={<PublicPrefsPage />} />
+          <Route path="/s/:token" element={<SuggestionStopPage />} />
           <Route path="/r/:token" element={<PublicReviewPage />} />
           <Route path="/referral" element={<OutsideReferralPage />} />
           <Route path="/refer/:slug" element={<OutsideFormPage />} />
@@ -174,6 +179,8 @@ export default function AppRouter() {
             <Route path="staff" element={<PlatformStaffPage />} />
             <Route path="audit" element={<AuditPage />} />
             <Route path="logins" element={<LoginsPage />} />
+            <Route path="jobs" element={<JobsPage />} />
+            <Route path="suggestions" element={<SuggestionsPage />} />
           </Route>
           <Route path="/app" element={<TwoStepGate><AppShell /></TwoStepGate>}>
             <Route index element={<HomePage />} />
@@ -190,6 +197,7 @@ export default function AppRouter() {
             <Route path="team" element={<TeamPage />} />
             <Route path="profile" element={<MyProfilePage />} />
             <Route path="modules" element={<FeatureRoute permission="settings" element={<ModulesPage />} />} />
+            <Route path="automations" element={<FeatureRoute permission="settings" element={<PracticeAutomationsPage />} />} />
             <Route path="billing" element={<FeatureRoute permission="billing" element={<BillingPage />} />} />
             <Route path="providers" element={<FeatureRoute permission="creds" element={<ProvidersPage />} />} />
             <Route path="staff" element={<FeatureRoute permission="staff" element={<StaffPage />} />} />

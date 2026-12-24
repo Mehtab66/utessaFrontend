@@ -35,6 +35,7 @@ const APPT_MORE_COLUMNS = [
   { key: 'patientPhone', label: 'Patient phone', desc: 'Phone of the patient', type: 'phone', tab: 'more', nowrap: true },
   { key: 'patientLifecycle', label: 'Lead or patient', desc: 'Whether they are a lead or a patient', type: 'status', tab: 'more', render: (a) => (a.patientLifecycle === 'PATIENT' ? 'Patient' : a.patientLifecycle === 'LEAD' ? 'Lead' : a.patientLifecycle) },
   { key: 'assignedName', label: 'Assigned to', desc: 'Team member handling it', type: 'person', tab: 'more' },
+  { key: 'reminderNote', label: 'Reminder', desc: 'What happened with the reminders to the patient', tab: 'more' },
   { key: 'cancelReason', label: 'Cancel reason', desc: 'Why it was cancelled or missed', tab: 'more' },
   { key: 'createdAt', label: 'Booked', desc: 'Date it was booked', type: 'date', tab: 'more', nowrap: true, render: (a) => fmtDateTime(a.createdAt) },
 ]

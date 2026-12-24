@@ -200,6 +200,7 @@ function Sort({ fax, worksReferrals, toast, onDone }) {
   const [splitting, setSplitting] = useState(null)
   const [reading, setReading] = useState(false)
   const [read, setRead] = useState(null)
+  const [aiStatus, setAiStatus] = useState(fax.aiStatus)
   const [error, setError] = useState('')
   const has = Boolean(fax.contentType)
   const web = isWebForm(fax)
@@ -231,12 +232,13 @@ function Sort({ fax, worksReferrals, toast, onDone }) {
   // A fax from an office we sent a referral to is most likely its answer
   const tab = picked || (has && found.some((m) => m.direction === 'OUTBOUND') ? 'existing' : tabs[0].value)
 
-  async function ask() {
+  async function ask(saved) {
     setReading(true)
     setError('')
     try {
-      const r = await crm.readFax(fax.id)
+      const r = await (saved ? crm.faxReading(fax.id) : crm.readFax(fax.id))
       setRead(r)
+      setAiStatus(null)
       if (r.referralId || r.kind === 'REPORT' || r.kind === 'REPLY') setPicked('existing')
       else if (r.kind === 'REFERRAL') setPicked('new')
     } catch (err) {
@@ -252,12 +254,17 @@ function Sort({ fax, worksReferrals, toast, onDone }) {
       title={web ? 'Referral from your web form' : 'What is this fax?'}
       actions={
         <>
-          {has && !web && worksReferrals && receiving.data?.aiReady && <Button size="sm" variant="secondary" disabled={reading} onClick={ask}>{reading ? 'Reading, up to a minute…' : read ? 'Read again' : 'Read with AI'}</Button>}
+          {has && !web && worksReferrals && receiving.data?.aiReady && <Button size="sm" variant="secondary" disabled={reading} onClick={() => ask(false)}>{reading ? 'Reading, up to a minute…' : read ? 'Read again' : 'Read with AI'}</Button>}
           {has && !web && fax.pages > 1 && <Button size="sm" variant="secondary" onClick={() => setSplitting([1])}>Split</Button>}
         </>
       }
     >
       <Alert>{error}</Alert>
+      {worksReferrals && !read && !error && aiStatus === 'WAITING' && <Alert tone="info">AI could not read this fax yet. Utessa tries again by itself. You can also fill in the details yourself.</Alert>}
+      {worksReferrals && !read && !error && aiStatus === 'FAILED' && <Alert tone="warn">AI could not read this fax. Please read it and fill in the details yourself.</Alert>}
+      {worksReferrals && !read && aiStatus === 'READ' && (
+        <Alert tone="info">AI could read this fax now. <button type="button" className="font-semibold text-brand-700" disabled={reading} onClick={() => ask(true)}>Fill in the details</button> and check them against the pages.</Alert>
+      )}
       {read && (
         <Alert tone="info">
           {read.summary || 'The AI read this fax.'} {read.unclear.length > 0 && `Hard to read: ${read.unclear.join(', ')}. `}

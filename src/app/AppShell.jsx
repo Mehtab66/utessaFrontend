@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, matchPath, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../shared/auth/AuthContext'
+import { api } from '../shared/api/client'
 import { Wordmark } from '../shared/ui/Logo'
 import LogoLoader from '../shared/ui/LogoLoader'
 import { accessibleModuleIds, moduleHome, navForRole, paidPages, permissionsFor, roleLabel, serviceAllowed, isModulePaused } from '../shared/security/roles'
@@ -11,6 +12,7 @@ import { calendarApi, safeUrl } from '../features/calendar/calendarApi'
 import UiIcon from '../shared/ui/Icon'
 import countTone from '../shared/ui/countTone'
 import PricingModal from '../features/dashboard/PricingModal'
+import { clickedSuggestion } from '../features/workspace/suggestions'
 import { billing } from '../features/billing/billingApi'
 import GlobalSearch from '../features/crm/GlobalSearch'
 import { RingCentralPhoneProvider } from '../features/crm/RingCentralPhone'
@@ -133,6 +135,7 @@ const DEFAULT_PINNED = ['my-work', 'calendar', 'notes', 'board']
 /* Page titles used by Shortcuts */
 const PAGE_LABELS = {
   '/app': 'Home',
+  '/app/automations': 'Automations',
   ...Object.fromEntries(CORE_TOOLS.map(t => [t.to, t.label === 'Apps' ? 'Apps & modules' : t.label])),
 }
 
@@ -189,6 +192,7 @@ export default function AppShell() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [pricingOpen, setPricingOpen] = useState(false)
+  const [suggested, setSuggested] = useState(null)
   const [activeSection, setActiveSection] = useState(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [summary, setSummary] = useState(null)
@@ -266,6 +270,21 @@ export default function AppShell() {
     if (p.startsWith('/app/timeclock')) { setActiveSection('tc'); return }
     if (p.startsWith('/app/projects')) { setActiveSection('pm'); return }
   }, [location.pathname, navigate])
+
+  /* The button of a suggestion email: count the click and open the plans on that module. Nothing is bought here. */
+  useEffect(() => {
+    if (!isAuthenticated || user?.superAdmin || !user?.onboardingDone) return
+    const query = new URLSearchParams(location.search)
+    const token = query.get('suggestion')
+    if (!token) return
+    clickedSuggestion(token)
+    const plans = query.get('plans')
+    if (plans) {
+      setSuggested(plans)
+      setPricingOpen(true)
+    }
+    navigate(location.pathname, { replace: true })
+  }, [isAuthenticated, user?.superAdmin, user?.onboardingDone, location.pathname, location.search, navigate])
 
   /* Close rail popovers on navigation */
   useEffect(() => { setToolsOpen(false); setShortcutsOpen(false) }, [location.pathname])
@@ -398,6 +417,24 @@ export default function AppShell() {
   }, [loadTcAlerts, tcOn, user?.userId, user?.organizationId])
   const readTcAlert = (id) => { timeclock.readAlert(id).then(setTcAlerts).catch(() => {}) }
   const readAllTcAlerts = () => { timeclock.readAllAlerts().then(setTcAlerts).catch(() => {}) }
+
+  /* Automation messages (credentials that expire, patients to call back) under the bell */
+  const [autoAlerts, setAutoAlerts] = useState([])
+  const autoOn = Boolean(isAuthenticated && user?.organizationId && !user?.superAdmin)
+  const loadAutoAlerts = useCallback(async () => {
+    if (!autoOn) { setAutoAlerts([]); return }
+    try {
+      setAutoAlerts(await api('/api/v1/automations/alerts'))
+    } catch {
+      setAutoAlerts([]) /* alerts are optional */
+    }
+  }, [autoOn])
+  useEffect(() => {
+    loadAutoAlerts()
+    const t = setInterval(loadAutoAlerts, 120000)
+    return () => clearInterval(t)
+  }, [loadAutoAlerts, user?.userId, user?.organizationId])
+  const readAutoAlerts = (id) => { api(`/api/v1/automations/alerts/read${id ? `?id=${id}` : ''}`, { method: 'POST' }).then(setAutoAlerts).catch(() => {}) }
 
   /* Calendar alerts: reconnect needed, meetings not saved, meetings starting soon (with Join), AI notes to review.
      They clear themselves once fixed or past. */
@@ -571,6 +608,15 @@ export default function AppShell() {
     to: a.link || '/app/calendar',
     join: a.kind === 'STARTING' ? safeUrl(a.joinUrl) : null,
   }))
+  const autoItems = autoAlerts.slice(0, 6).map((a) => ({
+    id: `auto-${a.id}`,
+    autoId: a.id,
+    urgent: a.urgent,
+    notice: true,
+    title: a.title,
+    time: new Date(a.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+    to: a.link || '/app',
+  }))
   // Incident reports to review and legal deadlines (reviewers only)
   const incidentItems = []
   const newIncidents = incidentAlerts.filter((a) => a.kind === 'NEW')
@@ -602,6 +648,7 @@ export default function AppShell() {
     ...(bell.projects === false ? [] : pmItems),
     ...(bell.timeclock === false ? [] : tcItems),
     ...(bell.incidents === false ? [] : incidentItems),
+    ...(bell.workspace === false ? [] : autoItems),
     ...(bell.workspace === false ? [] : buildNotifications(summary)),
     ...(bell.workspace === false ? [] : mailItems),
   ]
@@ -723,7 +770,7 @@ export default function AppShell() {
           <div className="relative" ref={notifRef}>
             <button
               type="button"
-              onClick={() => { setNotifOpen(o => !o); setProfileOpen(false); setCreateOpen(false); loadSummary(); loadTcAlerts(); loadCalAlerts(); loadIncidentAlerts() }}
+              onClick={() => { setNotifOpen(o => !o); setProfileOpen(false); setCreateOpen(false); loadSummary(); loadTcAlerts(); loadCalAlerts(); loadIncidentAlerts(); loadAutoAlerts() }}
               className="relative flex h-8 w-8 items-center justify-center rounded-lg text-mist-600 transition hover:bg-white hover:text-brand-700 hover:shadow-[0_1px_3px_rgba(17,20,58,0.1)]"
               aria-label="Notifications"
             >
@@ -737,10 +784,10 @@ export default function AppShell() {
               <div className="menu-panel absolute right-0 top-11 z-50 w-80">
                 <div className="flex items-center justify-between border-b border-mist-100 px-4 py-3">
                   <p className="text-sm font-bold text-ink-950">Notifications</p>
-                  {(tcItems.length > 0 || pmItems.length > 0) && (
+                  {(tcItems.length > 0 || pmItems.length > 0 || autoItems.length > 0) && (
                     <button
                       type="button"
-                      onClick={() => { if (tcItems.length) readAllTcAlerts(); if (pmItems.length) readAllPmAlerts() }}
+                      onClick={() => { if (tcItems.length) readAllTcAlerts(); if (pmItems.length) readAllPmAlerts(); if (autoItems.length) readAutoAlerts() }}
                       className="text-[11px] font-semibold text-info-600 hover:underline"
                     >
                       Mark all read
@@ -750,7 +797,7 @@ export default function AppShell() {
                 <ul className="divide-y divide-mist-100">
                   {notifications.map(n => (
                     <li key={n.id} className="flex items-center hover:bg-mist-50">
-                      <Link to={n.to} onClick={() => { setNotifOpen(false); if (n.tcId) readTcAlert(n.tcId); if (n.pmId) readPmAlert(n.pmId) }} className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 no-underline">
+                      <Link to={n.to} onClick={() => { setNotifOpen(false); if (n.tcId) readTcAlert(n.tcId); if (n.pmId) readPmAlert(n.pmId); if (n.autoId) readAutoAlerts(n.autoId) }} className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 no-underline">
                         <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${n.urgent ? 'bg-danger-500' : n.notice ? 'bg-sun-500' : 'bg-info-600'}`} />
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-ink-950">
@@ -853,6 +900,7 @@ export default function AppShell() {
                   {[
                     { label: 'My profile', icon: 'user', to: '/app/profile' },
                     canBilling && { label: 'Billing', icon: 'creditCard', to: '/app/billing' },
+                    perms.has('settings') && { label: 'Automations', icon: 'refresh', to: '/app/automations' },
                     perms.has('setup') && { label: 'Settings', icon: 'settings', to: '/app/setup' },
                     { label: 'Take the tour', icon: 'sparkles', action: () => setTour({ scope: 'full', modules: enabledIds }) },
                   ].filter(Boolean).map(item => (
@@ -1071,8 +1119,9 @@ export default function AppShell() {
       {canBilling && (
         <PricingModal
           isOpen={pricingOpen}
-          onClose={() => setPricingOpen(false)}
+          onClose={() => { setPricingOpen(false); setSuggested(null) }}
           canManage={canBilling}
+          suggested={suggested}
         />
       )}
     </div>

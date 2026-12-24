@@ -3,6 +3,7 @@ import Icon from '../../shared/ui/Icon'
 import { Alert, Button, Loading, Pill, Segmented } from '../crm/ui'
 import { billing, formatDate, formatMoney, LIVE_STATUSES, MODULE_INFO, newIdempotencyKey } from '../billing/billingApi'
 import PaymentCard from '../billing/PaymentCard'
+import { looked } from '../workspace/suggestions'
 
 /*
  * Plans & pricing. Prices come from the backend (GET /api/v1/billing/pricing, read from Stripe) —
@@ -13,7 +14,7 @@ import PaymentCard from '../billing/PaymentCard'
 const ORDER = ['crm', 'ops', 'mkt', 'tc', 'pm']
 const MAX_SEATS = 10000
 
-export default function PricingModal({ isOpen, onClose, canManage = true }) {
+export default function PricingModal({ isOpen, onClose, canManage = true, suggested = null }) {
   const [pricing, setPricing] = useState(null)
   const [sub, setSub] = useState(null)
   const [ent, setEnt] = useState(null)
@@ -85,7 +86,9 @@ export default function PricingModal({ isOpen, onClose, canManage = true }) {
         if (live) {
           // Start from the plan booked for the next renewal, if any: new changes go on top of it.
           const plan = plannedFrom(s)
-          setModules(plan.modules.length ? plan.modules : ['crm'])
+          const own = plan.modules.length ? plan.modules : ['crm']
+          // From a suggestion email: that module is ticked, and nothing changes until they confirm.
+          setModules(suggested && p.modules.some((m) => m.key === suggested) && !own.includes(suggested) ? [...own, suggested] : own)
           setSeatCount(plan.seats)
           setInterval(plan.interval)
         } else {
@@ -100,7 +103,7 @@ export default function PricingModal({ isOpen, onClose, canManage = true }) {
     return () => {
       alive = false
     }
-  }, [isOpen, canManage])
+  }, [isOpen, canManage, suggested])
 
   const hasSubscription = !!(sub && LIVE_STATUSES.includes(sub.status) && sub.items?.length)
   const members = ent?.members ?? 0
@@ -130,6 +133,7 @@ export default function PricingModal({ isOpen, onClose, canManage = true }) {
 
   const toggle = (k) => {
     setPreview(null)
+    if (hasSubscription && !modules.includes(k)) looked(k)
     setModules((prev) => (prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k]))
   }
 

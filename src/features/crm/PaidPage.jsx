@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useOutletContext } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { paidPages, permissionsFor } from '../../shared/security/roles'
 import Icon from '../../shared/ui/Icon'
 import PaidCrown from '../../shared/ui/PaidCrown'
 import { TOUR_PAGES } from '../onboarding/tourPages'
+import { looked } from '../workspace/suggestions'
 import { Alert, Button } from './ui'
 
 /** What the practice gains from each paid page. The text and points under it come from the guided tour. */
@@ -33,6 +34,7 @@ export default function PaidPage() {
     .filter((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
     .sort((a, b) => b.to.length - a.to.length)[0]
   const about = TOUR_PAGES[page?.id]
+  useEffect(() => { looked('crm') }, [])
   const canBuy = permissionsFor(user?.role).has('billing')
   async function start() {
     setBusy(true)

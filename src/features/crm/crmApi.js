@@ -200,6 +200,7 @@ export const crm = {
   faxMatches: (id, q) => api(`${BASE}/phone/faxes/${id}/matches${qs({ q })}`),
   attachFax: (id, body) => api(`${BASE}/phone/faxes/${id}/attach`, { method: 'POST', body }),
   faxForm: (id) => api(`${BASE}/phone/faxes/${id}/form`),
+  faxReading: (id) => api(`${BASE}/phone/faxes/${id}/reading`),
   readFax: (id) => api(`${BASE}/phone/faxes/${id}/read`, { method: 'POST' }),
   /** Fetches the fax with the session cookie and returns a local blob URL. view: TIFF pages come as a PDF, which browsers can show. */
   faxDocumentBlob: async (id, view = true) => {

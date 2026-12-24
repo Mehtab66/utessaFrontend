@@ -581,6 +581,7 @@ const EXTRA_PATHS = [
   ['/app/projects/', 'projects'],
   ['/app/billing', 'billing'],
   ['/app/modules', 'settings'],
+  ['/app/automations', 'settings'],
   ['/app/setup', 'setup'],
 ]
 

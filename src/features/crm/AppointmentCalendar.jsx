@@ -220,6 +220,7 @@ export function AppointmentPopover({ appt, anchor, onClose, onStatus, onEdit, on
         {labelOf(APPT_STATUSES, appt.status)}
         {appt.cancelReason && <span className="text-mist-500">· {appt.cancelReason}</span>}
       </div>
+      {appt.reminderNote && <p className={`m-0 mt-1 text-[12.5px] ${appt.reminderNote.includes('failed') ? 'font-semibold text-danger-700' : 'text-mist-600'}`}>{appt.reminderNote}</p>}
 
       <div className="mt-3 flex gap-1.5">
         {next && (

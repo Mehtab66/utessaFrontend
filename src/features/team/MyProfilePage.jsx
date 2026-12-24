@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { accessibleModuleIds, permissionsFor, roleLabel } from '../../shared/security/roles'
 import Icon from '../../shared/ui/Icon'
+import { api } from '../../shared/api/client'
 import {
   Alert, AppLink, Button, Card, ConfirmModal, DataTable, DetailGrid, Empty, FormModal, Loading, Pill, fmtDate, fmtDateTime,
   INPUT, Modal, fmtRelative, initials, useAsync, useCanOpen, useToast,
@@ -66,7 +67,7 @@ export default function MyProfilePage() {
     linked && { id: 'equipment', label: 'Equipment', icon: 'checkSquare', desc: 'Devices, keys and other items the practice has given you.' },
     { id: 'apps', label: 'Connected apps', icon: 'link', desc: 'Accounts you connected to Utessa. Only you can see and use them.' },
     { id: 'security', label: 'Sign-in and security', icon: 'lock', desc: 'Your password, where you are signed in, and recent sign-ins to your account.' },
-    { id: 'notifications', label: 'Notifications', icon: 'bell', desc: 'Choose which alerts show under the bell.' },
+    { id: 'notifications', label: 'Notifications', icon: 'bell', desc: 'Choose which alerts and emails you get.' },
   ].filter(Boolean), [linked, showTime])
 
   const asked = params.get('section') || 'overview'
@@ -1003,9 +1004,10 @@ function NotificationsSection({ account, reloadAccount, showToast, modules }) {
   const canReviewIncidents = permissionsFor(user?.role).has('incidents')
   const [prefs, setPrefs] = useState(account.bell || {})
   const [err, setErr] = useState('')
+  const summary = useAsync(() => api('/api/v1/automations/mine'), [])
   useEffect(() => { setPrefs(account.bell || {}) }, [account.bell])
   const topics = [
-    { id: 'workspace', label: 'Workspace', hint: 'Tasks given to you, due and overdue tasks, and messages.' },
+    { id: 'workspace', label: 'Workspace', hint: 'Tasks given to you, due and overdue tasks, messages, and automation reminders.' },
     { id: 'calendar', label: 'Calendar', hint: 'Meetings about to start, and meetings that were changed or cancelled.' },
     modules.includes('pm') && { id: 'projects', label: 'Projects', hint: 'Project tasks given to you, comments and due dates.' },
     modules.includes('tc') && { id: 'timeclock', label: 'Time Clock', hint: 'Timesheets to approve, time off answers and missed clock-outs.' },
@@ -1024,9 +1026,24 @@ function NotificationsSection({ account, reloadAccount, showToast, modules }) {
       setErr(e.message)
     }
   }
+  async function flipSummary(on) {
+    setErr('')
+    try {
+      await api('/api/v1/automations/mine', { method: 'PUT', body: { on } })
+      await summary.reload()
+      showToast(on ? 'You get the morning summary' : 'Morning summary turned off for you')
+    } catch (e) {
+      setErr(e.message)
+    }
+  }
   return (
     <div className="space-y-4">
       <Alert>{err}</Alert>
+      {summary.data?.available && (
+        <Card title="Emails to you" subtitle="Only you are affected.">
+          <Toggle checked={summary.data.on} onChange={flipSummary} label="Morning summary" hint="Weekdays at 7:00: one short email with what needs attention today." />
+        </Card>
+      )}
       <Card title="Bell alerts" subtitle="Turn off groups you don't want to see under the bell. Only you are affected.">
         <div className="space-y-2">
           {topics.map((t) => <Toggle key={t.id} checked={prefs[t.id] !== false} onChange={(v) => flip(t.id, v)} label={t.label} hint={t.hint} />)}

@@ -30,6 +30,8 @@ export const PLATFORM_NAV = [
     title: 'Administration',
     tone: 'navy',
     items: [
+      { id: 'jobs', label: 'Scheduled jobs', to: '/platform/jobs' },
+      { id: 'suggestions', label: 'Suggestion emails', to: '/platform/suggestions' },
       { id: 'team', label: 'Staff', to: '/platform/staff' },
       { id: 'audit', label: 'Audit log', to: '/platform/audit' },
       { id: 'logins', label: 'Sign-in log', to: '/platform/logins' },
