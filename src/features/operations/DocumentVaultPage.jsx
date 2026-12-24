@@ -14,7 +14,7 @@ const DOC_COLUMN_INFO = {
   person: ['person', 'Provider or staff member'],
   docType: ['text', 'Document, opens a preview'],
   category: ['status', 'Kind of document'],
-  expiresOn: ['date', 'Turns amber before it expires, red after'],
+  expiresOn: ['date', 'Turns yellow 90 days before it expires, red in the last 30 days'],
   name: ['text', 'File name and size'],
   createdAt: ['date', 'Date added and who added it'],
 }

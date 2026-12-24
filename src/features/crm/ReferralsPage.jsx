@@ -70,6 +70,16 @@ export default function ReferralsPage() {
     if (openId) navigate(`/app/crm/referrals/${openId}`, { replace: true })
   }, [openId, navigate])
 
+  // ?tab=partners&partner=<id>: straight to one partner, e.g. from Provider outreach
+  const partnerId = params.get('partner')
+  useEffect(() => {
+    if (!partnerId || !partners.data) return
+    const found = partners.data.find((p) => p.id === partnerId)
+    if (found) editors.open.partner(found)
+    else toast('This partner is no longer in the list.', 'error')
+    setParams({ tab: 'partners' }, { replace: true })
+  }, [partnerId, partners.data]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div>
       <PageHeader
@@ -147,7 +157,7 @@ const REF_MORE_COLUMNS = [
   { key: 'insurancePayer', label: 'Insurance', desc: 'Insurance company', tab: 'more' },
   { key: 'memberId', label: 'Member ID', desc: 'Insurance member ID', type: 'number', tab: 'more' },
   { key: 'authorizationNumber', label: 'Auth number', desc: 'Insurance authorization number', type: 'number', tab: 'more' },
-  dueCol('authorizationExpiresOn', 'Auth expires', 'Turns amber 60 days before, red when expired', { tab: 'more' }),
+  dueCol('authorizationExpiresOn', 'Auth expires', 'Turns yellow 60 days before, red in the last 30 days', { tab: 'more' }),
 ]
 
 const PARTNER_DEFAULT_COLUMNS = ['name', 'relationshipStatus', 'contactName', 'totalReferrals', 'referralsLast90Days', 'openReferrals', 'patientsReferred', 'lastTouchAt', 'ownerName', 'actions']

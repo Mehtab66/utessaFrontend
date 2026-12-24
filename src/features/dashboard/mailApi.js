@@ -1,3 +1,4 @@
+import { API_ROOT } from '../../shared/auth/practiceAddress'
 import { api } from '../../shared/api/client'
 import { connectPopup } from '../calendar/calendarApi'
 
@@ -81,7 +82,6 @@ export const mailApi = {
   },
 }
 
-const API_ROOT = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 
 /** Opens Google's or Microsoft's sign-in to add mail access. The calendar callback pages report back. */
 export function connectMail(provider) {
@@ -104,7 +104,7 @@ export const LINK_TYPES = {
   PARTNER: { label: 'Referral partner', tone: 'blue', to: () => '/app/crm/referrals?tab=partners' },
   PROVIDER: { label: 'Provider', tone: 'ink', to: (id) => `/app/providers/${id}` },
   STAFF: { label: 'Staff', tone: 'gray', to: (id) => `/app/staff/${id}` },
-  VENDOR: { label: 'Vendor', tone: 'amber', to: (id) => `/app/vendors/${id}` },
+  VENDOR: { label: 'Vendor', tone: 'teal', to: (id) => `/app/vendors/${id}` },
   CONTACT: { label: 'Directory contact', tone: 'gray', to: () => '/app/directory' },
 }
 

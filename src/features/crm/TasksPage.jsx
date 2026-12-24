@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import dueClass from '../../shared/ui/dueClass'
 import Icon from '../../shared/ui/Icon'
 import { Link } from 'react-router-dom'
 import { PRIORITIES, TASK_TYPES, crm, labelOf } from './crmApi'
@@ -112,7 +113,7 @@ export default function TasksPage() {
             nowrap: true,
             render: (t) => (
               <span>
-                <span className={t.overdue ? 'font-semibold text-danger-600' : ''}>{fmtDateTime(t.dueAt)}</span>
+                <span className={dueClass(t.status === 'DONE' || t.status === 'CANCELLED' ? null : t.dueAt, t.overdue)}>{fmtDateTime(t.dueAt)}</span>
                 <span className="block text-[11.5px] text-mist-500">{t.status === 'DONE' ? `done ${fmtRelative(t.completedAt)}` : fmtRelative(t.dueAt)}</span>
               </span>
             ),

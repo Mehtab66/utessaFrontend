@@ -55,13 +55,13 @@ export function Toggle({ checked, onChange, label, hint }) {
 }
 
 /** Page header used at the top of each workspace page. */
-export function Hero({ icon, eyebrow = 'Workspace', title, subtitle, actions, accent = '#1E8E94' }) {
+export function Hero({ icon, eyebrow = 'Workspace', title, subtitle, actions, accent = '#03767E' }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-0 items-center gap-4">
         <span
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border"
-          style={{ backgroundColor: `${accent}12`, borderColor: `${accent}33`, color: accent }}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border bg-white"
+          style={{ borderColor: `${accent}33`, color: accent }}
         >
           <Icon name={icon} className="h-6 w-6" />
         </span>
@@ -76,7 +76,7 @@ export function Hero({ icon, eyebrow = 'Workspace', title, subtitle, actions, ac
   )
 }
 
-export function StatTile({ label, value, icon, tone = '#1E8E94', hint, onClick, active }) {
+export function StatTile({ label, value, icon, tone = '#03767E', hint, onClick, active }) {
   const Tag = onClick ? 'button' : 'div'
   return (
     <Tag
@@ -86,7 +86,7 @@ export function StatTile({ label, value, icon, tone = '#1E8E94', hint, onClick, 
         active ? 'border-brand-600 ring-2 ring-brand-600/10' : 'border-mist-200'
       } ${onClick ? 'hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-12px_rgba(17,24,52,0.25)]' : ''}`}
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: `${tone}1A`, color: tone }}>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-white" style={{ borderColor: `${tone}33`, color: tone }}>
         <Icon name={icon} className="h-5 w-5" />
       </span>
       <span className="min-w-0">

@@ -98,7 +98,7 @@ export default function VendorDetailPage() {
       <ProfileHeader
         initials={String(vendor.name || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
         title={vendor.name}
-        pills={<><Pill tone={vendor.handlesPhi ? 'red' : 'gray'}>{vendor.handlesPhi ? 'Handles PHI' : 'No PHI'}</Pill><Pill tone={BAA_TONE[vendor.baaStatus] || 'gray'} dot>BAA {String(vendor.baaStatus || 'unknown').replace('_', ' ').toLowerCase()}</Pill></>}
+        pills={<><Pill tone={vendor.handlesPhi ? 'amber' : 'gray'}>{vendor.handlesPhi ? 'Handles PHI' : 'No PHI'}</Pill><Pill tone={BAA_TONE[vendor.baaStatus] || 'gray'} dot>BAA {String(vendor.baaStatus || 'unknown').replace('_', ' ').toLowerCase()}</Pill></>}
         meta={[vendor.specialty, vendor.folder || vendor.category, vendor.contactName].filter(Boolean).join(' · ') || null}
         metaIcon="building"
       />

@@ -9,8 +9,8 @@ import { Chip, Hero } from './kit'
 import { workspace } from './workspaceApi'
 
 const ROLE_TONE = {
-  OWNER: '#1B1F4B', ADMIN: '#474C8E', MANAGER: '#1E8E94', FRONT: '#2E7FD9', CLINICAL: '#1FA971',
-  PROVIDER: '#6D74C9', BILLING: '#D69508', OUTREACH: '#6D74C9', HR: '#8A91DC', MEMBER: '#727799',
+  OWNER: '#1B1F4B', ADMIN: '#38308F', MANAGER: '#03767E', FRONT: '#0E6EE6', CLINICAL: '#02985F',
+  PROVIDER: '#5C57D0', BILLING: '#BF9002', OUTREACH: '#5C57D0', HR: '#7678E1', MEMBER: '#555D88',
 }
 
 /** Everyone's view: the people directory. Owners and admins get the access manager instead. */

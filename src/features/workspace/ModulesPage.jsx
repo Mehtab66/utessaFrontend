@@ -67,10 +67,10 @@ export default function ModulesPage() {
           const blocked = on && !usable.has(m.id)
           return (
             <article key={m.id} className={`relative overflow-hidden rounded-2xl border bg-white transition ${on ? 'border-mist-200' : 'border-dashed border-mist-200'}`}>
-              <div className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: on ? m.accent : '#ECEEF6' }} />
+              <div className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: on ? m.accent : '#D7DBEC' }} />
               <div className="p-5">
                 <div className="flex items-start gap-4">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: `${m.accent}1F`, color: m.accent }}>
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border bg-white" style={{ borderColor: `${m.accent}33`, color: m.accent }}>
                     <Icon name={m.icon} className="h-6 w-6" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -127,7 +127,7 @@ export default function ModulesPage() {
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {WORKSPACE_NAV.map((w) => (
             <button key={w.id} type="button" onClick={() => navigate(w.to)} className="flex items-start gap-3 rounded-2xl border border-mist-200 bg-white p-4 text-left transition hover:border-brand-100">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><Icon name={w.icon} className="h-4.5 w-4.5" /></span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-brand-600/20 bg-white text-brand-700"><Icon name={w.icon} className="h-4.5 w-4.5" /></span>
               <span>
                 <span className="block text-[13.5px] font-semibold text-navy">{w.label}</span>
                 <span className="block text-[12px] text-mist-500">{WORKSPACE_BLURB[w.id]}</span>

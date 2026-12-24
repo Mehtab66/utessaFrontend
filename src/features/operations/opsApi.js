@@ -1,9 +1,9 @@
+import { API_ROOT } from '../../shared/auth/practiceAddress'
 import { api } from '../../shared/api/client'
 
 /* Practice Operations API (all under /api/v1/operations, gated by the Operations module). */
 
 const BASE = '/api/v1/operations'
-const API_ROOT = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 
 function qs(params = {}) {
   const sp = new URLSearchParams()

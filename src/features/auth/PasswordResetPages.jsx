@@ -27,7 +27,7 @@ function AuthLayout({ children }) {
 }
 
 const EXTRA = `
-  .auth-ok { margin-top: 18px; padding: 12px 14px; border-radius: 5px; background: #F0F9F8; border: 1px solid #BFE3E1; color: #0A5F65; font-size: 14px; line-height: 1.5; }
+  .auth-ok { margin-top: 18px; padding: 12px 14px; border-radius: 5px; background: var(--color-brand-50); border: 1px solid var(--color-brand-100); color: var(--color-brand-800); font-size: 14px; line-height: 1.5; }
   .auth-help { margin-top: 6px; font-size: 12.5px; color: #6B7194; }
 `
 
@@ -125,7 +125,7 @@ export function ResetPasswordPage() {
     setSubmitting(true)
     try {
       await api('/api/v1/auth/reset-password', { method: 'POST', body: { token, password } })
-      navigate('/login', { replace: true, state: { notice: 'Your password was changed. Sign in with your new password.' } })
+      navigate('/login?changed=1', { replace: true })
     } catch (err) {
       setError(err.message || 'Could not change the password.')
     } finally {

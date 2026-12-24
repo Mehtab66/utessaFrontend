@@ -2,7 +2,9 @@
 
 /*
  * ═══ Utessa brand palette ═══════════════════════════════════════════════
- * Every color in the app comes from these ramps, all derived from the logo:
+ * Every color in the app comes from these ramps, all derived from the logo.
+ * 2026-12-23: ramps made darker and more vivid (text pairs stay at 4.5:1 or better);
+ * the logo files keep the original colors:
  *   navy #1B1F4B · teal #1E8E94 · turquoise #3BC4CA · cyan #5CE1E6
  *   aqua #8FEAEE · lavender #C9CDF2 · sunshine #FFD23F · slate #60658E
  * Use them as Tailwind classes: bg-brand-600, text-ink-900, border-mist-200 …
@@ -28,17 +30,17 @@
   --radius-4xl: 5px;
 
   /* brand — primary teal (logo "U" = 600, turquoise tile = 400) */
-  --color-brand-50: #EDFBFC;
-  --color-brand-100: #D2F4F6;
-  --color-brand-200: #A6E9ED;
-  --color-brand-300: #6FD8DE;
-  --color-brand-400: #3BC4CA;
-  --color-brand-500: #22A8AF;
-  --color-brand-600: #1E8E94;
-  --color-brand-700: #187279;
-  --color-brand-800: #155C62;
-  --color-brand-900: #124A50;
-  --color-brand-950: #0A2E32;
+  --color-brand-50: #B5EBF0;
+  --color-brand-100: #9BE3E9;
+  --color-brand-200: #72D3DB;
+  --color-brand-300: #42C2CD;
+  --color-brand-400: #07ADB8;
+  --color-brand-500: #01929B;
+  --color-brand-600: #03767E;
+  --color-brand-700: #005E65;
+  --color-brand-800: #024C51;
+  --color-brand-900: #013B3F;
+  --color-brand-950: #01272A;
 
   /* aqua — bright accents from the logo cross */
   --color-aqua-300: #8FEAEE;
@@ -52,59 +54,59 @@
   --color-ink-950: #11143A;
 
   /* mist — neutrals tinted with the logo slate */
-  --color-mist-25: #FAFBFE;
-  --color-mist-50: #F4F5FA;
-  --color-mist-100: #ECEEF6;
-  --color-mist-200: #DEE1EE;
-  --color-mist-300: #C6CADF;
-  --color-mist-400: #9DA2C0;
-  --color-mist-500: #727799;
-  --color-mist-600: #5A5F85;
-  --color-mist-700: #464A6E;
-  --color-mist-800: #33375A;
+  --color-mist-25: #F1F3FC;
+  --color-mist-50: #E4E7F4;
+  --color-mist-100: #D7DBEC;
+  --color-mist-200: #C8CDE2;
+  --color-mist-300: #A1A9CB;
+  --color-mist-400: #757DA7;
+  --color-mist-500: #555D88;
+  --color-mist-600: #424A73;
+  --color-mist-700: #333962;
+  --color-mist-800: #242A50;
 
   /* canvas — the screen background behind every panel; dark enough that white cards stand out */
   --color-canvas: #E4E7F0;
 
   /* iris — lavender tile, secondary accent */
-  --color-iris-50: #F5F6FE;
-  --color-iris-100: #EAECFC;
-  --color-iris-200: #C9CDF2;
-  --color-iris-300: #ABB1EA;
-  --color-iris-400: #8A91DC;
-  --color-iris-500: #6D74C9;
-  --color-iris-600: #575DAE;
-  --color-iris-700: #474C8E;
+  --color-iris-50: #DFE2FE;
+  --color-iris-100: #CCD1FD;
+  --color-iris-200: #AEB4F7;
+  --color-iris-300: #9398EE;
+  --color-iris-400: #7678E1;
+  --color-iris-500: #5C57D0;
+  --color-iris-600: #4A44B3;
+  --color-iris-700: #38308F;
 
   /* sun — yellow tile, highlights and warnings */
-  --color-sun-50: #FFFAEB;
-  --color-sun-100: #FFF2C6;
-  --color-sun-200: #FFE58C;
+  --color-sun-50: #FFEAAC;
+  --color-sun-100: #FFE184;
+  --color-sun-200: #FFD75B;
   --color-sun-300: #FFD23F;
-  --color-sun-400: #F4B81B;
-  --color-sun-500: #D69508;
-  --color-sun-600: #AD7406;
-  --color-sun-700: #865908;
+  --color-sun-400: #EEB400;
+  --color-sun-500: #BF9002;
+  --color-sun-600: #8C6802;
+  --color-sun-700: #5C4300;
 
   /* status */
-  --color-success-50: #ECFAF3;
-  --color-success-100: #D3F3E3;
-  --color-success-200: #A9E6C8;
-  --color-success-500: #1FA971;
-  --color-success-600: #12805C;
-  --color-success-700: #0E6A4C;
-  --color-danger-50: #FFF2F1;
-  --color-danger-100: #FDE2DF;
-  --color-danger-200: #F9C4BE;
-  --color-danger-500: #E5484D;
-  --color-danger-600: #C4321F;
-  --color-danger-700: #9B1C12;
-  --color-info-50: #EEF4FD;
-  --color-info-100: #DCE8FA;
-  --color-info-200: #B9D1F4;
-  --color-info-500: #2E7FD9;
-  --color-info-600: #1D5FB0;
-  --color-info-700: #1D4E9A;
+  --color-success-50: #C7F5D9;
+  --color-success-100: #A1EBC0;
+  --color-success-200: #67D89C;
+  --color-success-500: #02985F;
+  --color-success-600: #006D42;
+  --color-success-700: #005332;
+  --color-danger-50: #FFE0DB;
+  --color-danger-100: #FFBFB7;
+  --color-danger-200: #F98478;
+  --color-danger-500: #DF2225;
+  --color-danger-600: #B50B15;
+  --color-danger-700: #86000A;
+  --color-info-50: #D5E6FF;
+  --color-info-100: #B0D0FF;
+  --color-info-200: #86B6FD;
+  --color-info-500: #0E6EE6;
+  --color-info-600: #0055B9;
+  --color-info-700: #003E8B;
 
   /* Semantic names used across older screens — now pointing at the palette */
   --color-primary: var(--color-ink-900);
@@ -624,6 +626,11 @@ table.border-collapse tr:hover td.tone-cell {
  * KPI tiles, table frames, profile panels. Menus, dialogs, form fields, dashed empty states and
  * anything that already sets its own shadow-* keep their own look.
  */
+/* Dark yellow line on top of today's box in every calendar (an inset shadow, so nothing moves). */
+@utility today-line {
+  box-shadow: inset 0 3px 0 var(--color-sun-400);
+}
+
 @layer components {
   .bg-white:is([class~="rounded-[5px]"], [class~="rounded-[5px]"], [class~="rounded-[5px]"], [class~="rounded-[5px]"], [class~="rounded-xl"], [class~="rounded-2xl"]):is(.border, .border-2):not(input, textarea, select, .border-dashed, .menu-surface, .menu-panel, [role="dialog"], [role="menu"], [class*="shadow-"]) {
     box-shadow: var(--shadow-card);
@@ -753,4 +760,10 @@ table.border-collapse tr:hover td.tone-cell {
 @keyframes ta-burst { from { opacity: 0; transform: rotate(var(--a)) translateY(0); } 40% { opacity: 1; } to { opacity: 1; transform: rotate(var(--a)) translateY(-62px) rotate(90deg); } }
 @media (prefers-reduced-motion: reduce) {
   .tour-card, .tour-card *, .tour-ring { animation: none !important; }
+}
+
+/* Table header rows: a soft step darker than the white rows below them */
+thead .bg-mist-25,
+thead.bg-mist-25 {
+  background-color: var(--color-mist-50);
 }

@@ -204,7 +204,7 @@ export function GoogleCalendarList({ status, reloadStatus, onChanged, onToast, p
               <li key={c.id}>
                 <label className={`flex items-center gap-2 px-3 py-1 text-[13px] ${busyOnly ? 'cursor-default' : 'cursor-pointer hover:bg-mist-25'}`} title={busyOnly ? 'You can only see busy times on this calendar, so its events can’t be shown.' : undefined}>
                   <input type="checkbox" className="h-[15px] w-[15px]" checked={c.shown && !busyOnly} disabled={busyOnly || busy === c.id} onChange={() => toggle(c)} />
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-[2px]" style={{ background: c.shown && !busyOnly ? (c.color || GOOGLE_FALLBACK_COLOR) : '#9DA2C0' }} />
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-[2px]" style={{ background: c.shown && !busyOnly ? (c.color || GOOGLE_FALLBACK_COLOR) : '#757DA7' }} />
                   <span className={`min-w-0 flex-1 truncate ${c.shown && !busyOnly ? 'text-navy' : 'text-mist-500'}`}>{c.name}</span>
                   {busyOnly ? <span className="text-[11px] text-mist-500">busy only</span> : c.accessRole === 'reader' ? <span className="text-[11px] text-mist-500">view only</span> : null}
                 </label>

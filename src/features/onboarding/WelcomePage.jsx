@@ -194,7 +194,7 @@ export default function WelcomePage() {
           justify-content: space-between;
           gap: 12px;
           font-size: 14px;
-          color: #5A5F85;
+          color: #424A73;
         }
         .auth-topbar a {
           color: #1B1F4B;
@@ -233,12 +233,12 @@ export default function WelcomePage() {
           color: #1B1F4B;
         }
         .welcome-header h1 span {
-          color: #22A8AF;
+          color: #01929B;
         }
         .welcome-subtitle {
           margin: 0;
           max-width: 520px;
-          color: #5A5F85;
+          color: #424A73;
           font-size: 15px;
           line-height: 1.6;
         }
@@ -262,14 +262,14 @@ export default function WelcomePage() {
           font-weight: 500;
         }
         .welcome-field label span {
-          color: #5A5F85;
+          color: #424A73;
           font-weight: 400;
         }
         .field {
           width: 100%;
           height: 52px;
           padding: 12px 14px;
-          border: 1.5px solid #DCE8FA;
+          border: 1.5px solid #B0D0FF;
           border-radius: 5px;
           background: #ffffff;
           color: #1B1F4B;
@@ -278,7 +278,7 @@ export default function WelcomePage() {
         }
         .field:focus-visible {
           outline: none;
-          border-color: #3BC4CA;
+          border-color: #07ADB8;
           box-shadow: 0 0 0 4px rgba(59,196,202,.18);
         }
         .welcome-options-label {
@@ -288,7 +288,7 @@ export default function WelcomePage() {
           font-weight: 600;
         }
         .welcome-options-label span {
-          color: #5A5F85;
+          color: #424A73;
           font-weight: 400;
         }
         .welcome-service-grid {
@@ -301,7 +301,7 @@ export default function WelcomePage() {
           display: block;
           width: 100%;
           min-height: 112px;
-          border: 1.5px solid #DEE1EE;
+          border: 1.5px solid #C8CDE2;
           border-radius: 5px;
           background: #ffffff;
           padding: 14px 14px 12px 16px;
@@ -311,11 +311,11 @@ export default function WelcomePage() {
           transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
         }
         .welcome-service-card:hover {
-          border-color: #B9D1F4;
+          border-color: #86B6FD;
           transform: translateY(-1px);
         }
         .welcome-service-card.is-active {
-          border-color: #3BC4CA;
+          border-color: #07ADB8;
           box-shadow: 0 0 0 3px rgba(59,196,202,.18);
         }
         .welcome-service-icon {
@@ -326,17 +326,17 @@ export default function WelcomePage() {
           width: 24px;
           height: 24px;
           border-radius: 5px;
-          border: 1.5px solid #C6CADF;
-          background: #F5F6FE;
+          border: 1.5px solid #A1A9CB;
+          background: #DFE2FE;
         }
         .welcome-service-card.is-active .welcome-service-icon {
           border-color: transparent;
         }
-        .bg-cyan { background: #D2F4F6; }
-        .bg-lavender { background: #EAECFC; }
-        .bg-yellow { background: #FFF2C6; }
-        .bg-teal { background: #ECFAF3; }
-        .bg-soft { background: #F4F5FA; }
+        .bg-cyan { background: #9BE3E9; }
+        .bg-lavender { background: #CCD1FD; }
+        .bg-yellow { background: #FFE184; }
+        .bg-teal { background: #C7F5D9; }
+        .bg-soft { background: #E4E7F4; }
         .border-dashed { border-style: dashed; }
         .welcome-added {
           position: absolute;
@@ -358,17 +358,17 @@ export default function WelcomePage() {
           display: block;
           margin-top: 6px;
           margin-left: 0;
-          color: #5A5F85;
+          color: #424A73;
           font-size: 13px;
           line-height: 1.5;
         }
         .welcome-error {
           margin: 4px 0 0;
-          border: 1px solid #F9C4BE;
+          border: 1px solid #F98478;
           border-radius: 5px;
-          background: #FFF2F1;
+          background: #FFE0DB;
           padding: 12px 14px;
-          color: #C4321F;
+          color: #B50B15;
           font-size: 13.5px;
           font-weight: 600;
         }
@@ -524,7 +524,7 @@ export default function WelcomePage() {
           white-space: nowrap;
         }
         .auth-visual-copy h2 span + span {
-          color: #1E8E94;
+          color: #03767E;
         }
         .auth-visual-copy h2::after {
           content: '';
@@ -533,7 +533,7 @@ export default function WelcomePage() {
           height: 4px;
           margin: 20px 0 18px;
           border-radius: 2px;
-          background: linear-gradient(90deg, #1E8E94, #3BC4CA);
+          background: linear-gradient(90deg, #03767E, #07ADB8);
         }
         .auth-visual-copy p {
           margin: 0;

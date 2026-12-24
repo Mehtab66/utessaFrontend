@@ -102,7 +102,7 @@ export default function TimesheetPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className={`w-28 text-[13.5px] font-semibold ${future ? 'text-mist-400' : 'text-ink-950'}`}>{fmtDay(d.date)}</span>
-                  {isToday && <Pill tone="teal">Today</Pill>}
+                  {isToday && <Pill tone="amber">Today</Pill>}
                   {d.timeOff.map((label, i) => <Pill key={i} tone="ink">{label}{d.ptoMinutes ? ` · ${fmtMins(d.ptoMinutes)}` : ''}</Pill>)}
                   {d.scheduled?.map((sh) => (
                     <span key={sh.id} className="text-[12.5px] text-mist-600">Scheduled {fmtClock(sh.startsAt, tz)} – {fmtClock(sh.endsAt, tz)}</span>
@@ -111,7 +111,7 @@ export default function TimesheetPage() {
                 </div>
                 <div className="flex items-center gap-3 text-[13px]">
                   {d.overtimeMinutes > 0 && <Pill tone="amber">{fmtMins(d.overtimeMinutes)} OT</Pill>}
-                  {d.doubleTimeMinutes > 0 && <Pill tone="red">{fmtMins(d.doubleTimeMinutes)} double time</Pill>}
+                  {d.doubleTimeMinutes > 0 && <Pill tone="amber">{fmtMins(d.doubleTimeMinutes)} double time</Pill>}
                   <span className={`font-mono font-semibold ${d.workedMinutes ? 'text-ink-950' : 'text-mist-300'}`}>{fmtMins(d.workedMinutes)}</span>
                   {sheet.canEdit && !future && (
                     <button type="button" onClick={() => setEditing({ date: d.date })} className="rounded-md px-1.5 py-1 text-[12.5px] font-semibold text-brand-700 hover:bg-brand-50" aria-label={`Add a shift on ${fmtDay(d.date)}`}>

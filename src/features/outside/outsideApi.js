@@ -1,3 +1,4 @@
+import { API_ROOT } from '../../shared/auth/practiceAddress'
 import { api } from '../../shared/api/client'
 
 /*
@@ -5,7 +6,6 @@ import { api } from '../../shared/api/client'
  * the body or a header, never in a web address.
  */
 const BASE = '/api/v1/public/referrals'
-const API_ROOT = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 
 function keep(key) {
   return {

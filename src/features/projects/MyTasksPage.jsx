@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import dueClass from '../../shared/ui/dueClass'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/AuthContext'
 import {
@@ -15,7 +16,7 @@ function addDays(iso, n) {
 
 const GROUPS = [
   { id: 'overdue', label: 'Overdue', tone: 'text-danger-600' },
-  { id: 'today', label: 'Today' },
+  { id: 'today', label: 'Today', tone: 'text-sun-600' },
   { id: 'week', label: 'Next 7 days' },
   { id: 'later', label: 'Later' },
   { id: 'none', label: 'No due date' },
@@ -99,7 +100,7 @@ export default function MyTasksPage() {
                       </button>
                       <StatusPill name={t.statusName} tone={t.statusTone} />
                       {!['NORMAL', 'STAT'].includes(t.priority) && <PriorityText value={t.priority} />}
-                      <span className={`w-28 text-right text-[12.5px] ${t.overdue ? 'font-semibold text-danger-600' : 'text-mist-700'}`}>
+                      <span className={`w-28 text-right text-[12.5px] ${dueClass(t.done ? null : t.dueDate, t.overdue, 'text-mist-700')}`}>
                         {t.dueDate ? fmtDate(t.dueDate) : '—'}
                       </span>
                     </li>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
+import countTone from '../../shared/ui/countTone'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { roleLabel } from '../../shared/security/roles'
 import { PHI_PATTERN, PRESENCE, QUICK_REPLIES, crm, labelOf, toneOf } from './crmApi'
@@ -133,7 +134,7 @@ export default function PhonePage() {
               >
                 <Icon name={s.icon} />
                 <span className="flex-1 whitespace-nowrap">{s.label}</span>
-                {n > 0 && <span className="min-w-5 rounded-md bg-danger-600 px-1.5 text-center text-[11px] font-semibold text-white">{n}</span>}
+                {n > 0 && <span className={`min-w-5 rounded-md px-1.5 text-center text-[11px] font-semibold ${countTone(false)}`}>{n}</span>}
               </button>
             )
           })}
@@ -646,7 +647,7 @@ function RecordingsSection({ overview }) {
 }
 
 /* ─── Contacts ─────────────────────────────────────────────────────────── */
-const CONTACT_TAG = { PATIENT: ['green', 'Patient'], LEAD: ['blue', 'Lead'], PARTNER: ['amber', 'Referring office'], STAFF: ['ink', 'Staff'] }
+const CONTACT_TAG = { PATIENT: ['green', 'Patient'], LEAD: ['blue', 'Lead'], PARTNER: ['blue', 'Referring office'], STAFF: ['gray', 'Staff'] }
 
 function ContactsSection({ onDetails, onText, onFax }) {
   const [q, setQ] = useState('')

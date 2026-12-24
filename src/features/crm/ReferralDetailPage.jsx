@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import dueClass from '../../shared/ui/dueClass'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { PRIORITIES, REFERRAL_STATUSES, crm, labelOf } from './crmApi'
 import { useCrmEditors } from './CrmEditors'
@@ -128,7 +129,7 @@ export default function ReferralDetailPage() {
                 ['Owner', r.assignedName || 'Nobody'],
                 r.open && !r.privateStep && ['Next step', <span key="n" className={r.attention ? 'font-semibold text-danger-600' : ''}>{r.nextStep}</span>],
                 r.open && r.privateStep && ['Private step', r.privateStep],
-                r.open && r.dueOn && ['Due', <span key="d" className={r.overdue ? 'font-semibold text-danger-600' : ''}>{fmtDate(r.dueOn)}{r.overdue ? ', late' : ''}</span>],
+                r.open && r.dueOn && ['Due', <span key="d" className={dueClass(r.dueOn, r.overdue)}>{fmtDate(r.dueOn)}{r.overdue ? ', late' : ''}</span>],
                 r.closedReason && ['Closed because', r.closedReason],
               ]} />
             </Card>

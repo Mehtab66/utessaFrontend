@@ -30,12 +30,12 @@ export default function ReviewsPage() {
   const columns = [
     { key: 'name', label: 'Patient', locked: true, render: (r) => <span className="font-semibold">{r.name}</span> },
     { key: 'channel', label: 'Sent by', render: (r) => channelLabel(r.channel) },
-    { key: 'status', label: 'Request', tone: (r) => ({ SENT: 'green', QUEUED: 'blue', FAILED: 'red' }[r.status] || 'gray'), render: (r) => ({ SENT: 'Sent', QUEUED: 'Waiting', FAILED: 'Failed', SKIPPED: 'Skipped' }[r.status] || r.status) },
+    { key: 'status', label: 'Request', tone: (r) => ({ SENT: 'green', QUEUED: 'amber', FAILED: 'red' }[r.status] || 'gray'), render: (r) => ({ SENT: 'Sent', QUEUED: 'Waiting', FAILED: 'Failed', SKIPPED: 'Skipped' }[r.status] || r.status) },
     { key: 'why', label: 'Why skipped', render: (r) => r.skipReason || '—' },
     { key: 'rating', label: 'Private rating', sortValue: (r) => r.rating || 0, render: (r) => <Stars value={r.rating} /> },
     { key: 'feedback', label: 'Feedback', render: (r) => (r.feedback ? <span className="line-clamp-2 max-w-xs text-[13px]">{r.feedback}</span> : '—') },
     { key: 'clicked', label: 'Opened review site', render: (r) => (r.clickedReviewAt ? 'Yes' : '—') },
-    { key: 'followUp', label: 'Follow-up', tone: (r) => ({ OPEN: 'red', DONE: 'green' }[r.followUp] || null), render: (r) => ({ OPEN: 'Needed', DONE: 'Done' }[r.followUp] || '—') },
+    { key: 'followUp', label: 'Follow-up', tone: (r) => ({ OPEN: 'amber', DONE: 'green' }[r.followUp] || null), render: (r) => ({ OPEN: 'Needed', DONE: 'Done' }[r.followUp] || '—') },
     { key: 'createdAt', label: 'Asked', render: (r) => fmtDateTime(r.createdAt) },
   ]
 

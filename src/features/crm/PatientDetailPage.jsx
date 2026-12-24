@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import dueClass from '../../shared/ui/dueClass'
 import Icon from '../../shared/ui/Icon'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/AuthContext'
@@ -227,7 +228,7 @@ export default function PatientDetailPage() {
                   columns={[
                     { key: 'title', label: 'Task', render: (t) => <span className={t.status === 'DONE' ? 'text-mist-500 line-through' : 'font-semibold'}>{t.title}</span> },
                     { key: 'taskType', label: 'Type', render: (t) => labelOf(TASK_TYPES, t.taskType) },
-                    { key: 'dueAt', label: 'Due', nowrap: true, render: (t) => <span className={t.overdue ? 'font-semibold text-danger-600' : ''}>{fmtDateTime(t.dueAt)}</span> },
+                    { key: 'dueAt', label: 'Due', nowrap: true, render: (t) => <span className={dueClass(t.status === 'DONE' || t.status === 'CANCELLED' ? null : t.dueAt, t.overdue)}>{fmtDateTime(t.dueAt)}</span> },
                     { key: 'assignedName', label: 'Assignee' },
                     {
                       key: 'actions',

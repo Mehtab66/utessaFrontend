@@ -117,7 +117,7 @@ export function PublicReviewPage() {
           <div className="mb-4 flex gap-1" role="radiogroup" aria-label="Rating">
             {[1, 2, 3, 4, 5].map((n) => (
               <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} onClick={() => setRating(n)}
-                className={`text-[34px] leading-none ${n <= rating ? 'text-amber-500' : 'text-mist-300'} hover:text-amber-400`}>★</button>
+                className={`text-[34px] leading-none ${n <= rating ? 'text-sun-400' : 'text-mist-300'} hover:text-sun-300`}>★</button>
             ))}
           </div>
           <label className="block text-[13px] font-semibold text-navy">Anything to tell us? (optional)

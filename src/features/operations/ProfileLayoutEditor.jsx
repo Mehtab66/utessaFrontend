@@ -181,7 +181,7 @@ export default function ProfileLayoutEditor({ open, scope, isProvider, layout, t
               : <Icon name="note" className="h-4 w-4 text-mist-400" />}
             <button type="button" onClick={() => setEditing(editing === n.id ? null : n.id)} className={`min-w-0 flex-1 truncate text-left text-[13px] ${isFolder ? 'font-semibold text-ink-950' : 'text-mist-700'} ${n.hidden ? 'line-through opacity-60' : ''}`}>{label}</button>
             {!isFolder && <Pill tone={n.ref.startsWith('d:') ? 'blue' : n.ref.startsWith('t:') ? 'green' : 'gray'}>{sectionKind(n.ref)}</Pill>}
-            {n.hidden && <Pill tone="amber">Hidden</Pill>}
+            {n.hidden && <Pill tone="gray">Hidden</Pill>}
             <button type="button" className={iconBtn} title="Move up" aria-label={`Move ${label} up`} disabled={i === 0} onClick={() => move(n.id, -1)}><Icon name="chevronUp" className="h-3.5 w-3.5" /></button>
             <button type="button" className={iconBtn} title="Move down" aria-label={`Move ${label} down`} disabled={i === list.length - 1} onClick={() => move(n.id, 1)}><Icon name="chevronDown" className="h-3.5 w-3.5" /></button>
             <button type="button" className={iconBtn} title="Edit" aria-label={`Edit ${label}`} onClick={() => setEditing(editing === n.id ? null : n.id)}><Icon name="edit" className="h-3.5 w-3.5" /></button>

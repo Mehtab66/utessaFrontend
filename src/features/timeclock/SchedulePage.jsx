@@ -189,7 +189,7 @@ function WeekView({ settings, onRole }) {
             <tr className="bg-mist-50">
               <th className="w-[180px] border-b border-r border-mist-200 px-3 py-2 text-left font-semibold text-ink-900">Person</th>
               {days.map((d) => (
-                <th key={d} className={`border-b border-r border-mist-200 px-2 py-2 text-left font-semibold last:border-r-0 ${d === today ? 'bg-brand-50 text-brand-800' : 'text-ink-900'}`}>
+                <th key={d} className={`border-b border-r border-mist-200 px-2 py-2 text-left font-semibold last:border-r-0 ${d === today ? 'today-line bg-brand-50 text-brand-800' : 'text-ink-900'}`}>
                   {fmtDay(d)}
                 </th>
               ))}

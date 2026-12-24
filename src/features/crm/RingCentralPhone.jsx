@@ -1,3 +1,4 @@
+import { returnOrigins } from '../../shared/auth/practiceAddress'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
@@ -13,15 +14,6 @@ import { formatPhone } from './ui'
  * - Answer / decline / send to voicemail / hang up / mute / hold / keypad, and click-to-call.
  * - Missed calls are logged by the server (call log sync), which also sends the auto-text.
  */
-
-const API_ROOT = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '')
-const API_ORIGIN = (() => {
-  try {
-    return new URL(API_ROOT).origin
-  } catch {
-    return API_ROOT
-  }
-})()
 
 const noop = async () => {}
 const NULL_PHONE = {
@@ -514,8 +506,10 @@ export function RingCentralPhoneProvider({ enabled, children }) {
   const connect = useCallback(async () => {
     setError('')
     const popup = window.open('', 'utessa-ringcentral', 'width=520,height=720')
+    let from
     try {
       const { url } = await crm.rcAuthorizeUrl()
+      from = returnOrigins(url)
       if (popup) popup.location.href = url
       else window.location.href = url
     } catch (err) {
@@ -530,7 +524,7 @@ export function RingCentralPhoneProvider({ enabled, children }) {
         reload().then(() => resolve(result))
       }
       const onMessage = (e) => {
-        if (e.origin !== API_ORIGIN || e.data?.type !== 'utessa-ringcentral') return
+        if (!from.has(e.origin) || e.data?.type !== 'utessa-ringcentral') return
         done({ ok: Boolean(e.data.ok), message: e.data.message })
       }
       window.addEventListener('message', onMessage)

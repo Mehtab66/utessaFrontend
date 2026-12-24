@@ -190,7 +190,7 @@ export default function RoleLayoutEditor({ open, roles, onClose, onSaved }) {
                   <span className="ml-2 text-[11.5px] font-normal text-mist-500">{r.people} {r.people === 1 ? 'person' : 'people'}</span>
                 </button>
                 <Pill tone={r.builtIn ? 'gray' : 'blue'}>{r.builtIn ? 'Built-in' : r.key ? 'Added' : 'New'}</Pill>
-                {r.hidden && <Pill tone="amber">Hidden</Pill>}
+                {r.hidden && <Pill tone="gray">Hidden</Pill>}
                 <button type="button" className={iconBtn} title="Move up" aria-label={`Move ${r.name} up`} disabled={i === 0} onClick={() => move(i, -1)}><Icon name="chevronUp" className="h-3.5 w-3.5" /></button>
                 <button type="button" className={iconBtn} title="Move down" aria-label={`Move ${r.name} down`} disabled={i === rows.length - 1} onClick={() => move(i, 1)}><Icon name="chevronDown" className="h-3.5 w-3.5" /></button>
                 <button type="button" className={iconBtn} title="Edit" aria-label={`Edit ${r.name}`} onClick={() => setEditing(editing === r.id ? null : r.id)}><Icon name="edit" className="h-3.5 w-3.5" /></button>

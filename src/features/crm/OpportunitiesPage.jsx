@@ -177,9 +177,9 @@ function OpportunityReport({ rows }) {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile label="Total won" value={fmtMoney(wonValue)} note={opps(won.length, 'won')} trend={trend(won, valueOf)} color="#12805C" />
-        <StatTile label="Open pipeline" value={fmtMoney(openValue)} note={opps(open.length, 'open')} trend={trend(open, valueOf)} color="#1E8E94" />
-        <StatTile label="Likely to close" value={fmtMoney(weighted)} note="Value × probability" trend={trend(open, weightedOf)} color="#575DAE" />
+        <StatTile label="Total won" value={fmtMoney(wonValue)} note={opps(won.length, 'won')} trend={trend(won, valueOf)} color="#006D42" />
+        <StatTile label="Open pipeline" value={fmtMoney(openValue)} note={opps(open.length, 'open')} trend={trend(open, valueOf)} color="#03767E" />
+        <StatTile label="Likely to close" value={fmtMoney(weighted)} note="Value × probability" trend={trend(open, weightedOf)} color="#4A44B3" />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -188,8 +188,8 @@ function OpportunityReport({ rows }) {
             value={winRate}
             caption="win rate"
             stats={[
-              { label: 'Won', value: won.length, color: '#12805C' },
-              { label: 'Lost', value: lost.length, color: '#C4321F' },
+              { label: 'Won', value: won.length, color: '#006D42' },
+              { label: 'Lost', value: lost.length, color: '#B50B15' },
               { label: 'Still open', value: open.length },
             ]}
           />
@@ -215,7 +215,7 @@ function OpportunityReport({ rows }) {
           <BarList rows={byOwner} format={fmtMoney} />
         </Card>
         <Card title="Open pipeline by service line">
-          <BarList rows={byService} color="#3BC4CA" format={fmtMoney} />
+          <BarList rows={byService} color="#07ADB8" format={fmtMoney} />
         </Card>
       </div>
     </div>

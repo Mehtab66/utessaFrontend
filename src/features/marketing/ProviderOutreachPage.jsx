@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import dueClass from '../../shared/ui/dueClass'
 import { useNavigate } from 'react-router-dom'
 import {
   Alert, AppLink, Button, DataTable, DetailGrid, FilterSelect, FormModal, PageHeader, SearchInput, Segmented, SidePanel, Toolbar,
@@ -9,13 +10,14 @@ import { mkt } from './marketingApi'
 import { INPUT, LABEL } from './mktShared'
 
 export const STAGES = [
-  { value: 'NEW', label: 'New', tone: 'gray' },
-  { value: 'CONTACTED', label: 'Contacted', tone: 'blue' },
-  { value: 'MEETING', label: 'Meeting set', tone: 'amber' },
+  { value: 'NEW', label: 'New', tone: 'blue' },
+  { value: 'CONTACTED', label: 'Contacted', tone: 'teal' },
+  { value: 'MEETING', label: 'Meeting set', tone: 'teal' },
   { value: 'REFERRING', label: 'Referring', tone: 'green' },
   { value: 'NOT_INTERESTED', label: 'Not interested', tone: 'red' },
 ]
 const stage = (v) => STAGES.find((s) => s.value === v) || STAGES[0]
+const partnerUrl = (id) => `/app/crm/referrals?tab=partners&partner=${id}`
 const KINDS = [['CALL', 'Call'], ['EMAIL', 'Email'], ['VISIT', 'Visit'], ['FAX', 'Fax'], ['NOTE', 'Note']]
 
 const FIELDS = (members) => [
@@ -66,7 +68,7 @@ export default function ProviderOutreachPage() {
   const [toast, showToast] = useToast()
   useEffect(() => { mkt.members().then(setMembers).catch(() => {}) }, [])
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = new Date().toLocaleDateString('en-CA') // yyyy-mm-dd in the browser's zone
   const rows = (data || []).filter((l) => (st === 'ALL' || (st === 'OPEN' ? ['NEW', 'CONTACTED', 'MEETING'].includes(l.stage) : l.stage === st))
     && (!q || `${l.name} ${l.organizationName || ''} ${l.specialty || ''} ${l.city || ''}`.toLowerCase().includes(q.toLowerCase())))
 
@@ -76,7 +78,7 @@ export default function ProviderOutreachPage() {
     { key: 'city', label: 'Location', render: (l) => [l.city, l.state].filter(Boolean).join(', ') || '—' },
     { key: 'stage', label: 'Stage', tone: (l) => stage(l.stage).tone, render: (l) => stage(l.stage).label },
     { key: 'ownerName', label: 'Owner' },
-    { key: 'nextStep', label: 'Next step', render: (l) => (l.nextStep ? <span>{l.nextStep}{l.nextStepDate && <span className={`block text-[12px] ${l.nextStepDate <= today ? 'font-semibold text-danger-600' : 'text-mist-500'}`}>{fmtDate(l.nextStepDate)}</span>}</span> : '—') },
+    { key: 'nextStep', label: 'Next step', render: (l) => (l.nextStep ? <span>{l.nextStep}{l.nextStepDate && <span className={`block text-[12px] ${dueClass(l.nextStepDate, l.nextStepDate < today, 'text-mist-500')}`}>{fmtDate(l.nextStepDate)}</span>}</span> : '—') },
     { key: 'lastTouchAt', label: 'Last contact', render: (l) => fmtDate(l.lastTouchAt) || '—' },
   ]
 
@@ -114,7 +116,14 @@ export default function ProviderOutreachPage() {
           sel.length === 1 && { label: 'Edit', onClick: () => setEditing(sel[0]) },
           sel.length === 1 && !sel[0].referralPartnerId && {
             label: 'Make referral partner', tone: 'primary',
-            onClick: async () => { try { await mkt.convertProvider(sel[0].id); showToast('Added to referral partners.'); reload() } catch (e) { showToast(e.message, 'error') } },
+            onClick: async () => {
+              try {
+                const lead = await mkt.convertProvider(sel[0].id)
+                // Stays longer than other messages, so there is time to click the link
+                showToast(<>Added to referral partners. <AppLink to={partnerUrl(lead.referralPartnerId)} fallback="hide" className="ml-1 text-white underline">Open partner</AppLink></>, 'ok', 10000)
+                reload()
+              } catch (e) { showToast(e.message, 'error') }
+            },
           },
           deleteAction(sel, {
             one: 'provider', many: 'providers', message: 'Their contact log is removed too.',
@@ -163,7 +172,7 @@ function ProviderPanel({ id, onClose, onChanged, onEdit }) {
             ['Address', [l.street, l.city, l.state, l.zip].filter(Boolean).join(', ')],
             ['NPI', l.npi],
             ['Next step', l.nextStep ? `${l.nextStep}${l.nextStepDate ? ` (due ${fmtDate(l.nextStepDate)})` : ''}` : ''],
-            l.referralPartnerId && ['Referral partner', <AppLink key="rp" to="/app/crm/referrals?tab=partners" className="text-brand-700 underline">Open in CRM</AppLink>],
+            l.referralPartnerId && ['Referral partner', <AppLink key="rp" to={partnerUrl(l.referralPartnerId)} className="text-brand-700 underline">Open partner</AppLink>],
           ]} />
           {l.notes && <p className="m-0 whitespace-pre-wrap rounded-[5px] bg-mist-25 p-3 text-[13px]">{l.notes}</p>}
           <div className="rounded-[5px] border border-mist-200 p-3">

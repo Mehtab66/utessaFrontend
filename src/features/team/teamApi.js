@@ -1,7 +1,8 @@
+import { API_ROOT } from '../../shared/auth/practiceAddress'
 import { useEffect, useState } from 'react'
 import { api } from '../../shared/api/client'
 
-const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+const API_BASE = API_ROOT
 
 export const team = {
   overview: () => api('/api/v1/team'),

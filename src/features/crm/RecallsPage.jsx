@@ -72,7 +72,7 @@ export default function RecallsPage() {
 
       <div className="mb-4 grid gap-3 lg:grid-cols-2">
         <Card bodyClassName="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-mist-100 text-ink-700"><Icon name="refresh" className="h-5 w-5" /></span>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-mist-200 bg-white text-ink-700"><Icon name="refresh" className="h-5 w-5" /></span>
           <div className="min-w-0 flex-1">
             <p className="m-0 text-[14px] font-semibold text-navy">From the EHR</p>
             <p className="m-0 mt-0.5 text-[13px] text-mist-600">
@@ -81,7 +81,7 @@ export default function RecallsPage() {
           </div>
         </Card>
         <Card bodyClassName="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><Icon name="upload" className="h-5 w-5" /></span>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-brand-600/20 bg-white text-brand-700"><Icon name="upload" className="h-5 w-5" /></span>
           <div className="min-w-0 flex-1">
             <p className="m-0 text-[14px] font-semibold text-navy">Upload a file (.csv)</p>
             <p className="m-0 mt-0.5 text-[13px] text-mist-600">Export your appointment status report (No Show and Cancelled) and upload it. Each row is matched to the patient by MRN, name + date of birth, or phone.</p>
@@ -134,7 +134,7 @@ export default function RecallsPage() {
             label: 'Reason',
             render: (r) => (
               <div className="space-y-1">
-                <Pill tone={r.missType === 'NO_SHOW' ? 'red' : 'amber'}>{r.missType === 'NO_SHOW' ? 'No-show' : 'Cancelled'}</Pill>
+                <Pill tone={r.missType === 'NO_SHOW' ? 'red' : 'gray'}>{r.missType === 'NO_SHOW' ? 'No-show' : 'Cancelled'}</Pill>
                 <p className="m-0 text-[11.5px] text-mist-500">{SOURCE_LABEL[r.source]}</p>
               </div>
             ),
@@ -242,7 +242,7 @@ function RecallCallModal({ recall, onClose, onSaved }) {
     }
   }
 
-  const choice = (on) => `min-h-10 rounded-lg border px-3 text-[13px] font-semibold transition ${on ? 'border-brand-600 bg-brand-50 text-brand-900 shadow-[inset_0_0_0_1px_#1E8E94]' : 'border-mist-300 bg-white text-navy hover:border-mist-400'}`
+  const choice = (on) => `min-h-10 rounded-lg border px-3 text-[13px] font-semibold transition ${on ? 'border-brand-600 bg-brand-50 text-brand-900 shadow-[inset_0_0_0_1px_#03767E]' : 'border-mist-300 bg-white text-navy hover:border-mist-400'}`
   const OUTCOMES = [['REBOOKED', 'Rebooked'], ['NOT_REACHED', 'No answer'], ['LEFT_VOICEMAIL', 'Left voicemail'], ['CLOSED', 'Won’t rebook']]
 
   return (

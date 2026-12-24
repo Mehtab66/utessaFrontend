@@ -15,9 +15,9 @@ export const purposeLabel = (p) => (p === 'MARKETING' ? 'Marketing' : 'Care')
 
 const SEND_TONES = {
   SENT: ['green', 'Sent'],
-  QUEUED: ['blue', 'Waiting for phone line'],
+  QUEUED: ['amber', 'Waiting for phone line'],
   DEFERRED: ['amber', 'Waiting (quiet hours)'],
-  PENDING: ['gray', 'Pending'],
+  PENDING: ['amber', 'Pending'],
   SKIPPED: ['gray', 'Skipped'],
   FAILED: ['red', 'Failed'],
   SEND: ['green', 'Will send'],
@@ -33,9 +33,9 @@ export function SendStatus({ value }) {
 const CAMPAIGN_TONES = {
   DRAFT: ['gray', 'Draft'],
   SCHEDULED: ['blue', 'Scheduled'],
-  SENDING: ['amber', 'Sending'],
+  SENDING: ['blue', 'Sending'],
   SENT: ['green', 'Sent'],
-  CANCELLED: ['red', 'Stopped'],
+  CANCELLED: ['gray', 'Stopped'],
 }
 
 export function CampaignStatus({ value }) {

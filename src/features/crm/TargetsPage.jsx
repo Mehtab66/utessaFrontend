@@ -7,12 +7,12 @@ import { useCrmEditors } from './CrmEditors'
 import { Alert, Avatar, Button, ConfirmModal, Empty, FilterSelect, Loading, PageHeader, Pill, Toolbar, fmtDate, fmtMoney, useAsync, useToast } from './ui'
 
 const HEALTH = {
-  ACHIEVED: ['green', 'Achieved', '#155C62'],
-  ON_TRACK: ['teal', 'On track', '#1E8E94'],
-  AT_RISK: ['amber', 'At risk', '#AD7406'],
-  BEHIND: ['red', 'Behind', '#C4321F'],
-  UPCOMING: ['blue', 'Upcoming', '#1D4E9A'],
-  MISSED: ['red', 'Missed', '#C4321F'],
+  ACHIEVED: ['green', 'Achieved', '#024C51'],
+  ON_TRACK: ['teal', 'On track', '#03767E'],
+  AT_RISK: ['amber', 'At risk', '#8C6802'],
+  BEHIND: ['red', 'Behind', '#B50B15'],
+  UPCOMING: ['blue', 'Upcoming', '#003E8B'],
+  MISSED: ['red', 'Missed', '#B50B15'],
 }
 
 export default function TargetsPage() {

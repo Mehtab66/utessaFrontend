@@ -8,11 +8,11 @@ import { Alert, Button, Card, Loading, PageHeader, fmtMoney, fmtTime, useAsync, 
 
 // nine lead statuses folded into five groups (validated palette order)
 const LEAD_GROUPS = [
-  { label: 'New', color: '#575DAE', keys: ['NEW'] },
-  { label: 'Working', color: '#22A8AF', keys: ['ATTEMPTING_CONTACT', 'CONTACTED', 'QUALIFIED'] },
-  { label: 'Booked', color: '#D69508', keys: ['APPOINTMENT_SCHEDULED', 'SHOWED'] },
-  { label: 'Converted', color: '#12805C', keys: ['CONVERTED'] },
-  { label: 'Lost', color: '#C4321F', keys: ['LOST', 'NOT_QUALIFIED'] },
+  { label: 'New', color: '#4A44B3', keys: ['NEW'] },
+  { label: 'Working', color: '#01929B', keys: ['ATTEMPTING_CONTACT', 'CONTACTED', 'QUALIFIED'] },
+  { label: 'Booked', color: '#BF9002', keys: ['APPOINTMENT_SCHEDULED', 'SHOWED'] },
+  { label: 'Converted', color: '#006D42', keys: ['CONVERTED'] },
+  { label: 'Lost', color: '#B50B15', keys: ['LOST', 'NOT_QUALIFIED'] },
 ]
 
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
@@ -208,7 +208,7 @@ function MonthBars({ rows }) {
           <span className="mb-1 text-[12px] font-semibold text-ink-950">{count(r.leads)}</span>
           <span
             className="w-full max-w-[56px] rounded-t-[5px] transition-colors"
-            style={{ height: `${Math.max(r.leads ? 3 : 0, ((r.leads || 0) / max) * 80)}%`, background: hover === i || (hover == null && i === rows.length - 1) ? '#1E8E94' : '#A6E9ED' }}
+            style={{ height: `${Math.max(r.leads ? 3 : 0, ((r.leads || 0) / max) * 80)}%`, background: hover === i || (hover == null && i === rows.length - 1) ? '#03767E' : '#72D3DB' }}
           />
           <span className="mt-2 pb-1 text-[11.5px] text-mist-500">{r.month}</span>
         </div>

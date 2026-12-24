@@ -1,6 +1,6 @@
+import { API_ROOT } from '../../shared/auth/practiceAddress'
 import { api } from '../../shared/api/client'
 
-const API_ROOT = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 
 async function upload(path, form) {
   const res = await fetch(`${API_ROOT}${path}`, {
@@ -201,11 +201,11 @@ export const PROJECT_PRIORITIES = PRIORITIES.filter((p) => p.value !== 'STAT')
 
 /** Project colours (dot next to the name). */
 export const PROJECT_COLORS = [
-  { value: 'blue', label: 'Blue', hex: '#2E7FD9' },
-  { value: 'teal', label: 'Teal', hex: '#1E8E94' },
-  { value: 'green', label: 'Green', hex: '#1FA971' },
+  { value: 'blue', label: 'Blue', hex: '#0E6EE6' },
+  { value: 'teal', label: 'Teal', hex: '#03767E' },
+  { value: 'green', label: 'Green', hex: '#02985F' },
   { value: 'amber', label: 'Yellow', hex: '#E0A100' },
-  { value: 'red', label: 'Red', hex: '#E5484D' },
+  { value: 'red', label: 'Red', hex: '#DF2225' },
   { value: 'purple', label: 'Purple', hex: '#6E56CF' },
   { value: 'pink', label: 'Pink', hex: '#D6409F' },
   { value: 'gray', label: 'Gray', hex: '#8B8FA8' },

@@ -16,7 +16,7 @@ const SUPPLY_COLUMN_INFO = {
   levels: ['number', 'Reorder level and target level'],
   price: ['number', 'Price per unit'],
   vendorName: ['person', 'Usual vendor'],
-  expiresOn: ['date', 'Turns amber 60 days before, red when expired'],
+  expiresOn: ['date', 'Turns yellow 60 days before, red in the last 30 days'],
 }
 
 /** Small icon and one-line description for each column in the + list. */
@@ -43,7 +43,7 @@ const REQUEST_COLUMN_INFO = {
   order: ['text', 'Vendor, PO number and ETA'],
 }
 
-const REQ_TONE = { Requested: 'blue', Approved: 'teal', Ordered: 'ink', Received: 'green', Denied: 'red', Cancelled: 'gray' }
+const REQ_TONE = { Requested: 'amber', Approved: 'teal', Ordered: 'ink', Received: 'green', Denied: 'red', Cancelled: 'gray' }
 const CATEGORIES = ['Medical supplies', 'Specialty supplies', 'Cleaning & infection control', 'Office supplies', 'Medications', 'Vaccines', 'Lab supplies', 'Other']
 const ASSET_TYPES = ['Exam table', 'EKG machine', 'Ultrasound / echo machine', 'Monitor', 'AED', 'Autoclave', 'Refrigerator (vaccine / med)', 'Computer', 'Laptop', 'Printer', 'Scanner', 'Phone', 'Tablet', 'Network equipment', 'Furniture', 'Other']
 const IT_TYPES = new Set(['Computer', 'Laptop', 'Printer', 'Scanner', 'Phone', 'Tablet', 'Network equipment'])

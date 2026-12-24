@@ -125,7 +125,7 @@ export default function CalendarPage() {
         pmOn ? pm.tasks({ from: from.slice(0, 10), to: dayKey(new Date(new Date(to).getTime() - 1)) }).catch(() => []) : Promise.resolve([]),
       ])
       setItems([
-        ...events.map((e) => ({ ...e, key: `w-${e.id}`, source: 'utessa', start: new Date(e.startsAt), end: new Date(e.endsAt), color: CATEGORY[e.category]?.color || '#727799' })),
+        ...events.map((e) => ({ ...e, key: `w-${e.id}`, source: 'utessa', start: new Date(e.startsAt), end: new Date(e.endsAt), color: CATEGORY[e.category]?.color || '#555D88' })),
         ...(appts || []).filter((a) => a.status !== 'CANCELLED').map((a) => {
           const start = new Date(a.startsAt)
           return {
@@ -140,7 +140,7 @@ export default function CalendarPage() {
           return {
             key: `task-${t.id}`, id: `task-${t.id}`, source: 'pm', allDay: true, title: t.title,
             description: [t.projectName, (t.assignees || []).map((a) => a.name).join(', '), t.priority === 'STAT' ? 'STAT' : null, t.done ? 'Done' : t.overdue ? 'Overdue' : null].filter(Boolean).join(' · '),
-            start, end: new Date(start.getTime() + DAY_MS), color: t.overdue ? '#E5484D' : PM_COLOR, projectId: t.projectId, taskId: t.id,
+            start, end: new Date(start.getTime() + DAY_MS), color: t.overdue ? '#DF2225' : PM_COLOR, projectId: t.projectId, taskId: t.id,
           }
         }),
       ])
@@ -371,7 +371,7 @@ function Layer({ color, label, checked, onChange }) {
   return (
     <label className="flex cursor-pointer items-center gap-2 px-3 py-1 text-[13px] hover:bg-mist-25">
       <input type="checkbox" className="h-[15px] w-[15px]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span className="h-2.5 w-2.5 shrink-0 rounded-[2px]" style={{ background: checked ? color : '#9DA2C0' }} />
+      <span className="h-2.5 w-2.5 shrink-0 rounded-[2px]" style={{ background: checked ? color : '#757DA7' }} />
       <span className={checked ? 'text-navy' : 'text-mist-500'}>{label}</span>
     </label>
   )
@@ -486,7 +486,7 @@ function TeamMeetingsPanel({ open, onClose, onOpen, onNew }) {
                 </button>
                 {m.aiNotesStatus && (
                   <button type="button" onClick={() => onOpen(m.id, m.aiNotesStatus === 'DRAFT')} title="AI meeting notes">
-                    <Pill tone={m.aiNotesStatus === 'DRAFT' ? 'blue' : m.aiNotesStatus === 'APPROVED' ? 'green' : 'gray'}>{AI_NOTES_LABEL[m.aiNotesStatus] || m.aiNotesStatus}</Pill>
+                    <Pill tone={m.aiNotesStatus === 'DRAFT' ? 'amber' : m.aiNotesStatus === 'APPROVED' ? 'green' : 'gray'}>{AI_NOTES_LABEL[m.aiNotesStatus] || m.aiNotesStatus}</Pill>
                   </button>
                 )}
                 {join && when === 'upcoming' && (
@@ -561,7 +561,7 @@ function MonthView({ days, anchor, items, onOpen, onDay, onNew }) {
           const inMonth = d.getMonth() === anchor.getMonth()
           const list = items.filter((it) => coversDay(it, d))
           return (
-            <div key={key} onDoubleClick={() => onNew(d)} className={`flex min-h-[108px] min-w-0 flex-col gap-0.5 border-b border-r border-mist-100 p-1.5 [&:nth-child(7n)]:border-r-0 ${inMonth ? 'bg-white' : 'bg-mist-25'}`}>
+            <div key={key} onDoubleClick={() => onNew(d)} className={`flex min-h-[108px] min-w-0 flex-col gap-0.5 border-b border-r border-mist-100 p-1.5 [&:nth-child(7n)]:border-r-0 ${inMonth ? 'bg-white' : 'bg-mist-25'} ${key === today ? 'today-line' : ''}`}>
               <button type="button" onClick={() => onDay(d)} aria-label={`Open ${d.toDateString()}`} className={`mb-0.5 flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-semibold hover:bg-mist-100 ${key === today ? 'bg-brand-600 text-white hover:bg-brand-700' : inMonth ? 'text-navy' : 'text-mist-500'}`}>{d.getDate()}</button>
               {list.slice(0, 3).map((it) => (
                 <button key={`${key}-${it.key}`} type="button" onClick={() => onOpen(it)} title={it.title} className={`flex min-w-0 items-center gap-1.5 rounded-[3px] px-1 text-left text-[11.5px] leading-5 hover:bg-mist-50 ${it.google?.myResponse === 'declined' ? 'opacity-60' : ''}`}>

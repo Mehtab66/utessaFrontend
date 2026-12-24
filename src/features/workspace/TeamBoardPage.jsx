@@ -148,7 +148,7 @@ export default function TeamBoardPage() {
           })}
           {!posts.length && (
             <div className="rounded-2xl border border-dashed border-mist-200 bg-white px-6 py-14 text-center">
-              <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><Icon name="board" className="h-6 w-6" /></span>
+              <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-brand-600/20 bg-white text-brand-700"><Icon name="board" className="h-6 w-6" /></span>
               <p className="m-0 text-[15px] font-semibold text-navy">The board is quiet</p>
               <p className="m-0 mt-1 text-[13px] text-mist-500">Post the first update — a schedule change, a policy reminder, or a team win.</p>
             </div>

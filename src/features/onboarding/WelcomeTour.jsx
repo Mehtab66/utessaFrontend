@@ -236,7 +236,7 @@ export default function WelcomeTour({ scope = 'full', modules = [], pages = {}, 
       >
         {/* Small spaces: no picture and no empty dark strip, just the content with a light close button */}
         <div className="relative shrink-0">
-          {!compact && <TourArt kind={artKind} color={info?.color || '#1E8E94'} mods={mods.map((m) => TOUR_MODULE_INFO[m])} cast={cast} stepKey={index} pageId={step.kind === 'page' ? step.item.id : null} />}
+          {!compact && <TourArt kind={artKind} color={info?.color || '#03767E'} mods={mods.map((m) => TOUR_MODULE_INFO[m])} cast={cast} stepKey={index} pageId={step.kind === 'page' ? step.item.id : null} />}
           {step.kind !== 'done' && (
             <button
               type="button"

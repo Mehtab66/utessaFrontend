@@ -63,7 +63,7 @@ export default function ProjectsCalendarPage() {
               const inMonth = d.getMonth() === cursor.getMonth()
               const items = byDay[key] || []
               return (
-                <div key={key} className={`min-h-[110px] border-b border-r border-mist-100 p-1.5 ${inMonth ? 'bg-white' : 'bg-mist-25'}`}>
+                <div key={key} className={`min-h-[110px] border-b border-r border-mist-100 p-1.5 ${inMonth ? 'bg-white' : 'bg-mist-25'} ${key === today ? 'today-line' : ''}`}>
                   <div className={`mb-1 text-[12px] font-semibold ${key === today ? 'text-brand-700' : inMonth ? 'text-ink-950' : 'text-mist-400'}`}>{d.getDate()}</div>
                   <ul className="m-0 list-none space-y-1 p-0">
                     {items.slice(0, 3).map((e) => (

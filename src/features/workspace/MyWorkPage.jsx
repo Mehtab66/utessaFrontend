@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import dueClass from '../../shared/ui/dueClass'
 import { Link } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
 import { useAuth } from '../../shared/auth/AuthContext'
@@ -9,7 +10,7 @@ import { Chip, Hero, SelectField, StatTile, TextArea, TextField, relativeDay, us
 import { PRIORITIES, TASK_STATUSES, todayIso, workspace } from './workspaceApi'
 
 const PRIORITY = Object.fromEntries(PRIORITIES.map((p) => [p.value, p]))
-const COLUMN_ACCENT = { TODO: '#9DA2C0', IN_PROGRESS: '#2E7FD9', DONE: '#1FA971' }
+const COLUMN_ACCENT = { TODO: '#0E6EE6', IN_PROGRESS: '#BF9002', DONE: '#02985F' }
 const EMPTY = { title: '', notes: '', priority: 'MEDIUM', status: 'TODO', dueDate: '', assigneeUserId: '' }
 
 export default function MyWorkPage() {
@@ -105,10 +106,10 @@ export default function MyWorkPage() {
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Open tasks" value={stats.open} icon="checkSquare" tone="#1E8E94" />
-        <StatTile label="Due today" value={stats.today} icon="calendar" tone="#2E7FD9" />
-        <StatTile label="Overdue" value={stats.overdue} icon="alert" tone="#E5484D" />
-        <StatTile label="Done this week" value={stats.doneWeek} icon="sparkles" tone="#1FA971" />
+        <StatTile label="Open tasks" value={stats.open} icon="checkSquare" tone="#03767E" />
+        <StatTile label="Due today" value={stats.today} icon="calendar" tone="#BF9002" />
+        <StatTile label="Overdue" value={stats.overdue} icon="alert" tone="#DF2225" />
+        <StatTile label="Done this week" value={stats.doneWeek} icon="sparkles" tone="#02985F" />
       </div>
 
       <form onSubmit={quickAdd} className="mb-4 flex items-center gap-2 rounded-2xl border border-mist-200 bg-white p-2 pl-4 focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/10">
@@ -138,7 +139,7 @@ export default function MyWorkPage() {
                     <span className="block truncate text-[13px] font-semibold text-ink-950">{t.title}</span>
                     <span className="block truncate text-[12px] text-mist-600">{t.projectName} · {t.statusName}</span>
                   </span>
-                  <span className={`whitespace-nowrap text-[12px] ${t.overdue ? 'font-semibold text-danger-600' : 'text-mist-600'}`}>
+                  <span className={`whitespace-nowrap text-[12px] ${dueClass(t.dueDate, t.overdue, 'text-mist-600')}`}>
                     {t.dueDate ? fmtDate(t.dueDate) : 'No due date'}
                   </span>
                 </Link>
@@ -262,9 +263,9 @@ function CheckCircle({ done, onClick }) {
 function DueChip({ due, today, done }) {
   if (!due) return null
   const overdue = !done && due < today
-  const isToday = due === today
+  const isToday = !done && due === today
   return (
-    <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${overdue ? 'bg-danger-50 text-danger-600' : isToday ? 'bg-info-50 text-info-700' : 'bg-mist-50 text-mist-600'}`}>
+    <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${overdue ? 'bg-danger-50 text-danger-600' : isToday ? 'bg-sun-50 text-sun-700' : 'bg-mist-50 text-mist-600'}`}>
       <Icon name="calendar" className="h-3 w-3" />
       {relativeDay(due)}
     </span>

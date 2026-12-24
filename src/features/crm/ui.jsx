@@ -196,10 +196,10 @@ export function useCrmRefs() {
 export function useToast() {
   const [toast, setToast] = useState(null)
   const timer = useRef(null)
-  const show = useCallback((message, tone = 'ok') => {
+  const show = useCallback((message, tone = 'ok', ms = 3200) => {
     setToast({ message, tone })
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => setToast(null), 3200)
+    timer.current = setTimeout(() => setToast(null), ms)
   }, [])
   useEffect(() => () => clearTimeout(timer.current), [])
   const node = toast ? (
@@ -346,7 +346,7 @@ export function PageHeader({ eyebrow, title, subtitle, actions, count }) {
           {/* Weight set inline: the global h1 rule (600) would otherwise win over a class */}
           <h1 className="m-0 text-[24px] tracking-[-0.02em] text-ink-950" style={{ fontWeight: 500 }}>{title}</h1>
           {count != null && count !== '' && (
-            <span className="rounded-md bg-mist-100 px-2.5 py-0.5 text-[12.5px] font-medium text-mist-700">{count}</span>
+            <span className="rounded-md bg-mist-200 px-2.5 py-0.5 text-[12.5px] font-medium text-mist-700">{count}</span>
           )}
         </div>
         {subtitle && <p className="mt-1 max-w-3xl text-[13.5px] text-mist-600">{subtitle}</p>}
@@ -466,7 +466,7 @@ export function Tabs({ tabs, value, onChange }) {
           >
             {t.label}
             {t.count != null && (
-              <span className={`ml-1.5 rounded-md px-1.5 py-0.5 text-[11px] ${active ? 'bg-brand-50 text-brand-700' : 'bg-mist-100 text-mist-500'}`}>
+              <span className={`ml-1.5 rounded-md px-1.5 py-0.5 text-[11px] ${active ? 'bg-brand-50 text-brand-700' : 'bg-mist-200 text-mist-600'}`}>
                 {t.count}
               </span>
             )}
@@ -480,7 +480,7 @@ export function Tabs({ tabs, value, onChange }) {
 
 export function Segmented({ options, value, onChange }) {
   return (
-    <div className="inline-flex rounded-lg bg-mist-100 p-0.5">
+    <div className="inline-flex rounded-lg bg-mist-200 p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -1320,7 +1320,7 @@ const ACTIVITY_ICON = {
 const ACTIVITY_TONE = {
   CALL_INBOUND: 'bg-brand-50 text-brand-700',
   CALL_OUTBOUND: 'bg-brand-50 text-brand-700',
-  NOTE: 'bg-sun-50 text-sun-700',
+  NOTE: 'bg-mist-100 text-mist-800',
   SMS: 'bg-info-100 text-info-700',
   EMAIL: 'bg-info-100 text-info-700',
   MEETING: 'bg-iris-100 text-iris-700',
@@ -1361,7 +1361,7 @@ export function Timeline({ items, loading, showPatient = false, empty = 'No acti
 }
 
 /** Simple horizontal bars (dashboard). */
-export function BarList({ rows, color = '#1E8E94', format = (v) => v }) {
+export function BarList({ rows, color = '#03767E', format = (v) => v }) {
   const max = Math.max(1, ...rows.map((r) => Number(r.value) || 0))
   if (!rows.length) return <p className="m-0 text-sm text-mist-500">No data yet.</p>
   return (

@@ -8,7 +8,7 @@ export default function LandingPage() {
         className="pointer-events-none absolute inset-0 opacity-90"
         style={{
           background:
-            'radial-gradient(ellipse 80% 60% at 70% 20%, rgba(92,225,230,0.28), transparent 55%), radial-gradient(ellipse 50% 40% at 10% 80%, rgba(255,210,63,0.18), transparent 50%), linear-gradient(160deg, #11143A 0%, #1B1F4B 45%, #0A2E32 100%)',
+            'radial-gradient(ellipse 80% 60% at 70% 20%, rgba(92,225,230,0.28), transparent 55%), radial-gradient(ellipse 50% 40% at 10% 80%, rgba(255,210,63,0.18), transparent 50%), linear-gradient(160deg, #11143A 0%, #1B1F4B 45%, #01272A 100%)',
         }}
       />
 

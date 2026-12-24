@@ -118,7 +118,7 @@ function PersonRecord({ userId }) {
       {!data.enabled && <Alert tone="info">Attendance points are turned off for this practice.</Alert>}
 
       {toAck.map((n) => (
-        <div key={n.id} className="flex flex-wrap items-center gap-3 rounded-[5px] border border-amber-300 bg-amber-50 px-4 py-3 text-[13.5px] text-ink-950">
+        <div key={n.id} className="flex flex-wrap items-center gap-3 rounded-[5px] border border-sun-200 bg-sun-50 px-4 py-3 text-[13.5px] text-ink-950">
           <span className="flex-1">
             You reached <b>{pts(n.stepPoints)} points: {n.label}</b>. Your manager has been told. Points fall off after {data.expireDays} days, and clean stretches earn points back.
           </span>

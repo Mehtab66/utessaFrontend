@@ -176,7 +176,7 @@ export const MODULES = [
     fullName: 'Patient Access',
     icon: 'heartUser',
     home: '/app/crm',
-    accent: '#3BC4CA',
+    accent: '#07ADB8',
     tagline: 'Leads, calls, referrals, appointments and follow-ups in one patient record.',
     features: ['Caller-ID screen pop', 'Lead → patient pipeline', 'Referrals out and in, tracked to the report', 'Recall & no-show recovery'],
   },
@@ -186,7 +186,7 @@ export const MODULES = [
     fullName: 'Practice operations',
     icon: 'building',
     home: '/app/providers',
-    accent: '#8A91DC',
+    accent: '#7678E1',
     tagline: 'Providers, credentials, staff, vendors with BAAs and the document vault.',
     features: ['License expiry alerts', 'Staff onboarding', 'Vendor BAA tracking', 'Document vault'],
   },
@@ -196,7 +196,7 @@ export const MODULES = [
     fullName: 'Digital marketing',
     icon: 'megaphone',
     home: '/app/marketing',
-    accent: '#D69508',
+    accent: '#BF9002',
     tagline: 'Text and email campaigns with consent built in, reviews, provider outreach and social posts.',
     features: ['Consent and opt-out tracking', 'Text and email campaigns', 'Review requests', 'NPI provider search'],
   },
@@ -206,7 +206,7 @@ export const MODULES = [
     fullName: 'Time clock',
     icon: 'clock',
     home: '/app/timeclock',
-    accent: '#1FA971',
+    accent: '#02985F',
     tagline: 'Clock in/out, timesheets, PTO and payroll export.',
     features: ['Web & mobile punch', 'Timesheet approval', 'PTO requests', 'Payroll export'],
   },
@@ -649,5 +649,5 @@ export function serviceAllowed(enabledServices, perm) {
  * Modules shown but not clickable for now ("Coming soon"). Their pages, data and logic are unchanged;
  * remove an id from this list to turn the module back on.
  */
-export const PAUSED_MODULES = ['mkt']
+export const PAUSED_MODULES = []
 export const isModulePaused = (moduleId) => PAUSED_MODULES.includes(moduleId)

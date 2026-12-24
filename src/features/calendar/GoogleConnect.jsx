@@ -282,7 +282,7 @@ export function GoogleAccountCard({ className = '' }) {
                       <li key={c.id}>
                         <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-mist-25">
                           <input type="checkbox" checked={c.shown} onChange={() => toggle(c)} className="h-4 w-4 accent-brand-600" />
-                          <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: c.color || '#9DA2C0' }} />
+                          <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: c.color || '#757DA7' }} />
                           <span className="min-w-0 flex-1 truncate text-[13px] text-navy">{c.name}</span>
                           {c.primary && <Pill tone="gray">Primary</Pill>}
                           <span className="shrink-0 text-[12px] text-mist-500">{ACCESS_LABEL[c.accessRole] || c.accessRole}</span>
@@ -403,7 +403,7 @@ export function MicrosoftAccountCard({ className = '' }) {
                     <li key={c.id}>
                       <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-mist-25">
                         <input type="checkbox" checked={c.shown} onChange={() => toggle(c)} className="h-4 w-4 accent-brand-600" />
-                        <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: c.color || '#9DA2C0' }} />
+                        <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: c.color || '#757DA7' }} />
                         <span className="min-w-0 flex-1 truncate text-[13px] text-navy">{c.name}</span>
                         {c.primary && <Pill tone="gray">Primary</Pill>}
                         <span className="shrink-0 text-[12px] text-mist-500">{ACCESS_LABEL[c.accessRole] || c.accessRole}</span>
@@ -798,7 +798,7 @@ function AiNotesSettings({ data, saving, onSave, onConfirmBaa }) {
         <Check ok={data.aiConfigured} label="AI key set on the server" hint="Set ANTHROPIC_API_KEY in the backend .env." />
         <Check ok={Boolean(data.baaConfirmedAt)} label="Google BAA confirmed" hint="Confirm it under Meetings with patients above." />
         <li className="flex flex-wrap items-center gap-2">
-          <Pill tone={data.aiBaaConfirmedAt ? 'green' : 'gray'} dot>{data.aiBaaConfirmedAt ? 'Done' : 'Needed'}</Pill>
+          <Pill tone={data.aiBaaConfirmedAt ? 'green' : 'amber'} dot>{data.aiBaaConfirmedAt ? 'Done' : 'Needed'}</Pill>
           <span className="text-navy">AI provider BAA</span>
           <span className="text-mist-500">
             {data.aiBaaConfirmedAt ? `Confirmed by ${data.aiBaaConfirmedByName || 'an admin'} on ${new Date(data.aiBaaConfirmedAt).toLocaleDateString()}.` : 'Not confirmed.'}
@@ -841,7 +841,7 @@ function AiNotesSettings({ data, saving, onSave, onConfirmBaa }) {
 function Check({ ok, label, hint }) {
   return (
     <li className="flex flex-wrap items-center gap-2">
-      <Pill tone={ok ? 'green' : 'gray'} dot>{ok ? 'Done' : 'Needed'}</Pill>
+      <Pill tone={ok ? 'green' : 'amber'} dot>{ok ? 'Done' : 'Needed'}</Pill>
       <span className="text-navy">{label}</span>
       {!ok && <span className="text-mist-500">{hint}</span>}
     </li>

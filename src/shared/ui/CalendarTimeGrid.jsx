@@ -100,7 +100,7 @@ export default function CalendarTimeGrid({ days, items, renderItem, onSlot, slot
         {days.map((d) => {
           const today = sameDay(d, now)
           return (
-            <div key={d.toDateString()} className="py-2 text-center">
+            <div key={d.toDateString()} className={`py-2 text-center ${today && days.length > 1 ? 'today-line' : ''}`}>
               <div className="text-[11.5px] text-mist-500">{DAY_NAMES[(d.getDay() + 6) % 7]}</div>
               <div className={`mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-[16px] font-semibold ${today ? 'bg-brand-600 text-white' : 'text-ink-950'}`}>
                 {d.getDate()}

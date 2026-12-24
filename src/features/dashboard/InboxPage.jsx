@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from '../../shared/ui/Icon'
+import countTone from '../../shared/ui/countTone'
 import {
   Alert, AppLink, Button, ConfirmModal, Loading, Modal, PageHeader, Pill, SearchInput,
   fmtDateTime, fmtRelative, useAsync, useDebounced, useToast,
@@ -260,7 +261,7 @@ function MailRail({ s, view, onView, onConnect }) {
     >
       <span className="truncate">{v.label}</span>
       {count > 0 && (
-        <span className={`shrink-0 text-[12px] font-semibold ${hot ? 'rounded-full bg-brand-600 px-[7px] py-px text-white' : 'text-mist-600'}`}>{count}</span>
+        <span className={`shrink-0 text-[12px] font-semibold ${hot ? `rounded-md px-1.5 py-px ${countTone(false)}` : 'text-mist-600'}`}>{count}</span>
       )}
     </button>
   )
@@ -316,7 +317,7 @@ function MailRail({ s, view, onView, onConnect }) {
 }
 
 /** Round initials for a sender, in a steady colour per person. */
-const AVATAR_COLORS = ['#22A8AF', '#575DAE', '#AD7406', '#1D5FB0', '#727799', '#187279', '#474C8E', '#9B1C12']
+const AVATAR_COLORS = ['#01929B', '#4A44B3', '#8C6802', '#0055B9', '#555D88', '#005E65', '#38308F', '#86000A']
 function Avatar({ name, size = 34 }) {
   const text = (name || '?').replace(/<.*>/, '').trim()
   const parts = text.split(/[\s@._-]+/).filter(Boolean)
@@ -498,7 +499,7 @@ body{font-family:Figtree,"Segoe UI",Arial,sans-serif;font-size:14.5px;line-heigh
 img{max-width:100%;height:auto}
 table{max-width:100%}
 pre{white-space:pre-wrap}
-a{color:#187279}
+a{color:#005E65}
 ${showQuoted ? '' : '.gmail_quote,blockquote[type="cite"],#divRplyFwdMsg,#divRplyFwdMsg~*,#appendonsend~*{display:none!important}'}
 </style></head><body>${doc}</body></html>`
 
@@ -561,7 +562,7 @@ ${showQuoted ? '' : '.gmail_quote,blockquote[type="cite"],#divRplyFwdMsg,#divRpl
 }
 
 /** Left edge colour of the "linked to" line, per record type. */
-const LINK_EDGE = { PATIENT: '#2E9E5B', PARTNER: '#2E7FD9', PROVIDER: '#575DAE', STAFF: '#9DA2C0', VENDOR: '#D69508', CONTACT: '#9DA2C0' }
+const LINK_EDGE = { PATIENT: '#02985F', PARTNER: '#0E6EE6', PROVIDER: '#4A44B3', STAFF: '#757DA7', VENDOR: '#07ADB8', CONTACT: '#757DA7' }
 
 function Reader({ id, toast, onChanged, onCompose, canSend, members }) {
   const msg = useAsync(() => mailApi.open(id), [id])

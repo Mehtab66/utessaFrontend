@@ -28,7 +28,7 @@ const SEVERITY = [
 const STATUS = [
   { value: 'NEW', label: 'New', tone: 'blue' },
   { value: 'REVIEWING', label: 'Reviewing', tone: 'amber' },
-  { value: 'CLOSED', label: 'Closed', tone: 'green' },
+  { value: 'CLOSED', label: 'Closed', tone: 'gray' },
 ]
 const find = (list, v) => list.find((x) => x.value === v) || { label: v, tone: 'gray' }
 const num = (n) => `INC-${String(n).padStart(4, '0')}`

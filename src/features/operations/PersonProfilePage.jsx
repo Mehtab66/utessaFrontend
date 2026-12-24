@@ -6,7 +6,7 @@ import {
 import Icon from '../../shared/ui/Icon'
 import { ops } from './opsApi'
 import {
-  CREDENTIAL_TYPES, DOC_CATALOG, DueCell, EXPIRING_DOCS, HistoryList, LinkButton, UploadModal, categoryOf, dueState, fmtSize,
+  CREDENTIAL_TYPES, DOC_CATALOG, DueCell, EXPIRING_DOCS, HistoryList, LinkButton, UploadModal, categoryOf, dueState, fmtSize, openItemTone,
   personName, requiredDocs, useFileViewer,
   FindBox, ProfileHeader, fileMatches, trackerRowMatch,
 } from './opsShared'
@@ -15,12 +15,10 @@ import { ENROLL_TONE, EnrollmentModal } from './InsuranceCredentialingPage'
 import { PRIV_TONE, PrivilegeModal } from './HospitalPrivilegesPage'
 import { TrackerRowModal, TrackerTable } from './TrackersPage'
 import ProfileLayoutEditor from './ProfileLayoutEditor'
+import countTone from '../../shared/ui/countTone'
 import { flattenItems, folderIconStyle, itemKeys, mergeLayout, resolveTree } from './profileLayout'
 
 const STATUS_LABEL = { ACTIVE: 'Active', ONBOARDING: 'Onboarding', SUSPENDED: 'Suspended', INACTIVE: 'Inactive' }
-const ITEM_TONE = { EXPIRED: 'red', ACTION: 'red', MISSING: 'amber', DUE: 'amber' }
-/* Same colours as dueState: anything due within 30 days is red, so a date looks the same everywhere. */
-const itemTone = (i) => (i.state === 'DUE' && i.days != null && i.days <= 30 ? 'red' : ITEM_TONE[i.state])
 const ITEM_LABEL = { EXPIRED: 'Expired', ACTION: 'Action needed', MISSING: 'Missing', DUE: 'Due soon' }
 const COMP_TONE = { 'Fully compliant': 'green', 'Renewal coming up': 'amber', 'Action needed': 'red' }
 
@@ -169,14 +167,20 @@ export default function PersonProfilePage({ mode = 'provider' }) {
     return t ? `t:${t.id}` : 'overview'
   }
   const counts = {}
-  ;(comp?.openItems || []).forEach((i) => { const k = sectionOfItem(i); counts[k] = (counts[k] || 0) + 1 })
+  const late = {} // sections with something red inside: their number box is red, the others are yellow
+  ;(comp?.openItems || []).forEach((i) => {
+    const k = sectionOfItem(i)
+    counts[k] = (counts[k] || 0) + 1
+    if (openItemTone(i) === 'red') late[k] = true
+  })
   if (!isProvider) {
     data.rows.forEach((r) => {
       const t = data.trackers.find((x) => x.id === r.tabId)
-      t?.fields.filter((f) => f.type === 'expiry').forEach((f) => { const st = dueState(r.vals?.[f.id]); if (st && st.n <= 90) counts[`t:${t.id}`] = (counts[`t:${t.id}`] || 0) + 1 })
+      t?.fields.filter((f) => f.type === 'expiry').forEach((f) => { const st = dueState(r.vals?.[f.id]); if (st && st.n <= 90) { counts[`t:${t.id}`] = (counts[`t:${t.id}`] || 0) + 1; if (st.tone === 'red') late[`t:${t.id}`] = true } })
     })
     if (missingDocs.length) counts.docs = missingDocs.length
   }
+  const lateIn = (node) => itemKeys(node).some((k) => late[k])
 
   /* ── Folder tree: the practice's own layout (or the default one) ─────── */
   const layout = mergeLayout(data.layout?.layout, { isProvider, trackers: visibleTrackers })
@@ -351,7 +355,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
               <>
                 {shownAttention.map((i, k) => (
                   <div key={k} className={`${rowCls} ${k === 0 ? 'border-t-0' : ''}`}>
-                    <span className="w-[96px] shrink-0"><Pill tone={itemTone(i)}>{i.days != null && i.state !== 'MISSING' ? (i.days < 0 ? `${Math.abs(i.days)}d overdue` : `${i.days} days`) : ITEM_LABEL[i.state]}</Pill></span>
+                    <span className="w-[96px] shrink-0"><Pill tone={openItemTone(i)}>{i.days != null && i.state !== 'MISSING' ? (i.days < 0 ? `${Math.abs(i.days)}d overdue` : `${i.days} days`) : ITEM_LABEL[i.state]}</Pill></span>
                     <span className="min-w-0 flex-1 truncate text-ink-950">{i.label}</span>
                     <LinkButton onClick={() => go(i.__key || sectionOfItem(i))}>Open</LinkButton>
                   </div>
@@ -564,7 +568,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
           <button key={n.key} type="button" onClick={() => go(n.key)} style={{ paddingLeft: 24 + depth * 16 }} className={`flex w-full items-center gap-2 rounded-lg py-1.5 pr-2 text-left text-[13px] ${section === n.key ? 'bg-brand-50 font-semibold text-brand-800' : 'text-mist-700 hover:bg-mist-25 hover:text-ink-950'}`}>
             <Icon name="note" className="h-3.5 w-3.5 shrink-0 text-mist-400" />
             <span className="min-w-0 flex-1 truncate">{n.label}</span>
-            {counts[n.key] > 0 && <span className="rounded-md bg-danger-100 px-1.5 text-[11px] font-semibold text-danger-700">{counts[n.key]}</span>}
+            {counts[n.key] > 0 && <span className={`rounded-md px-1.5 text-[11px] font-semibold ${countTone(late[n.key])}`}>{counts[n.key]}</span>}
           </button>
         )
       }
@@ -576,7 +580,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
             <Icon name={open ? 'chevronDown' : 'chevronRight'} className="h-3 w-3 text-mist-400" />
             <Icon name={n.icon && n.icon !== 'folder' ? n.icon : open ? 'folderOpen' : 'folder'} className="h-4 w-4 shrink-0" style={folderIconStyle(n.color, n.icon)} />
             <span className="min-w-0 flex-1 truncate">{n.name}</span>
-            {badge > 0 && !open && <span className="rounded-md bg-danger-100 px-1.5 text-[11px] font-semibold text-danger-700">{badge}</span>}
+            {badge > 0 && !open && <span className={`rounded-md px-1.5 text-[11px] font-semibold ${countTone(lateIn(n))}`}>{badge}</span>}
           </button>
           {open && renderTree(n.children, depth + 1)}
         </div>
@@ -606,7 +610,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
               <div className="w-[210px] shrink-0 rounded-[5px] border border-mist-200 bg-white px-3 py-2.5">
                 <div className="flex justify-between text-[13px] font-medium text-ink-950"><span>Credentialing readiness</span><span>{comp.readiness}%</span></div>
                 <span className="mb-1.5 mt-1.5 block h-[5px] overflow-hidden rounded-sm bg-mist-100"><i className="block h-full rounded-sm bg-brand-600" style={{ width: `${comp.readiness}%` }} /></span>
-                <p className={`m-0 text-[12px] ${comp.openItems.length ? 'text-sun-700' : 'text-brand-700'}`}>
+                <p className={`m-0 text-[12px] ${overdueCount ? 'text-danger-600' : comp.openItems.length ? 'text-sun-700' : 'text-brand-700'}`}>
                   {comp.openItems.length
                     ? `${comp.openItems.length} open item${comp.openItems.length === 1 ? '' : 's'}${overdueCount ? ` · ${overdueCount} overdue` : ''}`
                     : 'Everything current'}
@@ -648,7 +652,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
                     className={`relative ${railBtn} ${here ? 'bg-brand-50' : ''}`}
                   >
                     <Icon name={n.icon && n.icon !== 'folder' ? n.icon : 'folder'} className="h-4 w-4" style={folderIconStyle(n.color, n.icon)} />
-                    {badge > 0 && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-danger-600" />}
+                    {badge > 0 && <span className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${lateIn(n) ? 'bg-danger-600' : 'bg-sun-500'}`} />}
                   </button>
                 )
               })}

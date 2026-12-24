@@ -9,6 +9,7 @@ import { pm as projectsApi } from '../features/projects/projectsApi'
 import { workspace, WORKSPACE_CHANGED } from '../features/workspace/workspaceApi'
 import { calendarApi, safeUrl } from '../features/calendar/calendarApi'
 import UiIcon from '../shared/ui/Icon'
+import countTone from '../shared/ui/countTone'
 import PricingModal from '../features/dashboard/PricingModal'
 import { billing } from '../features/billing/billingApi'
 import GlobalSearch from '../features/crm/GlobalSearch'
@@ -84,7 +85,7 @@ function IconPlus({ className = 'w-4 h-4' }) {
 
 /* ─── Section definitions ───────────────────────────────────────────────── */
 const MAIN_SECTIONS = [
-  { id: 'dashboard', label: 'Home', icon: IconHome, to: '/app', color: '#1E8E94' },
+  { id: 'dashboard', label: 'Home', icon: IconHome, to: '/app', color: '#03767E' },
   { id: 'ops', label: 'Operations', icon: LogoOps, to: '/app/providers', color: '#2F5D78', module: 'ops' },
   { id: 'crm', label: 'Patient Access', icon: LogoCRM, to: '/app/crm', color: '#2BBFBF', module: 'crm' },
   { id: 'mkt', label: 'Marketing', icon: LogoMarketing, to: '/app/marketing', color: '#7F88DD', module: 'mkt' },
@@ -156,11 +157,17 @@ const SECTION_TITLE_MAP = {
   pm: ['Projects'],
 }
 
+/* True once someone was signed in since the page loaded. Someone who opens an emailed link while signed out gets that
+   page after signing in; after a sign-out the next person starts at Home. */
+let hadSession = false
+
 /* ─── AppShell ──────────────────────────────────────────────────────────── */
 export default function AppShell() {
   const { user, loading, logout, isAuthenticated, recheck } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
+
+  useEffect(() => { if (isAuthenticated) hadSession = true }, [isAuthenticated])
 
   const [welcomeLoader, setWelcomeLoader] = useState(() => {
     if (!location.state?.firstDashboard) return false
@@ -522,7 +529,9 @@ export default function AppShell() {
   ])), [enabledIds, sections])
 
   if (loading) return <BootScreen label="Checking your secure session…" />
-  if (!isAuthenticated) return <Navigate to="/login" replace />
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace state={hadSession ? undefined : { next: location.pathname + location.search }} />
+  }
   if (user?.superAdmin) return <Navigate to="/platform" replace />
   if (user && !user.onboardingDone) return <Navigate to="/welcome" replace />
 
@@ -555,6 +564,7 @@ export default function AppShell() {
   const calItems = (calOn ? calAlerts : []).map((a) => ({
     id: `cal-${a.id}`,
     urgent: a.kind === 'RECONNECT',
+    notice: a.kind === 'STARTING',
     title: a.kind === 'STARTING' ? `“${a.title}”` : a.title,
     // The Join button replaces the "· Join" hint.
     time: `Calendar · ${a.kind === 'STARTING' && a.joinUrl ? (a.detail || '').replace(/ · Join$/, '') : a.detail}`,
@@ -568,6 +578,7 @@ export default function AppShell() {
     incidentItems.push({
       id: 'inc-new',
       urgent: newIncidents.some((a) => a.severe),
+      notice: true,
       title: newIncidents.length === 1 ? `New incident report: ${newIncidents[0].title}` : `${newIncidents.length} new incident reports to review`,
       time: 'Incident reports',
       to: '/app/incidents',
@@ -578,6 +589,7 @@ export default function AppShell() {
     incidentItems.push({
       id: `inc-due-${a.id}`,
       urgent: left <= 2,
+      notice: true,
       title: `INC-${String(a.number).padStart(4, '0')}: legal deadline ${left < 0 ? 'missed' : left === 0 ? 'today' : `in ${left} day${left === 1 ? '' : 's'}`}`,
       time: a.title,
       to: '/app/incidents',
@@ -695,11 +707,11 @@ export default function AppShell() {
             )}
           </div>
 
-          {/* See plans button — only for people who can change billing */}
+          {/* See plans button — only for people who can change billing. Yellow = paid plan, like the crowns. */}
           {canBilling && <button
             type="button"
             onClick={() => setPricingOpen(true)}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 text-[13.5px] font-semibold text-brand-700 transition hover:border-brand-300 hover:bg-brand-100"
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-sun-400 bg-sun-400 px-3 text-[13.5px] font-semibold text-ink-950 transition hover:border-sun-300 hover:bg-sun-300"
           >
             <IconDiamond className="h-4 w-4" />
             See plans
@@ -717,7 +729,7 @@ export default function AppShell() {
             >
               <IconBell className="h-5 w-5" />
               {notifications.length > 0 && (
-                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-danger-500 ring-2 ring-mist-25" />
+                <span className={`absolute right-1.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-mist-25 ${notifications.some(n => n.urgent) ? 'bg-danger-500' : 'bg-sun-400'}`} />
               )}
             </button>
 
@@ -739,7 +751,7 @@ export default function AppShell() {
                   {notifications.map(n => (
                     <li key={n.id} className="flex items-center hover:bg-mist-50">
                       <Link to={n.to} onClick={() => { setNotifOpen(false); if (n.tcId) readTcAlert(n.tcId); if (n.pmId) readPmAlert(n.pmId) }} className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 no-underline">
-                        <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${n.urgent ? 'bg-danger-500' : 'bg-info-600'}`} />
+                        <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${n.urgent ? 'bg-danger-500' : n.notice ? 'bg-sun-500' : 'bg-info-600'}`} />
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-ink-950">
                             {n.stat && <span className="mr-1.5 rounded-[5px] bg-danger-600 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-white">STAT</span>}
@@ -778,7 +790,7 @@ export default function AppShell() {
           >
             <UiIcon name="inbox" className="h-5 w-5" />
             {inboxBadge > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-danger-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-mist-50">
+              <span className={`absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none ring-2 ring-mist-50 ${countTone(false)}`}>
                 {inboxBadge > 99 ? '99+' : inboxBadge}
               </span>
             )}
@@ -888,7 +900,7 @@ export default function AppShell() {
                 <RailItem
                   key={sec.id}
                   label={sec.label}
-                  accent="#1E8E94"
+                  accent="#03767E"
                   active={!paused && activeSection === sec.id}
                   disabled={paused}
                   onClick={() => { setActiveSection(sec.id); navigate(sec.to) }}
@@ -911,6 +923,7 @@ export default function AppShell() {
                 label={tool.label}
                 active={activeSection === tool.id}
                 badge={tool.id === 'my-work' ? myWorkBadge : 0}
+                badgeLate={summary?.overdue > 0}
                 onClick={() => navigate(tool.to)}
               />
             ))}
@@ -970,7 +983,7 @@ export default function AppShell() {
                           onClick={() => navigate(tool.to)}
                           className={`flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left transition hover:border-brand-200 hover:bg-mist-25 ${activeSection === tool.id ? 'border-brand-200 bg-mist-25' : 'border-mist-200'}`}
                         >
-                          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+                          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-brand-600/20 bg-white text-brand-700">
                             <UiIcon name={tool.icon} className="h-4 w-4" />
                           </span>
                           <span className="text-[13px] font-semibold text-ink-950">{tool.id === 'modules' ? 'Apps & modules' : tool.label}</span>
@@ -986,7 +999,7 @@ export default function AppShell() {
                     {SOON_TOOLS.map(tool => (
                       <li key={tool.id} aria-disabled="true" className="flex cursor-default flex-col items-start gap-1.5 rounded-[5px] border border-dashed border-mist-200 p-3">
                         <span className="flex w-full items-center justify-between">
-                          <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-mist-50 text-mist-500">
+                          <span className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-mist-200 bg-white text-mist-500">
                             <UiIcon name={tool.icon} className="h-4 w-4" />
                           </span>
                           <span className="rounded-[5px] bg-mist-100 px-1.5 py-px text-[10px] font-semibold text-mist-600">Soon</span>
@@ -1035,7 +1048,7 @@ export default function AppShell() {
         )}
 
         {/* Page card — scrollable */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-mist-200 bg-[#F8F9FC] shadow-[var(--shadow-card)]">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-mist-200 bg-[#E9ECF4] shadow-[var(--shadow-card)]">
           <main className="min-w-0 flex-1 overflow-y-auto px-5 py-5">
             <Outlet context={{ openPlans: () => setPricingOpen(true), trialDays: entitlements?.trialDaysAvailable || 0, startTrial }} />
           </main>
@@ -1200,7 +1213,7 @@ function SectionBar({ title, items, daysLeft, trialTotal, onUpgrade, saved, onTo
  * Active = solid tile in the item's accent (module color, teal for tools) with a soft glow
  * and an indicator bar on the rail's left edge. Hover = light tint of the same accent.
  */
-function RailItem({ label, accent = '#1E8E94', active, badge, onClick, disabled = false, children }) {
+function RailItem({ label, accent = '#03767E', active, badge, badgeLate = false, onClick, disabled = false, children }) {
   return (
     <button
       type="button"
@@ -1229,7 +1242,7 @@ function RailItem({ label, accent = '#1E8E94', active, badge, onClick, disabled 
         {label}
       </span>
       {badge > 0 && (
-        <span className="absolute right-2 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-md bg-danger-500 px-1 text-[10px] font-bold text-white ring-2 ring-mist-50">
+        <span className={`absolute right-2 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-md px-1 text-[10px] font-bold ring-2 ring-mist-50 ${countTone(badgeLate)}`}>
           {badge}
         </span>
       )}
@@ -1237,9 +1250,9 @@ function RailItem({ label, accent = '#1E8E94', active, badge, onClick, disabled 
   )
 }
 
-function RailButton({ icon, label, active, badge, onClick }) {
+function RailButton({ icon, label, active, badge, badgeLate, onClick }) {
   return (
-    <RailItem label={label} active={active} badge={badge} onClick={onClick}>
+    <RailItem label={label} active={active} badge={badge} badgeLate={badgeLate} onClick={onClick}>
       <UiIcon name={icon} className="h-[19px] w-[19px]" />
     </RailItem>
   )
@@ -1393,7 +1406,7 @@ function buildNotifications(summary) {
     list.push({ id: 'overdue', urgent: true, title: `${summary.overdue} overdue task${summary.overdue === 1 ? '' : 's'}`, time: 'My work', to: '/app/my-work' })
   }
   if (summary.dueToday > 0) {
-    list.push({ id: 'today', title: `${summary.dueToday} task${summary.dueToday === 1 ? '' : 's'} due today`, time: 'My work', to: '/app/my-work' })
+    list.push({ id: 'today', notice: true, title: `${summary.dueToday} task${summary.dueToday === 1 ? '' : 's'} due today`, time: 'My work', to: '/app/my-work' })
   }
   ;(summary.upcomingEvents || []).slice(0, 3).forEach((e) => {
     list.push({
@@ -1437,12 +1450,12 @@ function UpNext({ events, onOpen }) {
 
   return (
     <button type="button" onClick={onOpen} title={next ? `${next.title} · ${when}` : 'No more events today · open calendar'}
-      className={`flex h-9 min-w-0 items-center gap-1.5 overflow-hidden rounded-lg border px-3 text-[13.5px] font-semibold transition ${soon ? 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100' : 'border-mist-200 bg-white text-ink-900 hover:bg-mist-50'}`}>
+      className={`flex h-9 min-w-0 items-center gap-1.5 overflow-hidden rounded-lg border px-3 text-[13.5px] font-semibold transition ${soon ? 'border-sun-200 bg-sun-50 text-sun-700 hover:bg-sun-100' : 'border-mist-200 bg-white text-ink-900 hover:bg-mist-50'}`}>
       <UiIcon name="calendar" className="h-4 w-4 shrink-0" />
       {next ? (
         <span className="hidden min-w-0 items-center gap-1.5 xl:flex">
           <span className="truncate">{next.title}</span>
-          <span className={`shrink-0 font-medium ${soon ? 'text-brand-600' : 'text-mist-500'}`}>· {when}</span>
+          <span className={`shrink-0 font-medium ${soon ? 'text-sun-700' : 'text-mist-500'}`}>· {when}</span>
         </span>
       ) : (
         <span className="hidden min-w-0 truncate font-medium text-mist-600 xl:block">No more events today</span>

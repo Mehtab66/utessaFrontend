@@ -89,7 +89,7 @@ export default function TimeOffCalendar({ tz }) {
               <div
                 key={d}
                 title={blackout ? `Blackout: ${info.blackouts.map((b) => b.name).join(', ')}` : undefined}
-                className={`min-h-[104px] border-b border-r border-mist-100 p-1.5 ${inMonth ? '' : 'opacity-45'} ${
+                className={`min-h-[104px] border-b border-r border-mist-100 p-1.5 ${inMonth ? '' : 'opacity-45'} ${d === today ? 'today-line' : ''} ${
                   blackout ? 'bg-[repeating-linear-gradient(135deg,#f7f8fa_0,#f7f8fa_6px,#eef0f4_6px,#eef0f4_12px)]' : ''
                 }`}
               >

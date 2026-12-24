@@ -123,7 +123,7 @@ function IntegrationCard({ integration, canEdit, title, icon, description, provi
 
   return (
     <Card
-      title={<span className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><Icon name={icon} /></span>{title}</span>}
+      title={<span className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-xl border border-brand-600/20 bg-white text-brand-700"><Icon name={icon} /></span>{title}</span>}
       actions={<Pill tone={tone} dot>{label}</Pill>}
     >
       <p className="m-0 text-[13px] text-mist-700">{description}</p>

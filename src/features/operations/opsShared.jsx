@@ -27,17 +27,21 @@ export function dueState(date, window = 90) {
   return { tone: 'green', label: 'Current', n }
 }
 
+const OPEN_ITEM_TONE = { EXPIRED: 'red', ACTION: 'red', MISSING: 'amber', DUE: 'amber' }
+/** Colour of an open compliance item. Same rule as dueState, so a date looks the same everywhere. */
+export const openItemTone = (i) => (i.state === 'DUE' && i.days != null && i.days <= 30 ? 'red' : OPEN_ITEM_TONE[i.state] || 'gray')
+
 /* ── Column helpers for tables with practice-chosen columns (shared/ui/TableColumns) ── */
 
 /** A plain text column. */
 export const textCol = (key, label, desc, extra = {}) => ({ key, label, desc, type: 'text', tab: 'details', ...extra })
 
-/** A date column that turns amber when due within 60 days and red when expired (or within 30). */
+/** A date column that turns yellow when due within 60 days and red in the last 30 days or when expired. */
 export function dueCol(key, label, desc, extra = {}) {
   return {
     key,
     label,
-    desc: desc || 'Turns amber 60 days before, red when expired',
+    desc: desc || 'Turns yellow 60 days before, red in the last 30 days',
     type: 'date',
     tab: 'details',
     nowrap: true,
@@ -87,7 +91,7 @@ export function fmtSize(bytes) {
   return `${(n / 1024 / 1024).toFixed(1)} MB`
 }
 
-export const today = () => new Date().toISOString().slice(0, 10)
+export const today = () => new Date().toLocaleDateString('en-CA') // yyyy-mm-dd in the browser's zone
 
 /** Loads providers + staff once per mount; returns a combined list and a lookup. */
 export function usePeople({ providers = true, staff = true } = {}) {

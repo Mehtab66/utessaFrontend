@@ -106,7 +106,7 @@ export function AssistantPanel({ open, onClose, userName }) {
       >
         {/* Header */}
         <div className="flex items-center gap-3 border-b border-mist-100 px-4 py-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-iris-100 text-iris-700">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-iris-700/20 bg-white text-iris-700">
             <UiIcon name="sparkles" className="h-5 w-5" />
           </span>
           <div className="min-w-0 flex-1 leading-tight">
@@ -156,7 +156,7 @@ export function AssistantPanel({ open, onClose, userName }) {
                 </div>
               ) : (
                 <div key={i} className="flex gap-2.5">
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-iris-100 text-iris-700">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-iris-700/20 bg-white text-iris-700">
                     <UiIcon name="sparkles" className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -176,7 +176,7 @@ export function AssistantPanel({ open, onClose, userName }) {
 
           {busy && (
             <div className="flex items-center gap-2.5 text-[13px] text-mist-500">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-iris-100 text-iris-700">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl border border-iris-700/20 bg-white text-iris-700">
                 <UiIcon name="sparkles" className="h-4 w-4 animate-pulse" />
               </span>
               Looking through your data…

@@ -1,7 +1,8 @@
+import { API_ROOT } from '../auth/practiceAddress'
 /** Fired when the server says the role or plan no longer allows something, so the app re-reads access. */
 export const ACCESS_CHANGED = 'utessa:access-changed'
 
-const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+const API_BASE = API_ROOT
 
 export async function api(path, { method = 'GET', body, headers: extra } = {}) {
   const headers = {

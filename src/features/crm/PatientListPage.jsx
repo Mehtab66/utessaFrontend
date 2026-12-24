@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import dueClass from '../../shared/ui/dueClass'
 import Icon from '../../shared/ui/Icon'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/AuthContext'
@@ -139,8 +140,8 @@ export default function PatientListPage({ mode = 'LEAD' }) {
       nowrap: true,
       render: (r) => {
         if (!r.nextFollowUp) return <span className="text-mist-500">—</span>
-        const overdue = r.nextFollowUp < new Date().toISOString().slice(0, 10)
-        return <span className={overdue ? 'font-semibold text-danger-600' : ''}>{fmtDate(r.nextFollowUp)}</span>
+        const overdue = new Date(`${r.nextFollowUp.slice(0, 10)}T23:59:59`) < new Date()
+        return <span className={dueClass(r.nextFollowUp, overdue)}>{fmtDate(r.nextFollowUp)}</span>
       },
     },
     { key: 'lastContactAt', label: 'Last contact', nowrap: true, render: (r) => (r.lastContactAt ? fmtRelative(r.lastContactAt) : 'Never') },

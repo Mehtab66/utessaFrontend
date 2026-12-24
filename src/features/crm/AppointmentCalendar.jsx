@@ -14,13 +14,13 @@ const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 // edge = status color, bg = block fill, text = name color, sub = time/type color (brand palette)
 const STATUS_STYLE = {
-  SCHEDULED: { edge: '#4A86E0', bg: '#EEF4FD', text: '#1D4E9A', sub: '#3A6BB8' },
-  CONFIRMED: { edge: '#1E8E94', bg: '#D2F4F6', text: '#124A50', sub: '#187279' },
-  CHECKED_IN: { edge: '#6D74C9', bg: '#EAECFC', text: '#2A2F63', sub: '#575DAE' },
-  COMPLETED: { edge: '#1FA971', bg: '#ECFAF3', text: '#0E6A4C', sub: '#12805C' },
-  NO_SHOW: { edge: '#E5484D', bg: '#FDE2DF', text: '#9B1C12', sub: '#C4321F' },
-  CANCELLED: { edge: '#C6CADF', bg: '#F4F5FA', text: '#727799', sub: '#9DA2C0', struck: true },
-  RESCHEDULED: { edge: '#F4B81B', bg: '#FFF2C6', text: '#865908', sub: '#AD7406' },
+  SCHEDULED: { edge: '#4A86E0', bg: '#D5E6FF', text: '#003E8B', sub: '#3A6BB8' },
+  CONFIRMED: { edge: '#03767E', bg: '#9BE3E9', text: '#013B3F', sub: '#005E65' },
+  CHECKED_IN: { edge: '#5C57D0', bg: '#CCD1FD', text: '#2A2F63', sub: '#4A44B3' },
+  COMPLETED: { edge: '#02985F', bg: '#C7F5D9', text: '#005332', sub: '#006D42' },
+  NO_SHOW: { edge: '#DF2225', bg: '#FFBFB7', text: '#86000A', sub: '#B50B15' },
+  CANCELLED: { edge: '#A1A9CB', bg: '#E4E7F4', text: '#555D88', sub: '#757DA7', struck: true },
+  RESCHEDULED: { edge: '#EEB400', bg: '#FFE184', text: '#5C4300', sub: '#8C6802' },
 }
 const styleOf = (s) => STATUS_STYLE[s] || STATUS_STYLE.SCHEDULED
 
@@ -122,7 +122,7 @@ export function MonthGrid({ month, rows, onPick, onDay }) {
           const inMonth = d.getMonth() === month.getMonth()
           const isToday = sameDay(d, today)
           return (
-            <div key={d.toDateString()} className={`flex min-h-0 flex-col gap-0.5 overflow-hidden border-b border-r border-mist-100 p-1 ${inMonth ? '' : 'bg-mist-25'}`}>
+            <div key={d.toDateString()} className={`flex min-h-0 flex-col gap-0.5 overflow-hidden border-b border-r border-mist-100 p-1 ${inMonth ? '' : 'bg-mist-25'} ${isToday ? 'today-line' : ''}`}>
               <button
                 type="button"
                 onClick={() => onDay(d)}

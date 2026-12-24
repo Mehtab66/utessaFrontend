@@ -21,7 +21,7 @@ const fmtDay = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'nume
 const KINDS = [
   { key: 'calls', label: 'Calls', icon: 'phone', tone: 'bg-brand-50 text-brand-700', types: ['CALL_INBOUND', 'CALL_OUTBOUND'] },
   { key: 'messages', label: 'Texts & email', icon: 'message', tone: 'bg-info-100 text-info-700', types: ['SMS', 'EMAIL'] },
-  { key: 'notes', label: 'Notes', icon: 'note', tone: 'bg-sun-50 text-sun-700', types: ['NOTE'] },
+  { key: 'notes', label: 'Notes', icon: 'note', tone: 'bg-mist-100 text-mist-800', types: ['NOTE'] },
   { key: 'meetings', label: 'Meetings', icon: 'calendar', tone: 'bg-iris-100 text-iris-700', types: ['MEETING'] },
   { key: 'stages', label: 'Stage changes', icon: 'swap', tone: 'bg-mist-100 text-mist-800', types: ['STATUS_CHANGE'] },
   { key: 'updates', label: 'Updates', icon: 'info', tone: 'bg-mist-100 text-mist-500', types: ['SYSTEM'] },

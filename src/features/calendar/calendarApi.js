@@ -1,3 +1,4 @@
+import { returnOrigins } from '../../shared/auth/practiceAddress'
 import { api } from '../../shared/api/client'
 
 /** Google Calendar connection (each person's own account) and practice calendar settings. */
@@ -64,24 +65,16 @@ export const calendarApi = {
   saveSettings: (body) => api('/api/v1/calendar/settings', { method: 'PUT', body }),
 }
 
-/* The callback page is served by the backend, so its messages come from the API's origin. */
-const API_ROOT = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '')
-const API_ORIGIN = (() => {
-  try {
-    return new URL(API_ROOT).origin
-  } catch {
-    return API_ROOT
-  }
-})()
-
 /**
  * Opens a provider's consent screen in a popup and resolves when it reports back (or is closed).
  * Resolves { ok: true|false|null, message }: null means the popup was closed without an answer.
  */
 export async function connectPopup(name, type, getUrl) {
   const popup = window.open('', name, 'width=520,height=720')
+  let from
   try {
     const { url } = await getUrl()
+    from = returnOrigins(url)
     if (popup) popup.location.href = url
     else window.location.href = url
   } catch (err) {
@@ -95,7 +88,7 @@ export async function connectPopup(name, type, getUrl) {
       resolve(result)
     }
     const onMessage = (e) => {
-      if (e.origin !== API_ORIGIN || e.data?.type !== type) return
+      if (!from.has(e.origin) || e.data?.type !== type) return
       done({ ok: Boolean(e.data.ok), message: e.data.message })
     }
     window.addEventListener('message', onMessage)

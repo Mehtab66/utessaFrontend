@@ -102,6 +102,7 @@ import { ForgotPasswordPage, ResetPasswordPage } from '../features/auth/Password
 import MyProfilePage from '../features/team/MyProfilePage'
 import SharedReferralPage from '../features/crm/SharedReferralPage'
 import { useAuth } from '../shared/auth/AuthContext'
+import PracticeAddressGate from '../shared/auth/PracticeAddressGate'
 import { practiceScope } from '../shared/auth/practiceSession'
 import PracticeSetupPage from '../features/modules/PracticeSetupPage'
 import MyWorkPage from '../features/workspace/MyWorkPage'
@@ -145,6 +146,7 @@ export default function AppRouter() {
     <BrowserRouter>
       <AuthProvider>
         <IdleSignOut />
+        <PracticeAddressGate>
         <PracticeSession>
         <Routes>
           <Route path="/" element={<Navigate to="/signup" replace />} />
@@ -282,6 +284,7 @@ export default function AppRouter() {
           <Route path="*" element={<Navigate to="/signup" replace />} />
         </Routes>
         </PracticeSession>
+        </PracticeAddressGate>
       </AuthProvider>
     </BrowserRouter>
   )

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { api } from '../../shared/api/client'
 import { ResourceWorkspace, useResourceList } from '../../shared/ui/ResourceWorkspace'
-import { dateCol, dueCol, peopleStatusCol, textCol } from './opsShared'
+import { dateCol, dueCol, openItemTone, peopleStatusCol, textCol } from './opsShared'
 import { PEOPLE_STATUS, staffDefaults, staffFromRow, staffSections, toStaffPayload } from './staffFormConfig'
 
 const TABS = [
@@ -66,7 +66,7 @@ const COLUMNS = [
       const n = r.compliance?.openItems?.length
       return n == null ? null : n ? `${n} ${n === 1 ? 'item' : 'items'}` : 'None'
     },
-    tone: (r) => (r.compliance ? (r.compliance.openItems?.length ? 'red' : 'green') : null),
+    tone: (r) => (r.compliance ? (!r.compliance.openItems?.length ? 'green' : r.compliance.openItems.some((i) => openItemTone(i) === 'red') ? 'red' : 'amber') : null),
   },
   {
     key: 'nextAction', label: 'Next action', type: 'text', tab: 'more', desc: 'The most urgent open item',

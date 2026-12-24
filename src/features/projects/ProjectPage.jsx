@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import dueClass from '../../shared/ui/dueClass'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
 import { useAuth } from '../../shared/auth/AuthContext'
@@ -89,7 +90,7 @@ function CardSubtasks({ subtasks, statuses, expanded, onToggle, onOpenSub, onMov
                     )}
                     {t.priority === 'STAT' && !t.done && <StatFlag small />}
                     {t.dueDate && (
-                      <span className={`text-[11.5px] ${t.overdue ? 'font-semibold text-danger-600' : 'text-mist-600'}`}>{fmtDate(t.dueDate).replace(/, \d{4}$/, '')}</span>
+                      <span className={`text-[11.5px] ${dueClass(t.done ? null : t.dueDate, t.overdue, 'text-mist-600')}`}>{fmtDate(t.dueDate).replace(/, \d{4}$/, '')}</span>
                     )}
                     <span className="ml-auto"><AvatarStack people={t.assignees} /></span>
                   </div>
@@ -188,7 +189,7 @@ function TaskCard({ task, options, draggable, onOpen, onDragStart, onDragEnd, on
       )}
       <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-mist-600">
         {task.dueDate && (
-          <span className={`inline-flex items-center gap-1 ${task.overdue ? 'font-semibold text-danger-600' : ''}`}>
+          <span className={`inline-flex items-center gap-1 ${dueClass(task.done ? null : task.dueDate, task.overdue)}`}>
             <Icon name="calendar" className="h-3 w-3" />{fmtDate(task.dueDate).replace(/, \d{4}$/, '')}
           </span>
         )}
@@ -802,7 +803,7 @@ export default function ProjectPage() {
                     if (e.target === e.currentTarget) setOver({ statusId: s.id, index: list.length })
                   }}
                   onDrop={(e) => { e.preventDefault(); drop(s.id) }}
-                  className={`min-h-[220px] rounded-[5px] bg-mist-100 p-2 ${isOver ? 'outline-2 outline-dashed -outline-offset-2 outline-brand-500' : ''}`}
+                  className={`min-h-[220px] rounded-[5px] bg-mist-200 p-2 ${isOver ? 'outline-2 outline-dashed -outline-offset-2 outline-brand-500' : ''}`}
                 >
                   <header className="flex items-center gap-2 px-1 pb-2 pt-0.5 text-[13px]" onDragOver={(e) => { if (canWork) { e.preventDefault(); setOver({ statusId: s.id, index: 0 }) } }}>
                     <span className={`h-2 w-2 rounded-full ${DOT[s.tone] || DOT.gray}`} />

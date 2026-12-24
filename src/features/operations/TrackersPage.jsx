@@ -10,7 +10,7 @@ import { DueCell, LinkButton, personName, personOptions, searchHit, trackerRowMa
 // Small icon and one-line description for each tracker field type in the + list
 const FIELD_ICON = { text: 'text', number: 'number', date: 'date', expiry: 'date', select: 'status', yesno: 'status', money: 'number' }
 const FIELD_DESC = {
-  text: 'Text field', number: 'Number field', date: 'Date field', expiry: 'Due date, amber when close, red when past',
+  text: 'Text field', number: 'Number field', date: 'Date field', expiry: 'Due date, yellow when close, red in the last 30 days',
   select: 'Picked from a list', yesno: 'Yes or no', money: 'Amount in dollars',
 }
 

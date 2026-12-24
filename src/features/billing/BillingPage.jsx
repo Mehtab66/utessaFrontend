@@ -9,7 +9,7 @@ import { billing, formatDate, formatMoney, LIVE_STATUSES, MODULE_INFO, newIdempo
 const STATE_TEXT = {
   TRIAL: ['Free trial', 'teal'],
   ACTIVE: ['Active', 'green'],
-  PAST_DUE: ['Payment overdue', 'amber'],
+  PAST_DUE: ['Payment overdue', 'red'],
   RESTRICTED: ['Paused — payment needed', 'red'],
   FREE: ['Free referral account', 'teal'],
   INACTIVE: ['No active plan', 'gray'],

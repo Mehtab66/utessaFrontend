@@ -45,11 +45,11 @@ export function Kpi({ label, value, sub }) {
 export function StatusPill({ children, tone = 'mute' }) {
   const tones = {
     ok: 'bg-brand-50 text-brand-700',
-    warn: 'bg-sun-100 text-brand-950',
+    warn: 'bg-sun-50 text-sun-700',
     bad: 'bg-danger-100 text-danger-700',
     info: 'bg-brand-50 text-brand-700',
     mute: 'bg-mist-50 text-mist-500',
-    trial: 'bg-sun-50 text-brand-950',
+    trial: 'bg-sun-50 text-sun-700',
   }
   return (
     <span className={`inline-flex items-center rounded-md px-2.5 py-1 text-[12px] font-semibold ${tones[tone] || tones.mute}`}>
@@ -60,13 +60,14 @@ export function StatusPill({ children, tone = 'mute' }) {
 
 export function statusTone(status) {
   const s = String(status || '').toLowerCase()
+  if (s.includes('inactive')) return 'mute'
   if (s.includes('active') || s.includes('live') || s.includes('signed') || s.includes('healthy')) return 'ok'
   if (s.includes('trial') || s.includes('watch') || s.includes('pending') || s.includes('onboarding')) return 'warn'
   if (s.includes('past') || s.includes('lock') || s.includes('risk') || s.includes('fail') || s.includes('suspend')) return 'bad'
   return 'mute'
 }
 
-export function Bars({ rows, colors = ['#1E8E94', '#EDFBFC', '#FFD23F', '#0A2E32'] }) {
+export function Bars({ rows, colors = ['#03767E', '#B5EBF0', '#FFD23F', '#01272A'] }) {
   const max = Math.max(1, ...rows.map((r) => Number(r.value) || 0))
   return (
     <div className="flex flex-col gap-2.5">

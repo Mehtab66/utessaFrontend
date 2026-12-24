@@ -100,7 +100,7 @@ export function matchSearch(query, values = [], dates = []) {
 
 export const SHEET_STATUS = {
   OPEN: { label: 'Not submitted', tone: 'gray' },
-  SUBMITTED: { label: 'Waiting for approval', tone: 'blue' },
+  SUBMITTED: { label: 'Waiting for approval', tone: 'amber' },
   APPROVED: { label: 'Approved', tone: 'green' },
   REJECTED: { label: 'Sent back', tone: 'red' },
 }

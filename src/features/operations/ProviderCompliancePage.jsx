@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Alert, Avatar, DataTable, FilterSelect, PageHeader, Pill, SearchInput, Toolbar, useAsync, fmtDate } from '../crm/ui'
 import { ops } from './opsApi'
-import { searchHit } from './opsShared'
+import { openItemTone, searchHit } from './opsShared'
 
 /** Small icon and one-line description for each column in the + list. */
 const COMPLIANCE_COLUMN_INFO = {
@@ -14,7 +14,6 @@ const COMPLIANCE_COLUMN_INFO = {
   cme: ['progress', 'CME credits earned this cycle'],
 }
 
-const STATE_TONE = { EXPIRED: 'red', ACTION: 'red', MISSING: 'amber', DUE: 'amber' }
 const STATE_LABEL = { EXPIRED: 'Expired', ACTION: 'Action needed', MISSING: 'Missing', DUE: 'Due soon' }
 const STATUS_TONE = { 'Action needed': 'red', 'Renewal coming up': 'amber', 'Fully compliant': 'green' }
 
@@ -97,7 +96,7 @@ export default function ProviderCompliancePage() {
             <ul className="m-0 mt-1 list-none space-y-1 p-0">
               {r.openItems.map((i, k) => (
                 <li key={k} className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                  <Pill tone={(i.state === 'DUE' && i.days != null && i.days <= 30 ? 'red' : STATE_TONE[i.state]) || 'gray'}>{STATE_LABEL[i.state]}</Pill>
+                  <Pill tone={openItemTone(i)}>{STATE_LABEL[i.state]}</Pill>
                   <span className="text-ink-950">{i.label}</span>
                   <span className="text-mist-500">{itemWhen(i)}</span>
                 </li>

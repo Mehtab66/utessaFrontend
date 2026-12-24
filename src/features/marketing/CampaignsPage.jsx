@@ -363,7 +363,7 @@ export function CampaignDetailPage() {
   const columns = [
     { key: 'name', label: 'Person', locked: true, render: (r) => <span className="font-semibold">{r.name}</span> },
     { key: 'contact', label: 'Sent to', render: (r) => r.contact || '—' },
-    { key: 'status', label: 'Result', tone: (r) => ({ SENT: 'green', QUEUED: 'blue', DEFERRED: 'amber', FAILED: 'red' }[r.status] || 'gray'), render: (r) => ({ SENT: 'Sent', QUEUED: 'Waiting for phone line', DEFERRED: 'Waiting (quiet hours)', FAILED: 'Failed', SKIPPED: 'Skipped' }[r.status] || r.status) },
+    { key: 'status', label: 'Result', tone: (r) => ({ SENT: 'green', QUEUED: 'amber', DEFERRED: 'amber', FAILED: 'red' }[r.status] || 'gray'), render: (r) => ({ SENT: 'Sent', QUEUED: 'Waiting for phone line', DEFERRED: 'Waiting (quiet hours)', FAILED: 'Failed', SKIPPED: 'Skipped' }[r.status] || r.status) },
     { key: 'reason', label: 'Why', render: (r) => r.skipReason || r.error || '—' },
     { key: 'sentAt', label: 'Sent', render: (r) => fmtDateTime(r.sentAt) || '—' },
     { key: 'booked', label: 'Booked a visit', render: (r) => (r.booked ? 'Yes' : '—') },

@@ -9,7 +9,7 @@ import { AI_NOTES_LABEL, calendarApi } from './calendarApi'
  * draft, fixes it, and approves it; only then are notes saved and tasks made. Nothing is sent to anyone.
  */
 
-const TONE = { WAITING: 'gray', NO_TRANSCRIPT: 'amber', DRAFT: 'blue', APPROVED: 'green', DISCARDED: 'gray', FAILED: 'red' }
+const TONE = { WAITING: 'gray', NO_TRANSCRIPT: 'amber', DRAFT: 'amber', APPROVED: 'green', DISCARDED: 'gray', FAILED: 'red' }
 const DESTINATION = {
   CRM: 'the linked CRM records (notes on the timeline, tasks in CRM)',
   PROJECT: 'the project (tasks on the project board)',

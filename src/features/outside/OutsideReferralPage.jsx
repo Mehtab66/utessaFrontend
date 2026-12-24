@@ -380,7 +380,7 @@ export function Shared({ session, first, onEnded, onClose, inApp = false, footer
 
 /** Same words and colours as the referral list inside Utessa. */
 const STATUS = {
-  NEW: ['New', 'blue'], ACCEPTED: ['Accepted', 'ink'], SCHEDULED: ['Scheduled', 'teal'], SEEN: ['Seen', 'teal'], REPORT: ['Report sent', 'green'],
+  NEW: ['New', 'blue'], ACCEPTED: ['Accepted', 'ink'], SCHEDULED: ['Scheduled', 'blue'], SEEN: ['Seen', 'teal'], REPORT: ['Report sent', 'green'],
   NEEDS_INFO: ['Needs information', 'amber'], DECLINED: ['Declined', 'red'], NO_SHOW: ['No-show', 'red'], UNREACHABLE: ['Could not reach patient', 'red'],
   CLOSED: ['Closed', 'gray'],
 }

@@ -8,7 +8,7 @@ const TYPE = {
   LEAD: ['blue', 'Lead'],
   PATIENT: ['green', 'Patient'],
   OPPORTUNITY: ['ink', 'Opportunity'],
-  PARTNER: ['amber', 'Partner'],
+  PARTNER: ['blue', 'Partner'],
 }
 
 /** Header search across patients, leads, opportunities and referral partners. */

@@ -156,7 +156,7 @@ export default function VerifyPage() {
           justify-content: space-between;
           gap: 12px;
           font-size: 14px;
-          color: #5A5F85;
+          color: #424A73;
         }
         .auth-topbar a {
           color: #1B1F4B;
@@ -187,7 +187,7 @@ export default function VerifyPage() {
           margin: 0 0 30px;
           font-size: 15.5px;
           line-height: 1.55;
-          color: #5A5F85;
+          color: #424A73;
         }
         .auth-subtitle b {
           color: #1B1F4B;
@@ -207,7 +207,7 @@ export default function VerifyPage() {
           font-family: var(--font-sans);
           font-size: 15px;
           line-height: 1.5;
-          color: #5A5F85;
+          color: #424A73;
         }
         .verify-email-line b {
           color: #1B1F4B;
@@ -216,8 +216,8 @@ export default function VerifyPage() {
         .verify-dev-note {
           margin-top: 0;
           border-radius: 5px;
-          border: 1px solid #A6E9ED;
-          background: #EDFBFC;
+          border: 1px solid #72D3DB;
+          background: #B5EBF0;
           padding: 12px 14px;
           color: #1B1F4B;
           font-size: 14px;
@@ -225,7 +225,7 @@ export default function VerifyPage() {
         }
         .verify-info {
           margin: 16px 0 0;
-          color: #12805C;
+          color: #006D42;
           font-size: 13.5px;
           font-weight: 600;
         }
@@ -241,9 +241,9 @@ export default function VerifyPage() {
           width: 100%;
           max-width: none;
           height: 60px;
-          border: 1.5px solid #DCE8FA;
+          border: 1.5px solid #B0D0FF;
           border-radius: 5px;
-          background: #EEF4FD;
+          background: #EAF1FF;
           color: #11143A;
           text-align: center;
           font-family: var(--font-sans);
@@ -254,13 +254,13 @@ export default function VerifyPage() {
           transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
         .verify-code-input:focus {
-          border-color: #3BC4CA;
+          border-color: #07ADB8;
           box-shadow: 0 0 0 4px rgba(59,196,202,.18);
         }
         .verify-error {
           min-height: 18px;
           margin: 0 0 10px;
-          color: #C4321F;
+          color: #B50B15;
           font-family: var(--font-sans);
           font-size: 13.5px;
           font-weight: 400;
@@ -387,7 +387,7 @@ export default function VerifyPage() {
           white-space: nowrap;
         }
         .auth-visual-copy h2 span + span {
-          color: #1E8E94;
+          color: #03767E;
         }
         .auth-visual-copy h2::after {
           content: '';
@@ -396,7 +396,7 @@ export default function VerifyPage() {
           height: 4px;
           margin: 20px 0 18px;
           border-radius: 2px;
-          background: linear-gradient(90deg, #1E8E94, #3BC4CA);
+          background: linear-gradient(90deg, #03767E, #07ADB8);
         }
         .auth-visual-copy p {
           margin: 0;

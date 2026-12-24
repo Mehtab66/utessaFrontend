@@ -167,7 +167,7 @@ export default function CallAnalyticsPage() {
                         const v = d.heatmap[di][hi]
                         return (
                           <td key={h} title={`${day} ${hourLabel(h)}m: ${v} call${v === 1 ? '' : 's'}`} className="h-7 w-9 rounded-[5px] text-center font-mono text-[10.5px]"
-                            style={{ background: v ? `rgba(10,122,130,${0.12 + (v / heatMax) * 0.78})` : '#F4F5FA', color: v / heatMax > 0.55 ? '#fff' : '#1B1F4B' }}>
+                            style={{ background: v ? `rgba(10,122,130,${0.12 + (v / heatMax) * 0.78})` : '#E4E7F4', color: v / heatMax > 0.55 ? '#fff' : '#1B1F4B' }}>
                             {v || ''}
                           </td>
                         )
@@ -178,7 +178,7 @@ export default function CallAnalyticsPage() {
               </table>
             </div>
             <div className="mt-2 flex items-center gap-2 text-[11.5px] text-mist-600">
-              Fewer <span className="h-2.5 w-24 rounded-sm" style={{ background: 'linear-gradient(90deg,#F4F5FA,#1E8E94)' }} /> More calls per hour
+              Fewer <span className="h-2.5 w-24 rounded-sm" style={{ background: 'linear-gradient(90deg,#E4E7F4,#03767E)' }} /> More calls per hour
             </div>
           </Card>
 

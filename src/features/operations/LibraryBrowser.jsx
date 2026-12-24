@@ -292,7 +292,7 @@ export default function LibraryBrowser({ space, vendorId, writer = false, extraC
       <Toolbar
         right={(
           <>
-            <div className="inline-flex rounded-lg bg-mist-100 p-0.5" role="group" aria-label="View">
+            <div className="inline-flex rounded-lg bg-mist-200 p-0.5" role="group" aria-label="View">
               {[['grid', 'grid', 'Grid view'], ['list', 'list', 'List view']].map(([v, icon, label]) => (
                 <button key={v} type="button" onClick={() => setViewMode(v)} aria-pressed={viewMode === v} aria-label={label} title={label} className={`flex h-7 w-8 items-center justify-center rounded-md transition ${viewMode === v ? 'bg-white text-ink-950 shadow-[0_1px_2px_rgba(17,20,58,0.1)]' : 'text-mist-500 hover:text-ink-950'}`}>
                   <Icon name={icon} className="h-4 w-4" />
@@ -586,7 +586,7 @@ const FILE_KINDS = [
   [/\.txt$|text\/plain/i, 'TXT', '#64748B'],
 ]
 function fileKind(f) {
-  if (f.written) return ['DOC', '#1E8E94'] // written in the app
+  if (f.written) return ['DOC', '#03767E'] // written in the app
   const hay = `${f.name || ''} ${f.contentType || ''}`
   const hit = FILE_KINDS.find(([re]) => re.test(f.name || '') || re.test(f.contentType || '') || re.test(hay))
   return hit ? [hit[1], hit[2]] : ['FILE', '#64748B']

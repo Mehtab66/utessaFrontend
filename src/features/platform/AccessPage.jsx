@@ -78,7 +78,7 @@ function SupportBlock({ user, onRequestSupport, onApproveSupport, onEndSupport }
 
   if (support.state === 'pending') {
     return (
-      <div className="rounded-[5px] border border-sun-200 bg-sun-100 p-3">
+      <div className="rounded-[5px] border border-sun-200 bg-sun-50 p-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="text-[15px] font-semibold text-ink-900">Support access is waiting for approval</p>

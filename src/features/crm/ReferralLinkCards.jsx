@@ -5,7 +5,7 @@ import { Alert, Button, Card, ConfirmModal, DetailGrid, Field, Pill, fmtDate, fm
 const STATES = {
   SENT: ['blue', 'Not opened yet'],
   OPENED: ['teal', 'Opened'],
-  EXPIRED: ['amber', 'Expired'],
+  EXPIRED: ['red', 'Expired'],
   LOCKED: ['red', 'Locked'],
   CANCELLED: ['gray', 'Cancelled'],
 }

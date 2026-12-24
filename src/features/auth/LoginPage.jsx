@@ -8,7 +8,10 @@ import { Wordmark } from '../../shared/ui/Logo'
 export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const notice = location.state?.notice || (wasIdleSignOut() ? IDLE_NOTICE : '')
+  const query = new URLSearchParams(location.search)
+  const notice = location.state?.notice
+    || (query.get('changed') === '1' ? 'Your password was changed. Sign in with your new password.' : '')
+    || (wasIdleSignOut() ? IDLE_NOTICE : '')
   const { setSessionUser } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -26,7 +29,7 @@ export default function LoginPage() {
       navigate('/platform', { state: { bootDashboard: true } })
       return
     }
-    const next = location.state?.next
+    const next = location.state?.next || query.get('next')
     if (user.onboardingDone && next?.startsWith('/app/')) {
       navigate(next, { replace: true })
       return
@@ -130,14 +133,14 @@ export default function LoginPage() {
             <button type="submit" disabled={submitting} className="auth-primary-btn">
               {submitting ? 'Checking…' : 'Verify and sign in'}
             </button>
-            <p style={{ marginTop: 16, fontSize: 13, color: '#5A5F85' }}>Lost your phone and your backup codes? Ask your practice owner or admin to turn off two-step sign-in for you.</p>
+            <p style={{ marginTop: 16, fontSize: 13, color: '#424A73' }}>Lost your phone and your backup codes? Ask your practice owner or admin to turn off two-step sign-in for you.</p>
           </form>
         ) : (
         <form className="auth-form-wrap" onSubmit={onSubmit} noValidate>
           <h1>Sign in</h1>
           <p className="auth-subtitle">Welcome back! Please enter your details.</p>
           {notice && (
-            <div role="status" style={{ margin: '0 0 16px', padding: '12px 14px', borderRadius: 5, background: '#F0F9F8', border: '1px solid #BFE3E1', color: '#0A5F65', fontSize: 14 }}>
+            <div role="status" style={{ margin: '0 0 16px', padding: '12px 14px', borderRadius: 5, background: 'var(--color-brand-50)', border: '1px solid var(--color-brand-100)', color: 'var(--color-brand-800)', fontSize: 14 }}>
               {notice}
             </div>
           )}
@@ -272,7 +275,7 @@ export const AUTH_STYLES = `
           justify-content: space-between;
           gap: 12px;
           font-size: 14px;
-          color: #5A5F85;
+          color: #424A73;
         }
         .auth-topbar a {
           color: #1B1F4B;
@@ -300,7 +303,7 @@ export const AUTH_STYLES = `
           margin: 0 0 30px;
           font-size: 15.5px;
           line-height: 1.55;
-          color: #5A5F85;
+          color: #424A73;
         }
         .auth-field {
           margin-bottom: 16px;
@@ -327,16 +330,16 @@ export const AUTH_STYLES = `
           transform: translateY(-50%);
           width: 19px;
           height: 19px;
-          color: #727799;
+          color: #555D88;
           pointer-events: none;
         }
         .auth-icon-field input {
           width: 100%;
           height: 52px;
           padding: 0 14px 0 46px;
-          border: 1px solid #DCE8FA;
+          border: 1px solid #B0D0FF;
           border-radius: 5px;
-          background: #EEF4FD;
+          background: #EAF1FF;
           color: #11143A;
           font-family: var(--font-sans);
           font-size: 15px;
@@ -345,7 +348,7 @@ export const AUTH_STYLES = `
           transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
         }
         .auth-icon-field input::placeholder {
-          color: #9DA2C0;
+          color: #757DA7;
           font-family: var(--font-sans);
           font-size: 15px;
           font-weight: 400;
@@ -358,7 +361,7 @@ export const AUTH_STYLES = `
           transform: translateY(-50%);
           border: none;
           background: transparent;
-          color: #5A5F85;
+          color: #424A73;
           font-family: var(--font-sans);
           font-size: 12.5px;
           font-weight: 400;
@@ -378,7 +381,7 @@ export const AUTH_STYLES = `
           font-family: var(--font-sans);
           font-size: 14px;
           font-weight: 400;
-          color: #5A5F85;
+          color: #424A73;
         }
         .auth-checkbox-row input {
           width: 18px;
@@ -397,7 +400,7 @@ export const AUTH_STYLES = `
         .auth-error {
           min-height: 22px;
           margin: 12px 0 0;
-          color: #C4321F;
+          color: #B50B15;
           font-family: var(--font-sans);
           font-size: 13.5px;
           font-weight: 400;
@@ -426,12 +429,12 @@ export const AUTH_STYLES = `
           gap: 8px;
           margin-top: 16px;
           font-size: 13px;
-          color: #5A5F85;
+          color: #424A73;
         }
         .auth-form-foot svg {
           width: 14px;
           height: 14px;
-          color: #3BC4CA;
+          color: #07ADB8;
         }
         .auth-visual {
           position: relative;
@@ -501,7 +504,7 @@ export const AUTH_STYLES = `
           white-space: nowrap;
         }
         .auth-visual-copy h2 span + span {
-          color: #1E8E94;
+          color: #03767E;
         }
         .auth-visual-copy h2::after {
           content: '';
@@ -510,7 +513,7 @@ export const AUTH_STYLES = `
           height: 4px;
           margin: 20px 0 18px;
           border-radius: 2px;
-          background: linear-gradient(90deg, #1E8E94, #3BC4CA);
+          background: linear-gradient(90deg, #03767E, #07ADB8);
         }
         .auth-visual-copy p {
           margin: 0;

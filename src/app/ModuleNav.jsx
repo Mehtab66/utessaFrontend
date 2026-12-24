@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, matchPath, useLocation, useNavigate } from 'react-router-dom'
 import UiIcon from '../shared/ui/Icon'
 import PaidCrown from '../shared/ui/PaidCrown'
+import countTone from '../shared/ui/countTone'
 import { useCurrentDetailCrumb } from '../shared/ui/detailCrumb'
 import { crm } from '../features/crm/crmApi'
 import { useAuth } from '../shared/auth/AuthContext'
@@ -138,10 +139,9 @@ function useCrmCounts(enabled, pathname, withFaxes) {
   return counts
 }
 
-function Count({ c, active }) {
+function Count({ c }) {
   if (!c?.n) return null
-  const tone = c.danger ? 'bg-danger-100 text-danger-700' : active ? 'bg-brand-100 text-brand-800' : 'bg-mist-100 text-mist-700'
-  return <span className={`rounded-md px-1.5 py-px text-[11px] font-semibold leading-4 ${tone}`}>{c.n}</span>
+  return <span className={`rounded-md px-1.5 py-px text-[11px] font-semibold leading-4 ${countTone(c.danger)}`}>{c.n}</span>
 }
 
 /* ── Trial card (shared with the plain section bar) ────────────────────── */
@@ -172,10 +172,10 @@ export function SaveShortcutButton({ saved, onToggle, sectionLabel }) {
       title={saved ? 'Remove from your shortcuts' : 'Save this page to your shortcuts'}
       aria-label={saved ? 'Saved to shortcuts' : 'Save shortcut'}
       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
-        saved ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-mist-200 bg-white text-mist-600 hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700'
+        saved ? 'border-sun-400 bg-white text-sun-500' : 'border-mist-200 bg-white text-mist-600 hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700'
       }`}
     >
-      <UiIcon name="bookmark" className="h-4 w-4" fill={saved ? '#1E8E94' : 'none'} />
+      <UiIcon name="bookmark" className="h-4 w-4" fill={saved ? 'var(--color-sun-400)' : 'none'} />
     </button>
   )
 }
@@ -260,7 +260,7 @@ function PagesMenu({ groups, counts, isActivePage }) {
                   <NavLink key={item.id} to={item.to} end={item.end ?? true} role="menuitem" onClick={() => setOpen(false)} data-current={current || undefined} className="menu-item">
                     <UiIcon name={icon} />
                     <span className="flex-1">{item.label}</span>
-                    {item.paid ? <PaidCrown /> : <Count c={counts[item.id]} active={current} />}
+                    {item.paid ? <PaidCrown /> : <Count c={counts[item.id]} />}
                   </NavLink>
                 )
               })}
@@ -467,9 +467,9 @@ function PageSidebar({ moduleKey, groups, activeGroupId, counts, collapsed, onEx
           <>
             <UiIcon name={icon} className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : 'text-mist-500'}`} />
             {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
-            {!collapsed && (item.paid ? <PaidCrown /> : <Count c={c} active={isActive} />)}
+            {!collapsed && (item.paid ? <PaidCrown /> : <Count c={c} />)}
             {collapsed && item.paid && <PaidCrown className="absolute right-1 top-0.5 h-3 w-3" />}
-            {collapsed && c?.n ? <span className={`absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full ${c.danger ? 'bg-danger-600' : 'bg-brand-600'}`} /> : null}
+            {collapsed && c?.n ? <span className={`absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full ${c.danger ? 'bg-danger-600' : 'bg-sun-500'}`} /> : null}
           </>
         )}
       </NavLink>
@@ -531,7 +531,7 @@ function PageSidebar({ moduleKey, groups, activeGroupId, counts, collapsed, onEx
                 <UiIcon name={isOpen ? 'chevronDown' : 'chevronRight'} className="h-3 w-3 shrink-0 text-mist-400" />
                 <span className="min-w-0 flex-1 truncate">{g.label}</span>
                 {!isOpen && (alert > 0
-                  ? <span className="rounded-md bg-danger-100 px-1.5 text-[11px] font-semibold text-danger-700">{alert}</span>
+                  ? <span className={`rounded-md px-1.5 text-[11px] font-semibold ${countTone(true)}`}>{alert}</span>
                   : <span className="text-[11.5px] font-medium text-mist-400">{g.items.length}</span>)}
               </button>
               {isOpen && <div className="flex flex-col gap-0.5">{g.items.map((i) => pageLink(i))}</div>}

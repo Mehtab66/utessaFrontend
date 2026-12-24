@@ -382,10 +382,10 @@ function RevenueTab({ data }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Revenue by plan" right="Monthly">
-          <Bars rows={revenue.byPlan || []} colors={['#C9CDF2', '#3BC4CA', '#FFD23F', '#1B1F4B']} />
+          <Bars rows={revenue.byPlan || []} colors={['#AEB4F7', '#07ADB8', '#FFD23F', '#1B1F4B']} />
         </Panel>
         <Panel title="Revenue by organization type" right="Monthly">
-          <Bars rows={revenue.byType || []} colors={['#3BC4CA', '#C9CDF2', '#FFD23F', '#1B1F4B']} />
+          <Bars rows={revenue.byType || []} colors={['#07ADB8', '#AEB4F7', '#FFD23F', '#1B1F4B']} />
         </Panel>
       </div>
 
@@ -433,7 +433,7 @@ function EngagementTab({ data }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Module adoption" right="Share of organizations">
-          <Bars rows={engagement.moduleAdoption || []} colors={['#3BC4CA', '#C9CDF2', '#FFD23F', '#1B1F4B', '#3BC4CA', '#C9CDF2']} />
+          <Bars rows={engagement.moduleAdoption || []} colors={['#07ADB8', '#AEB4F7', '#FFD23F', '#1B1F4B', '#07ADB8', '#AEB4F7']} />
         </Panel>
 
         <Panel title="Inactive 14 days or more" right="Follow up">
@@ -541,11 +541,11 @@ function MarketTab({ data }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Organizations by city" right="Texas launch">
-          <Bars rows={market.byCity || []} colors={['#C9CDF2', '#3BC4CA', '#FFD23F', '#1B1F4B']} />
+          <Bars rows={market.byCity || []} colors={['#AEB4F7', '#07ADB8', '#FFD23F', '#1B1F4B']} />
         </Panel>
 
         <Panel title="Early access sign-ups by city" right="All sign-ups on file">
-          <Bars rows={market.signupsByCity || []} colors={['#C9CDF2', '#3BC4CA', '#FFD23F', '#1B1F4B']} />
+          <Bars rows={market.signupsByCity || []} colors={['#AEB4F7', '#07ADB8', '#FFD23F', '#1B1F4B']} />
         </Panel>
       </div>
 

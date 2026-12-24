@@ -1,3 +1,4 @@
+import { API_ROOT } from '../../shared/auth/practiceAddress'
 import { api } from '../../shared/api/client'
 
 const BASE = '/api/v1/timeclock'
@@ -39,7 +40,7 @@ export const tc = {
 
   // Payroll
   payroll: (from, to) => api(`${BASE}/payroll${qs({ from, to })}`),
-  payrollCsvUrl: (from, to, format) => `${(import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')}${BASE}/payroll.csv${qs({ from, to, format })}`,
+  payrollCsvUrl: (from, to, format) => `${API_ROOT}${BASE}/payroll.csv${qs({ from, to, format })}`,
   payrollRules: () => api(`${BASE}/payroll/rules`),
   savePayrollRules: (body) => api(`${BASE}/payroll/rules`, { method: 'PUT', body }),
   closePeriod: (periodStart) => api(`${BASE}/payroll/close`, { method: 'POST', body: { periodStart } }),

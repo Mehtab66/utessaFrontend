@@ -129,7 +129,7 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
     }
   }
 
-  const choice = (on) => `min-h-10 rounded-lg border px-3.5 text-[13px] font-semibold transition ${on ? 'border-brand-600 bg-brand-50 text-brand-900 shadow-[inset_0_0_0_1px_#1E8E94]' : 'border-mist-300 bg-white text-navy hover:border-mist-400'}`
+  const choice = (on) => `min-h-10 rounded-lg border px-3.5 text-[13px] font-semibold transition ${on ? 'border-brand-600 bg-brand-50 text-brand-900 shadow-[inset_0_0_0_1px_#03767E]' : 'border-mist-300 bg-white text-navy hover:border-mist-400'}`
   const review = [
     ['Patient', `${f.firstName} ${f.lastName}`],
     ['Date of birth', fmtDate(f.dateOfBirth)],

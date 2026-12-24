@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import dueClass from '../../shared/ui/dueClass'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
 import {
@@ -721,7 +722,7 @@ function ExistingCaller({ match, number, direction, line, elapsed, linkedNote, e
                 {match.openTasks.map((t) => (
                   <li key={t.id} className="flex items-center justify-between gap-2">
                     <span>{t.title}</span>
-                    <span className={`whitespace-nowrap text-[12.5px] ${t.overdue ? 'font-semibold text-danger-600' : 'text-mist-600'}`}>{fmtDateTime(t.dueAt)}</span>
+                    <span className={`whitespace-nowrap text-[12.5px] ${dueClass(t.dueAt, t.overdue, 'text-mist-600')}`}>{fmtDateTime(t.dueAt)}</span>
                   </li>
                 ))}
                 {match.openOpportunities.map((o) => (
@@ -779,7 +780,7 @@ function ExistingCaller({ match, number, direction, line, elapsed, linkedNote, e
                     type="button"
                     aria-pressed={reason === r}
                     onClick={() => setReason(r)}
-                    className={`min-h-11 rounded-lg border px-3 text-left text-[13px] font-semibold transition ${reason === r ? 'border-brand-600 bg-brand-50 text-brand-900 shadow-[inset_0_0_0_1px_#1E8E94]' : 'border-mist-300 bg-white text-navy hover:border-mist-400'}`}
+                    className={`min-h-11 rounded-lg border px-3 text-left text-[13px] font-semibold transition ${reason === r ? 'border-brand-600 bg-brand-50 text-brand-900 shadow-[inset_0_0_0_1px_#03767E]' : 'border-mist-300 bg-white text-navy hover:border-mist-400'}`}
                   >
                     {r}
                   </button>

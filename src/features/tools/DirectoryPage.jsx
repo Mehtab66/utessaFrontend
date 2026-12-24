@@ -10,9 +10,9 @@ import { tools } from './toolsApi'
 export const DIRECTORY_TYPES = [
   { value: 'LAB', label: 'Lab', tone: 'teal' },
   { value: 'PHARMACY', label: 'Pharmacy', tone: 'green' },
-  { value: 'HOSPITAL', label: 'Hospital', tone: 'red' },
+  { value: 'HOSPITAL', label: 'Hospital', tone: 'blue' },
   { value: 'IMAGING', label: 'Imaging center', tone: 'blue' },
-  { value: 'PAYER', label: 'Insurance / payer', tone: 'amber' },
+  { value: 'PAYER', label: 'Insurance / payer', tone: 'ink' },
   { value: 'SPECIALIST', label: 'Specialist office', tone: 'ink' },
   { value: 'HOME_HEALTH', label: 'Home health / hospice', tone: 'teal' },
   { value: 'DME', label: 'Medical equipment (DME)', tone: 'gray' },
@@ -23,7 +23,7 @@ export const DIRECTORY_TYPES = [
 const RECORD_TYPES = [
   { value: 'STAFF', label: 'Staff', tone: 'gray' },
   { value: 'PROVIDER', label: 'Provider', tone: 'ink' },
-  { value: 'VENDOR', label: 'Vendor', tone: 'amber' },
+  { value: 'VENDOR', label: 'Vendor', tone: 'teal' },
   { value: 'PARTNER', label: 'Referral partner', tone: 'blue' },
 ]
 const ALL_TYPES = [...DIRECTORY_TYPES, ...RECORD_TYPES]

@@ -4,7 +4,7 @@ import {
   Segmented, Toolbar, bulkResult, deleteAction, fmtDate, useToast,
 } from '../crm/ui'
 import { ops } from './opsApi'
-import { DueCell, HistoryList, dueCol, personName, personOptions, searchHit, today } from './opsShared'
+import { DueCell, HistoryList, dueCol, dueState, personName, personOptions, searchHit, today } from './opsShared'
 
 /** Small icon and one-line description for each column in the + list. */
 const PRIV_COLUMN_INFO = {
@@ -173,11 +173,10 @@ export default function HospitalPrivilegesPage() {
   // The record for one box: an active one first, otherwise the most recently applied
   const cell = (m, f) => rows.filter((r) => r.staffId === m.id && r.facilityId === f.id)
     .sort((a, b) => (ACTIVE.includes(b.status) - ACTIVE.includes(a.status)) || String(b.appliedOn || '').localeCompare(String(a.appliedOn || '')))[0]
-  const soon = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10)
   const dueRing = (r) => {
     if (!ACTIVE.includes(r.status) || !r.reappointDue) return ''
-    if (r.reappointDue < today()) return 'ring-[1.5px] ring-[#B42318]'
-    return r.reappointDue <= soon ? 'ring-[1.5px] ring-[#B54708]' : ''
+    const { tone } = dueState(r.reappointDue) // same colours as every other date: yellow within 90 days, red in the last 30
+    return tone === 'red' ? 'ring-[1.5px] ring-danger-600' : tone === 'amber' ? 'ring-[1.5px] ring-sun-500' : ''
   }
   const facList = facilities.filter((f) => searchHit(q, [f.name, f.facilityType, f.contact, f.notes, f.cycleMonths && `${f.cycleMonths} months`]))
 
@@ -299,8 +298,8 @@ export default function HospitalPrivilegesPage() {
           <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-mist-200 px-3 py-2 text-[12px] text-mist-600">
             <span>
               ✓ granted · T temporary · … in review · ✕ denied · – resigned ·{' '}
-              <span className="rounded-[5px] px-1 ring-[1.5px] ring-[#B54708]">amber</span> reappointment within 90 days ·{' '}
-              <span className="rounded-[5px] px-1 ring-[1.5px] ring-[#B42318]">red</span> past due · + request privileges
+              <span className="rounded-[5px] px-1 ring-[1.5px] ring-sun-500">yellow</span> reappointment within 90 days ·{' '}
+              <span className="rounded-[5px] px-1 ring-[1.5px] ring-danger-600">red</span> within 30 days or past due · + request privileges
             </span>
             {fFac === 'ALL' && hiddenFacilities.length > 0 && (
               <span>

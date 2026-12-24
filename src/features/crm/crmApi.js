@@ -1,3 +1,4 @@
+import { API_ROOT } from '../../shared/auth/practiceAddress'
 import { api } from '../../shared/api/client'
 
 /* ─── Query helper ─────────────────────────────────────────────────────── */
@@ -12,7 +13,6 @@ function qs(params = {}) {
 }
 
 const BASE = '/api/v1/crm'
-const API_ROOT = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 
 /** Multipart upload (the JSON client can't send files). */
 async function upload(path, form) {
@@ -228,7 +228,7 @@ export const LEAD_STATUSES = opt([
   ['ATTEMPTING_CONTACT', 'Attempting contact', 'amber'],
   ['CONTACTED', 'Contacted', 'teal'],
   ['QUALIFIED', 'Qualified', 'ink'],
-  ['APPOINTMENT_SCHEDULED', 'Appt scheduled', 'teal'],
+  ['APPOINTMENT_SCHEDULED', 'Appt scheduled', 'blue'],
   ['SHOWED', 'Showed', 'green'],
   ['CONVERTED', 'Converted', 'green'],
   ['NOT_QUALIFIED', 'Not qualified', 'gray'],
@@ -252,7 +252,7 @@ export const LIFECYCLES = opt([
 export const OPP_STAGES = opt([
   ['INQUIRY', 'Inquiry', 'blue'],
   ['QUALIFIED', 'Qualified', 'ink'],
-  ['CONSULT_SCHEDULED', 'Consult scheduled', 'teal'],
+  ['CONSULT_SCHEDULED', 'Consult scheduled', 'blue'],
   ['CONSULT_COMPLETED', 'Consult completed', 'teal'],
   ['TREATMENT_PRESENTED', 'Treatment presented', 'amber'],
   ['WON', 'Won', 'green'],
@@ -285,8 +285,8 @@ export const APPT_MODES = opt([
 
 export const REFERRAL_STATUSES = opt([
   ['DRAFT', 'Draft', 'gray'],
-  ['SENT', 'Sent', 'blue'],
-  ['DELIVERED', 'Delivered', 'blue'],
+  ['SENT', 'Sent', 'teal'],
+  ['DELIVERED', 'Delivered', 'teal'],
   ['FAX_FAILED', 'Fax failed', 'red'],
   ['RECEIVED', 'New', 'blue'],
   ['IN_REVIEW', 'In review', 'blue'],
@@ -296,11 +296,11 @@ export const REFERRAL_STATUSES = opt([
   ['AUTHORIZATION_PENDING', 'Waiting for authorization', 'amber'],
   ['CONTACTING_PATIENT', 'Contacting patient', 'amber'],
   ['UNREACHABLE', 'Could not reach patient', 'red'],
-  ['SCHEDULED', 'Scheduled', 'teal'],
+  ['SCHEDULED', 'Scheduled', 'blue'],
   ['NO_SHOW', 'No-show', 'red'],
   ['SEEN', 'Seen', 'teal'],
   ['REPORT_RECEIVED', 'Report received', 'amber'],
-  ['COMPLETED', 'Closed', 'green'],
+  ['COMPLETED', 'Closed', 'gray'],
   ['DECLINED', 'Declined', 'red'],
   ['CANCELLED', 'Cancelled', 'gray'],
 ])
@@ -329,7 +329,7 @@ export const ACTIVITY_TYPES = opt([
   ['SMS', 'Text message', 'blue'],
   ['EMAIL', 'Email', 'blue'],
   ['MEETING', 'Meeting / visit', 'ink'],
-  ['STATUS_CHANGE', 'Status change', 'amber'],
+  ['STATUS_CHANGE', 'Status change', 'gray'],
   ['SYSTEM', 'System', 'gray'],
 ])
 

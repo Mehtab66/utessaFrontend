@@ -8,17 +8,17 @@ import { useState } from 'react'
 
 // Stage families — validated categorical order (dataviz validate_palette: all checks pass, light mode)
 export const STAGE_GROUPS = [
-  { key: 'EARLY', label: 'Inquiry & qualified', color: '#575DAE', stages: ['INQUIRY', 'QUALIFIED'] },
-  { key: 'CONSULT', label: 'Consult', color: '#22A8AF', stages: ['CONSULT_SCHEDULED', 'CONSULT_COMPLETED'] },
-  { key: 'PRESENTED', label: 'Treatment presented', color: '#D69508', stages: ['TREATMENT_PRESENTED'] },
-  { key: 'WON', label: 'Won', color: '#12805C', stages: ['WON'] },
-  { key: 'LOST', label: 'Lost', color: '#C4321F', stages: ['LOST'] },
+  { key: 'EARLY', label: 'Inquiry & qualified', color: '#4A44B3', stages: ['INQUIRY', 'QUALIFIED'] },
+  { key: 'CONSULT', label: 'Consult', color: '#01929B', stages: ['CONSULT_SCHEDULED', 'CONSULT_COMPLETED'] },
+  { key: 'PRESENTED', label: 'Treatment presented', color: '#BF9002', stages: ['TREATMENT_PRESENTED'] },
+  { key: 'WON', label: 'Won', color: '#006D42', stages: ['WON'] },
+  { key: 'LOST', label: 'Lost', color: '#B50B15', stages: ['LOST'] },
 ]
 
 const INK = '#11143A'
-const MUTED = '#727799'
-const GRID = '#ECEEF6'
-const TEAL = '#1E8E94'
+const MUTED = '#555D88'
+const GRID = '#D7DBEC'
+const TEAL = '#03767E'
 
 function Tip({ tip }) {
   if (!tip) return null
@@ -89,7 +89,7 @@ export function TrendLines({ labels, series }) {
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Trend over time" onMouseLeave={() => setHover(null)}>
         {[0.33, 0.66, 1].map((t) => <line key={t} x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih * (1 - t)} y2={PAD.t + ih * (1 - t)} stroke={GRID} strokeDasharray="2 4" />)}
         <line x1={PAD.l} x2={W - PAD.r} y1={base} y2={base} stroke={GRID} />
-        {hover != null && <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={base} stroke="#C6CADF" strokeDasharray="3 3" />}
+        {hover != null && <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={base} stroke="#A1A9CB" strokeDasharray="3 3" />}
         {series.map((s) => (
           <g key={s.label}>
             <polyline points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
@@ -264,7 +264,7 @@ export function ActivityColumns({ buckets, unit = 'activities' }) {
           <div key={b.long} className="flex h-full min-w-0 flex-1 cursor-pointer items-end" onMouseEnter={() => setHover(i)}>
             <div
               className="w-full rounded-t-[3px] transition-colors"
-              style={{ height: b.value ? `${Math.max(4, (b.value / max) * 100)}%` : 2, background: b.value ? (hover === i ? '#155C62' : TEAL) : GRID }}
+              style={{ height: b.value ? `${Math.max(4, (b.value / max) * 100)}%` : 2, background: b.value ? (hover === i ? '#024C51' : TEAL) : GRID }}
             />
           </div>
         ))}
@@ -307,7 +307,7 @@ export function StackedBars({ columns, series }) {
           let acc = 0
           return (
             <g key={c.label}>
-              <rect x={cx - bw / 2 - 6} y={PAD.t} width={bw + 12} height={ih} rx="5" fill="#FAFBFE" />
+              <rect x={cx - bw / 2 - 6} y={PAD.t} width={bw + 12} height={ih} rx="5" fill="#F1F3FC" />
               {segs.map((ser, si) => {
                 const v = c.values[ser.key]
                 const y0 = y(acc)

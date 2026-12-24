@@ -206,7 +206,7 @@ export default function HomePage() {
       )}
 
       {error && (
-        <p className="mb-5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-semibold text-danger-500">{error}</p>
+        <p className="mb-5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-semibold text-danger-600">{error}</p>
       )}
 
       <div className="space-y-5">
@@ -308,7 +308,7 @@ export default function HomePage() {
                   return (
                     <li key={e.id} className="flex items-center gap-3 rounded-[5px] border border-mist-200 p-3">
                       <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-mist-50 leading-none">
-                        <span className="text-[12px] font-semibold text-danger-600">{d.toLocaleDateString([], { month: 'short' })}</span>
+                        <span className={`text-[12px] font-semibold ${d.toDateString() === new Date().toDateString() ? 'text-sun-600' : 'text-brand-600'}`}>{d.toLocaleDateString([], { month: 'short' })}</span>
                         <span className="text-[17px] font-bold text-ink-950">{d.getDate()}</span>
                       </span>
                       <span className="min-w-0">
@@ -360,7 +360,7 @@ export default function HomePage() {
               <div className="grid gap-2 sm:grid-cols-2">
                 {actions.map((a) => (
                   <Link key={a.label} to={a.to} className="group flex items-center gap-3 rounded-[5px] border border-mist-200 px-3 py-2.5 text-sm font-semibold text-ink-950 no-underline transition hover:border-brand-200 hover:bg-mist-25">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-brand-600/20 bg-white text-brand-700">
                       <Icon name={a.icon} className="h-4 w-4" />
                     </span>
                     <span className="flex-1">{a.label}</span>
@@ -402,7 +402,7 @@ export default function HomePage() {
             <div className="grid gap-3 md:grid-cols-3">
               {otherModules.map((m) => (
                 <Link key={m.id} to="/app/modules" className="flex items-start gap-3 rounded-[5px] border border-mist-200 p-4 no-underline transition hover:border-brand-200">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: `${m.accent}1F`, color: m.accent }}>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border bg-white" style={{ borderColor: `${m.accent}33`, color: m.accent }}>
                     <Icon name={m.icon} className="h-[18px] w-[18px]" />
                   </span>
                   <span>
@@ -489,7 +489,7 @@ function CalendarArt() {
     <div className="relative hidden min-h-[180px] overflow-hidden bg-brand-50 md:block">
       <div className="absolute right-0 top-5 w-[230px] rounded-l-xl bg-white p-3">
         <p className="m-0 flex items-center gap-1.5 text-[11px] font-semibold text-mist-600"><Icon name="calendar" className="h-3.5 w-3.5" /> This week</p>
-        {[['Mon', 'Team huddle', '#1E8E94'], ['Wed', 'HIPAA training', '#6D74C9'], ['Fri', 'Provider meeting', '#2E7FD9']].map(([day, label, color]) => (
+        {[['Mon', 'Team huddle', '#03767E'], ['Wed', 'HIPAA training', '#5C57D0'], ['Fri', 'Provider meeting', '#0E6EE6']].map(([day, label, color]) => (
           <div key={day} className="mt-2 flex items-center gap-2">
             <span className="w-7 text-[10px] font-semibold text-mist-500">{day}</span>
             <span className="flex-1 truncate rounded-md px-2 py-1 text-[10.5px] font-semibold" style={{ backgroundColor: `${color}1F`, color }}>{label}</span>

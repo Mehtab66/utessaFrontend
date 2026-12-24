@@ -104,7 +104,7 @@ function MeetingList({ title, rows, empty, onOpen, join = false }) {
                 <span className="w-[150px] shrink-0 text-[12.5px] text-mist-600">{fmtDay(start)}{m.allDay ? ' · all day' : ` · ${fmtTime(start)}`}</span>
                 <button type="button" onClick={() => onOpen(m.id)} className="min-w-0 flex-1 truncate text-left font-semibold text-navy hover:text-brand-700">{m.title || '(No title)'}</button>
                 <span className="hidden shrink-0 text-[12px] text-mist-500 sm:inline">{m.mine ? 'You organize' : m.organizerName}</span>
-                {m.aiNotesStatus && <Pill tone={m.aiNotesStatus === 'APPROVED' ? 'green' : m.aiNotesStatus === 'DRAFT' ? 'blue' : 'gray'}>{AI_NOTES_LABEL[m.aiNotesStatus]}</Pill>}
+                {m.aiNotesStatus && <Pill tone={m.aiNotesStatus === 'APPROVED' ? 'green' : m.aiNotesStatus === 'DRAFT' ? 'amber' : 'gray'}>{AI_NOTES_LABEL[m.aiNotesStatus]}</Pill>}
                 {join && link && (
                   <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 shrink-0 items-center rounded-[5px] border border-mist-300 bg-white px-3 text-[12.5px] font-semibold text-navy hover:bg-mist-50">Join {eventCallName(m)}</a>
                 )}

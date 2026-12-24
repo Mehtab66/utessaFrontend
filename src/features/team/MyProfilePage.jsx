@@ -218,7 +218,8 @@ function OverviewSection({ data, r, linked, account, go, roleName, sections }) {
   const { data: sec } = useAsync(() => myAccount.security(), [])
   const has = (id) => sections.some((s) => s.id === id)
   const creds = linked ? credentialRows(r).filter((c) => c.expiresOn) : []
-  const due = creds.filter((c) => ['amber', 'red'].includes(dueState(c.expiresOn).tone)).length
+  const dueTones = creds.map((c) => dueState(c.expiresOn).tone).filter((t) => t === 'amber' || t === 'red')
+  const due = dueTones.length
   const missing = linked ? missingDocs(data) : []
   return (
     <div className="grid gap-4 xl:grid-cols-2">
@@ -241,7 +242,7 @@ function OverviewSection({ data, r, linked, account, go, roleName, sections }) {
         <Card title="Licenses and credentials" actions={<Open to="credentials" go={go} />}>
           <DetailGrid items={[
             ['On file', creds.length],
-            ['Expiring soon or expired', due ? <Pill tone="amber">{due}</Pill> : 'None'],
+            ['Expiring soon or expired', due ? <Pill tone={dueTones.includes('red') ? 'red' : 'amber'}>{due}</Pill> : 'None'],
           ]}
           />
         </Card>

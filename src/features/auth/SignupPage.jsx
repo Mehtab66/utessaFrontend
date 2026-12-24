@@ -222,7 +222,7 @@ function SignupForm({ referral }) {
               : 'Start your 14-day free trial. No credit card required.'}
           </p>
           {referral && (referral.urgent || !referral.open) && (
-            <p role="status" style={{ margin: '0 0 16px', padding: '12px 14px', borderRadius: 5, background: '#FFF8E6', border: '1px solid #F3DFA8', color: '#6B4E00', fontSize: 14 }}>
+            <p role="status" style={{ margin: '0 0 16px', padding: '12px 14px', borderRadius: 5, background: 'var(--color-sun-50)', border: '1px solid var(--color-sun-100)', color: 'var(--color-sun-700)', fontSize: 14 }}>
               {referral.open ? `This referral is urgent.${referral.practicePhone ? ` You can also call the practice at ${formatPhone(referral.practicePhone)}.` : ''}` : referral.statusText}
             </p>
           )}
@@ -262,7 +262,7 @@ function SignupForm({ referral }) {
                   placeholder="Enter your work email"
                 />
               </div>
-              <div className="auth-field-status" style={referral ? { color: '#5A5F85' } : undefined}>{referral ? 'The referral was sent here.' : requiredFieldHint('email') || ''}</div>
+              <div className="auth-field-status" style={referral ? { color: '#424A73' } : undefined}>{referral ? 'The referral was sent here.' : requiredFieldHint('email') || ''}</div>
             </div>
           </div>
 
@@ -387,9 +387,9 @@ function SignupForm({ referral }) {
             : 'Try CRM, Operations, Marketing, Time Clock and Projects free for 14 days. HIPAA-ready with a signed BAA, and no credit card to start.'}</p>
           <ul className="auth-pills">
             <li><i style={{ background: '#5CE1E6' }} />Patient Access</li>
-            <li><i style={{ background: '#C9CDF2' }} />Operations</li>
+            <li><i style={{ background: '#AEB4F7' }} />Operations</li>
             <li><i style={{ background: '#FFD23F' }} />Marketing</li>
-            <li><i style={{ background: '#3BC4CA' }} />Time Clock</li>
+            <li><i style={{ background: '#07ADB8' }} />Time Clock</li>
             <li><i style={{ background: '#8FB0EE' }} />Projects</li>
           </ul>
         </div>
@@ -424,7 +424,7 @@ function SignupForm({ referral }) {
           justify-content: space-between;
           gap: 12px;
           font-size: 14px;
-          color: #5A5F85;
+          color: #424A73;
         }
         .auth-topbar a {
           color: #1B1F4B;
@@ -452,7 +452,7 @@ function SignupForm({ referral }) {
           margin: 0 0 30px;
           font-size: 15.5px;
           line-height: 1.55;
-          color: #5A5F85;
+          color: #424A73;
         }
         @media (max-width: 560px) {
           .auth-grid-2 { grid-template-columns: 1fr; }
@@ -488,7 +488,7 @@ function SignupForm({ referral }) {
           transform: translateY(-50%);
           width: 19px;
           height: 19px;
-          color: #727799;
+          color: #555D88;
           pointer-events: none;
         }
         .auth-icon-field input,
@@ -496,9 +496,9 @@ function SignupForm({ referral }) {
           width: 100%;
           height: 52px;
           padding: 0 14px 0 46px;
-          border: 1px solid #DCE8FA;
+          border: 1px solid #B0D0FF;
           border-radius: 5px;
-          background: #EEF4FD;
+          background: #EAF1FF;
           color: #11143A;
           font-family: var(--font-sans);
           font-size: 15px;
@@ -507,7 +507,7 @@ function SignupForm({ referral }) {
           transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
         }
         .auth-icon-field input::placeholder {
-          color: #9DA2C0;
+          color: #757DA7;
           font-family: var(--font-sans);
           font-size: 15px;
           font-weight: 400;
@@ -520,7 +520,7 @@ function SignupForm({ referral }) {
           transform: translateY(-50%);
           border: none;
           background: transparent;
-          color: #5A5F85;
+          color: #424A73;
           font-family: var(--font-sans);
           font-size: 12.5px;
           font-weight: 400;
@@ -539,7 +539,7 @@ function SignupForm({ referral }) {
           font-family: var(--font-sans);
           font-size: 14px;
           line-height: 1.5;
-          color: #5A5F85;
+          color: #424A73;
         }
         .auth-checks input {
           width: 18px;
@@ -562,15 +562,15 @@ function SignupForm({ referral }) {
           font-size: 12.25px;
           font-weight: 400;
           line-height: 1.3;
-          color: #C4321F;
+          color: #B50B15;
         }
         .auth-field-status-error {
-          color: #C4321F;
+          color: #B50B15;
         }
         .auth-error {
           min-height: 22px;
           margin: 10px 0 0;
-          color: #C4321F;
+          color: #B50B15;
           font-family: var(--font-sans);
           font-size: 13.5px;
           font-weight: 400;
@@ -665,7 +665,7 @@ function SignupForm({ referral }) {
           white-space: nowrap;
         }
         .auth-visual-copy h2 span + span {
-          color: #1E8E94;
+          color: #03767E;
         }
         .auth-visual-copy h2::after {
           content: '';
@@ -674,7 +674,7 @@ function SignupForm({ referral }) {
           height: 4px;
           margin: 20px 0 18px;
           border-radius: 2px;
-          background: linear-gradient(90deg, #1E8E94, #3BC4CA);
+          background: linear-gradient(90deg, #03767E, #07ADB8);
         }
         .auth-visual-copy p {
           margin: 0;
@@ -743,9 +743,9 @@ function SignupForm({ referral }) {
           gap: 6px;
           margin-top: 10px;
           padding: 8px 10px;
-          border: 1px solid #EAECFC;
+          border: 1px solid #CCD1FD;
           border-radius: 5px;
-          background: #FAFBFE;
+          background: #F1F3FC;
           min-height: 118px;
         }
         .auth-password-rule {
@@ -753,10 +753,10 @@ function SignupForm({ referral }) {
           align-items: center;
           gap: 8px;
           font-size: 12.5px;
-          color: #727799;
+          color: #555D88;
         }
         .auth-password-rule.is-valid {
-          color: #12805C;
+          color: #006D42;
         }
         .auth-password-dot {
           width: 7px;
@@ -765,7 +765,7 @@ function SignupForm({ referral }) {
           background: currentColor;
         }
         .auth-password-rule.is-valid .auth-password-dot {
-          background: #12805C;
+          background: #006D42;
         }
         .auth-label-with-icon {
           display: inline-flex;
@@ -799,7 +799,7 @@ function SignupForm({ referral }) {
           margin: 0;
           border: none;
           background: transparent;
-          color: #727799;
+          color: #555D88;
           cursor: help;
           vertical-align: middle;
           transform: translateY(1px);

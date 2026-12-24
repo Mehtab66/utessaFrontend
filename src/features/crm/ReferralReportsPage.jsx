@@ -196,7 +196,7 @@ function Lost({ rows: all }) {
           empty={all.length ? 'No patients match.' : 'No lost patients in this time.'}
           columns={[
             { key: 'patientName', label: 'Patient', render: (r) => <AppLink to={`/app/crm/referrals/${r.id}`} className="font-semibold text-brand-700">{r.patientName}</AppLink> },
-            { key: 'open', label: 'Result', nowrap: true, render: (r) => <Pill tone={r.open ? 'amber' : 'gray'}>{r.open ? 'Can still be saved' : 'Lost'}</Pill> },
+            { key: 'open', label: 'Result', nowrap: true, render: (r) => <Pill tone={r.open ? 'amber' : 'red'}>{r.open ? 'Can still be saved' : 'Lost'}</Pill> },
             { key: 'reason', label: 'Reason' },
             { key: 'office', label: 'Office', render: (r) => `${r.direction === 'OUTBOUND' ? 'To' : 'From'} ${r.office}` },
             { key: 'service', label: 'Service' },

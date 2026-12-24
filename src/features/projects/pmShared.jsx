@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import dueClass from '../../shared/ui/dueClass'
 import Icon from '../../shared/ui/Icon'
 import Select from '../../shared/ui/Select'
 import { ops } from '../operations/opsApi'
@@ -35,10 +36,10 @@ export function StatFlag({ small = false }) {
   )
 }
 
-/** Due date, red when the task is late. */
+/** Due date: red when the task is late, yellow when it is due today. */
 export function DueText({ task, empty = '—' }) {
   if (!task.dueDate) return <span className="text-mist-500">{empty}</span>
-  return <span className={task.overdue ? 'font-semibold text-danger-600' : 'text-ink-950'}>{fmtDate(task.dueDate)}</span>
+  return <span className={dueClass(task.done ? null : task.dueDate, task.overdue, 'text-ink-950')}>{fmtDate(task.dueDate)}</span>
 }
 
 /** "3 of 8" with a thin bar. */
@@ -946,7 +947,7 @@ export function TaskPanel({ open, taskId, create, meta, members, projects = [], 
               </div>
             )}
             {!isNew && task?.slaDueAt && (
-              <div className={`rounded-[5px] border px-3 py-2 text-[13px] ${task.slaBreached ? 'border-danger-200 bg-danger-50 text-danger-700' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+              <div className={`rounded-[5px] border px-3 py-2 text-[13px] ${task.slaBreached ? 'border-danger-200 bg-danger-50 text-danger-700' : 'border-sun-200 bg-sun-50 text-sun-700'}`}>
                 {task.slaBreached ? 'SLA breached' : 'SLA due'} · {new Date(task.slaDueAt).toLocaleString()}
                 {task.escalated ? ' · Escalated' : ''}
               </div>

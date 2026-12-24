@@ -42,7 +42,7 @@ const COLUMNS = [
   },
   {
     key: 'handlesPhi', label: 'PHI', type: 'status', tab: 'more', desc: 'Handles patient health information', nowrap: true,
-    csv: (r) => yesNo(r.handlesPhi), render: (r) => yesNo(r.handlesPhi), tone: (r) => (r.handlesPhi ? 'red' : null),
+    csv: (r) => yesNo(r.handlesPhi), render: (r) => yesNo(r.handlesPhi), tone: (r) => (r.handlesPhi ? 'amber' : null),
   },
   {
     key: 'baaStatus', label: 'BAA', type: 'status', tab: 'more', desc: 'Business associate agreement', nowrap: true,
@@ -50,7 +50,7 @@ const COLUMNS = [
   },
   dateCol('baaSignedOn', 'BAA signed', 'Date the BAA was signed', { tab: 'more' }),
   dateCol('contractStart', 'Contract start', 'First day of the contract', { tab: 'more' }),
-  dueCol('contractEnd', 'Contract end', 'Turns amber 60 days before it ends, red when ended', { tab: 'more' }),
+  dueCol('contractEnd', 'Contract end', 'Turns yellow 60 days before it ends, red in the last 30 days', { tab: 'more' }),
   { key: 'autoRenews', label: 'Auto-renews', type: 'status', tab: 'more', desc: 'Contract renews by itself', csv: (r) => yesNo(r.autoRenews), render: (r) => yesNo(r.autoRenews) },
   textCol('cancellationNoticeDays', 'Notice days', 'Days of notice to cancel', { type: 'number', tab: 'more' }),
   { key: 'monthlyCost', label: 'Monthly', type: 'number', tab: 'more', desc: 'Monthly cost', nowrap: true, csv: (r) => r.monthlyCost ?? '', render: (r) => money(r.monthlyCost) },
