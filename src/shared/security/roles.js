@@ -650,5 +650,5 @@ export function serviceAllowed(enabledServices, perm) {
  * Modules shown but not clickable for now ("Coming soon"). Their pages, data and logic are unchanged;
  * remove an id from this list to turn the module back on.
  */
-export const PAUSED_MODULES = []
+export const PAUSED_MODULES = ['mkt']
 export const isModulePaused = (moduleId) => PAUSED_MODULES.includes(moduleId)

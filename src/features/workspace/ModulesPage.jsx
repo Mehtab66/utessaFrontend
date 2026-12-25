@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
 import { useAuth } from '../../shared/auth/AuthContext'
-import { MODULES, WORKSPACE_NAV, canManageModules, enabledModuleIds } from '../../shared/security/roles'
+import { MODULES, WORKSPACE_NAV, canManageModules, enabledModuleIds, isModulePaused } from '../../shared/security/roles'
 import { Alert, Button, Modal, useToast } from '../crm/ui'
 import { Hero } from './kit'
 import { workspace } from './workspaceApi'
@@ -104,7 +104,8 @@ export default function ModulesPage() {
                 </ul>
                 <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-mist-100 pt-4">
                   {blocked && m.id !== 'pm' && <Button variant="secondary" size="sm" onClick={() => navigate('/app/billing')}>Open Billing</Button>}
-                  {on && !blocked && <Button variant="secondary" size="sm" onClick={() => navigate(m.home)}>Open {m.name} <Icon name="arrowRight" className="h-3.5 w-3.5" /></Button>}
+                  {on && !blocked && isModulePaused(m.id) && <Button variant="secondary" size="sm" disabled>Coming soon</Button>}
+                  {on && !blocked && !isModulePaused(m.id) && <Button variant="secondary" size="sm" onClick={() => navigate(m.home)}>Open {m.name} <Icon name="arrowRight" className="h-3.5 w-3.5" /></Button>}
                   {canManage && (on ? (
                     <Button variant="ghost" size="sm" className="ml-auto !text-danger-600" onClick={() => setPending({ module: m, turnOn: false })} disabled={enabled.length <= 1} title={enabled.length <= 1 ? 'Keep at least one module on' : undefined}>
                       Remove

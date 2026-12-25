@@ -4,6 +4,7 @@ import { useAuth } from '../../shared/auth/AuthContext'
 import { permissionsFor } from '../../shared/security/roles'
 import { EHR_PROVIDERS, PHONE_PROVIDERS, crm } from './crmApi'
 import { Alert, Button, Card, Field, FormModal, INPUT, Loading, Modal, PageHeader, Pill, fmtDateTime, formatPhone, useAsync, useToast } from './ui'
+import AvailitySetupGuide from './AvailitySetupGuide'
 import { useRingCentralPhone } from './RingCentralPhone'
 
 const STATUS = {
@@ -228,6 +229,7 @@ function InsuranceChecksCard({ canEdit, toast }) {
 /** The practice's own Availity account. Availity bills the practice for its checks. */
 function AvailityAccount({ account: a, canEdit, onChanged }) {
   const [open, setOpen] = useState(false)
+  const [guide, setGuide] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -276,13 +278,13 @@ function AvailityAccount({ account: a, canEdit, onChanged }) {
                 : 'Not connected. Connect it to check insurance. Availity bills your practice for the checks.'}
           </p>
         </div>
-        {canEdit && (
-          <div className="flex gap-2">
-            {a.connected && <Button variant="danger" onClick={() => { setProblem(''); setRemoving(true) }}>Disconnect</Button>}
-            <Button variant={a.connected ? 'secondary' : 'primary'} onClick={() => setOpen(true)}>{a.connected ? 'Change' : 'Connect Availity'}</Button>
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={() => setGuide(true)}>Setup steps</Button>
+          {canEdit && a.connected && <Button variant="danger" onClick={() => { setProblem(''); setRemoving(true) }}>Disconnect</Button>}
+          {canEdit && <Button variant={a.connected ? 'secondary' : 'primary'} onClick={() => setOpen(true)}>{a.connected ? 'Change' : 'Connect Availity'}</Button>}
+        </div>
       </div>
+      <AvailitySetupGuide open={guide} onClose={() => setGuide(false)} onConnect={canEdit && !a.connected ? () => { setGuide(false); setOpen(true) } : null} />
       {a.problem && <p className="m-0 mt-2 text-[13px] font-semibold text-warn">{a.problem}</p>}
       <FormModal
         open={open}

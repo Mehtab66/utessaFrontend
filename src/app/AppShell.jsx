@@ -533,22 +533,24 @@ export default function AppShell() {
 
   /* Welcome tour — waits for any builder animation, then shows the signup tour once, or the
      module tour the first time this user opens a module. */
+  // A paused module is left out and not marked as seen, so its tour still shows once it is back.
+  const tourIds = useMemo(() => enabledIds.filter((id) => !isModulePaused(id)), [enabledIds])
   const tourProgressKey = user?.userId ? `utessa.tourProgress.${user.userId}` : null
-  const tourModule = activeMeta?.module && enabledIds.includes(activeMeta.module) ? activeMeta.module : null
+  const tourModule = activeMeta?.module && tourIds.includes(activeMeta.module) ? activeMeta.module : null
   const loaderBusy = welcomeLoader || Boolean(addLoader)
   // A new office that came for a referral reads it first; the tour starts on the next page
   const openingReferral = location.pathname.startsWith('/app/crm/referrals/shared/')
   useEffect(() => {
     if (!user?.userId || user?.superAdmin || !user?.onboardingDone || loaderBusy || tour || openingReferral) return
-    if (signupTour) { setSignupTour(false); setTour({ scope: 'full', modules: enabledIds }); return }
+    if (signupTour) { setSignupTour(false); setTour({ scope: 'full', modules: tourIds }); return }
     // A tour left half-way (browser closed) picks up where it stopped.
     const saved = savedTourProgress(tourProgressKey)
-    const savedMods = (saved?.modules || []).filter((m) => enabledIds.includes(m))
+    const savedMods = (saved?.modules || []).filter((m) => tourIds.includes(m))
     if (savedMods.length && !(saved.scope === 'full' ? toursSeen.has('welcome') : savedMods.every((m) => toursSeen.has(m)))) {
       setTour({ scope: saved.scope, modules: saved.modules }); return
     }
     if (tourModule && !toursSeen.has(tourModule)) setTour({ scope: 'module', modules: [tourModule] })
-  }, [user?.userId, user?.superAdmin, user?.onboardingDone, loaderBusy, tour, openingReferral, signupTour, tourModule, toursSeen, enabledIds, tourProgressKey])
+  }, [user?.userId, user?.superAdmin, user?.onboardingDone, loaderBusy, tour, openingReferral, signupTour, tourModule, toursSeen, tourIds, tourProgressKey])
   const markToursSeen = useCallback((ids) => {
     setToursSeen((prev) => new Set([...prev, ...ids]))
     saveToursSeen(ids).catch(() => { /* not saved: the tour may show once more, that's fine */ })
@@ -902,7 +904,7 @@ export default function AppShell() {
                     canBilling && { label: 'Billing', icon: 'creditCard', to: '/app/billing' },
                     perms.has('settings') && { label: 'Automations', icon: 'refresh', to: '/app/automations' },
                     perms.has('setup') && { label: 'Settings', icon: 'settings', to: '/app/setup' },
-                    { label: 'Take the tour', icon: 'sparkles', action: () => setTour({ scope: 'full', modules: enabledIds }) },
+                    { label: 'Take the tour', icon: 'sparkles', action: () => setTour({ scope: 'full', modules: tourIds }) },
                   ].filter(Boolean).map(item => (
                     <li key={item.label} className="px-1.5">
                       <button type="button" role="menuitem" onClick={() => { setProfileOpen(false); if (item.action) item.action(); else navigate(item.to) }} className="menu-item">
