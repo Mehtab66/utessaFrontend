@@ -495,7 +495,7 @@ export const DOC_CATALOG = [
   ['Licenses and certifications', ['License copy', 'License primary-source verification printout', 'Board certificate', 'DEA certificate', 'Life support card (BLS / ACLS / PALS)', 'Specialty or registry certificate']],
   ['Credentialing file', ['Curriculum vitae (CV)', 'Work history and gap explanation', 'Peer references', 'CAQH attestation', 'NPDB query result', 'Malpractice certificate of insurance (COI)', 'Malpractice claims history / loss runs', 'Credentialing attestation and release']],
   ['Hospital privileges', ['Privileges application', 'Hospital privileges letter', 'Delineation of privileges (signed)', 'FPPE / OPPE report', 'Case logs / procedure volume', 'Reappointment application']],
-  ['Payer enrollment', ['Payer application', 'Payer approval / welcome letter', 'Payer participation agreement', 'CMS-855I / CMS-855R', 'W-9']],
+  ['Payer enrollment', ['Payer application', 'Payer approval / welcome letter', 'Payer participation agreement', 'CMS-855I', 'W-9']],
   ['Health and safety', ['Immunization record', 'TB screening', 'Hepatitis B vaccine or declination', 'Influenza vaccine', 'Respirator fit test']],
   ['Training', ['HIPAA training certificate', 'OSHA / bloodborne pathogens training', 'Compliance training certificate', 'Other training certificate']],
   ['Other', ['Other document']],
@@ -508,18 +508,8 @@ export const EXPIRING_DOCS = new Set([
   'OSHA / bloodborne pathogens training', 'Compliance training certificate', 'Other training certificate',
 ])
 
-const CLINICAL = /clinical|nurs|medical assist|\brn\b|lpn|lvn|tech|provider|physician|therap/i
-
-/** Documents every person should have on file, by role. */
-export function requiredDocs(m) {
-  const r = ['Government photo ID (driver license or passport)', 'I-9 employment eligibility verification', 'W-4 tax withholding', 'Employment contract', 'Confidentiality agreement', 'Background check result', 'HIPAA training certificate']
-  const clinical = m.provider || CLINICAL.test(`${m.category || ''} ${m.designation || ''} ${m.jobTitle || ''}`)
-  if (clinical) r.push('Immunization record', 'TB screening', 'Hepatitis B vaccine or declination', 'Life support card (BLS / ACLS / PALS)')
-  if (m.licenseNumber || m.provider) r.push('License copy')
-  if (m.provider) r.push('Curriculum vitae (CV)', 'Professional school diploma (MD, DO, NP, PA)', 'Work history and gap explanation', 'Peer references', 'NPDB query result', 'Malpractice certificate of insurance (COI)', 'Credentialing attestation and release', 'CAQH attestation')
-  if (m.deaNumber) r.push('DEA certificate')
-  return r
-}
+/** Documents this person should have on file. The server decides, so every page and the readiness score use one list. */
+export const requiredDocs = (m) => m?.requiredDocuments || []
 
 export function categoryOf(docType) {
   const hit = DOC_CATALOG.find(([, types]) => types.includes(docType))

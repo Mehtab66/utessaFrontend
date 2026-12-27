@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import Icon from '../../shared/ui/Icon'
+import BillingCheck from './BillingCheck'
 import { COMMON_PAYERS, LANGUAGES, POLICY_HOLDERS, crm } from './crmApi'
-import { Button, Field, Loading, Modal, fmtDate, fmtDateTime, useCrmRefs } from './ui'
+import { Button, Field, Loading, Modal, dayOf, fmtDate, fmtDateTime, useCrmRefs } from './ui'
 
 const STEPS = ['Patient', 'Insurance', 'Appointment', 'Review']
 const VISIT_TYPES = [
@@ -44,7 +45,7 @@ function blank(initial, number) {
   return {
     firstName: initial?.first || '', lastName: initial?.last || '', dateOfBirth: initial?.dob || '', gender: '', preferredLanguage: 'English',
     phone: number || '', email: '', street: '', city: '', state: '', zip: '', referredBy: '', referralPartnerId: '',
-    coverageType: 'INSURANCE', insurancePayer: '', insuranceMemberId: '', insuranceGroup: '', policyHolder: 'Patient',
+    coverageType: 'INSURANCE', insurancePayer: '', otherPayer: '', insuranceMemberId: '', insuranceGroup: '', policyHolder: 'Patient',
     reasonForVisit: '', visit: VISIT_TYPES[0].value, providerName: '', location: '', from: tomorrow.toISOString().slice(0, 10),
     startsAt: '', smsConsent: true,
   }
@@ -56,10 +57,13 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [providers, setProviders] = useState([])
+  const [payers, setPayers] = useState(COMMON_PAYERS)
   const [openings, setOpenings] = useState(null)
   const { partners } = useCrmRefs()
   const set = (k) => (v) => setF((prev) => ({ ...prev, [k]: v }))
   const [type, duration] = f.visit.split('|')
+  // "Other" is only a way to type the name
+  const payer = f.insurancePayer === 'Other' ? f.otherPayer.trim() : f.insurancePayer
 
   useEffect(() => {
     if (!open) return
@@ -67,6 +71,7 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
     setError('')
     setF(blank(initial, number))
     crm.providers().then(setProviders).catch(() => setProviders([]))
+    crm.payerNames().then((own) => setPayers(own.length ? [...own.filter((n) => n !== 'Other'), 'Other'] : COMMON_PAYERS)).catch(() => setPayers(COMMON_PAYERS))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
@@ -88,8 +93,8 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
       if (!f.dateOfBirth) return 'Date of birth is required.'
       if (f.phone.replace(/\D/g, '').length < 10) return 'Enter a 10-digit mobile number.'
     }
-    if (i === 1 && f.coverageType === 'INSURANCE' && (!f.insurancePayer || !f.insuranceMemberId.trim())) {
-      return 'Choose the insurance plan and enter the member ID, or switch to self-pay.'
+    if (i === 1 && f.coverageType === 'INSURANCE' && (!payer || !f.insuranceMemberId.trim())) {
+      return 'Choose the insurance company and enter the member ID, or switch to self-pay.'
     }
     if (i === 2) {
       if (!f.reasonForVisit.trim()) return 'Reason for visit is required.'
@@ -113,7 +118,7 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
         gender: f.gender || null, preferredLanguage: f.preferredLanguage || null, email: f.email || null,
         street: f.street || null, city: f.city || null, state: f.state || null, zip: f.zip || null,
         referredBy: f.referredBy || null, referralPartnerId: f.referralPartnerId || null,
-        coverageType: f.coverageType, insurancePayer: f.coverageType === 'INSURANCE' ? f.insurancePayer : null,
+        coverageType: f.coverageType, insurancePayer: f.coverageType === 'INSURANCE' ? payer : null,
         insuranceMemberId: f.coverageType === 'INSURANCE' ? f.insuranceMemberId : null,
         insuranceGroup: f.coverageType === 'INSURANCE' ? f.insuranceGroup || null : null,
         policyHolder: f.coverageType === 'INSURANCE' ? f.policyHolder : null,
@@ -129,12 +134,16 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
     }
   }
 
+  const billing = {
+    insurancePayer: f.coverageType === 'INSURANCE' ? payer || null : null, appointmentType: type, providerName: f.providerName || null,
+    visitOn: dayOf(f.startsAt) || f.from, location: f.location || null,
+  }
   const choice = (on) => `min-h-10 rounded-lg border px-3.5 text-[13px] font-semibold transition ${on ? 'border-brand-600 bg-brand-50 text-brand-900 shadow-[inset_0_0_0_1px_#03767E]' : 'border-mist-300 bg-white text-navy hover:border-mist-400'}`
   const review = [
     ['Patient', `${f.firstName} ${f.lastName}`],
     ['Date of birth', fmtDate(f.dateOfBirth)],
     ['Mobile', f.phone],
-    ['Coverage', f.coverageType === 'SELF_PAY' ? 'Self-pay' : `${f.insurancePayer} · ${f.insuranceMemberId}`],
+    ['Coverage', f.coverageType === 'SELF_PAY' ? 'Self-pay' : `${payer} · ${f.insuranceMemberId}`],
     ['Appointment', f.startsAt ? fmtDateTime(f.startsAt) : '—'],
     ['Visit', `${VISIT_TYPES.find((v) => v.value === f.visit)?.label}${f.providerName ? ` · ${f.providerName}` : ''}${f.location ? ` · ${f.location}` : ''}`],
     ['Reason', f.reasonForVisit],
@@ -200,7 +209,8 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
           {f.coverageType === 'INSURANCE' ? (
             <>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field field={{ name: 'pay', label: 'Insurance plan *', type: 'select', options: COMMON_PAYERS, emptyLabel: 'Choose…' }} value={f.insurancePayer} onChange={set('insurancePayer')} />
+                <Field field={{ name: 'pay', label: 'Insurance company *', type: 'select', options: payers, emptyLabel: 'Choose…' }} value={f.insurancePayer} onChange={set('insurancePayer')} />
+                {f.insurancePayer === 'Other' && <Field field={{ name: 'opay', label: 'Name on the insurance card *', placeholder: 'e.g. Oscar Health' }} value={f.otherPayer} onChange={set('otherPayer')} />}
                 <Field field={{ name: 'mid', label: 'Member ID *' }} value={f.insuranceMemberId} onChange={set('insuranceMemberId')} />
                 <Field field={{ name: 'grp', label: 'Group number' }} value={f.insuranceGroup} onChange={set('insuranceGroup')} />
                 <Field field={{ name: 'sub', label: 'Policy holder', type: 'select', options: POLICY_HOLDERS, noEmpty: true }} value={f.policyHolder} onChange={set('policyHolder')} />
@@ -238,6 +248,7 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
             </div>
             <div className="sm:col-span-2"><Field field={{ name: 'loc', label: 'Location', placeholder: 'e.g. Main office' }} value={f.location} onChange={set('location')} /></div>
           </div>
+          <BillingCheck className="mt-4" visit={billing} onPick={(name) => setF((p) => ({ ...p, providerName: name, startsAt: '' }))} />
           <div className="mt-4 flex flex-wrap items-end gap-3">
             <div className="w-56"><Field field={{ name: 'from', label: 'Show openings from', type: 'date', min: new Date().toISOString().slice(0, 10) }} value={f.from} onChange={(v) => setF((p) => ({ ...p, from: v, startsAt: '' }))} /></div>
             <span className="pb-2.5 text-[12.5px] text-mist-600">Next 3 clinic days · {f.providerName || 'any provider'} · {duration} min</span>
@@ -275,6 +286,7 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
               </div>
             ))}
           </div>
+          <BillingCheck className="mt-3" visit={billing} />
           <div className="mt-3 rounded-[5px] border border-mist-200 px-3.5 py-3">
             <p className="m-0 text-[12px] font-semibold text-mist-600">Call notes moving to the profile</p>
             <p className="m-0 mt-1 whitespace-pre-line text-[13.5px] text-navy">{callNotes || 'No notes typed.'}</p>

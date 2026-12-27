@@ -19,13 +19,13 @@ import { RingCentralPhoneProvider } from '../features/crm/RingCentralPhone'
 import { ModuleSidebarCard, ModuleTopRow, SaveShortcutButton, TrialCard, sidebarOrder, useModuleModel, useSidebarCollapse } from './ModuleNav'
 import { LogoCRM, LogoMarketing, LogoOps, LogoProjects, LogoTimeClock } from '../shared/ui/ModuleLogos'
 import WelcomeTour, { saveToursSeen, savedTourProgress, takeLegacyToursSeen } from '../features/onboarding/WelcomeTour'
-import DashboardLoader from './DashboardLoader'
+import WelcomeAnimation from './WelcomeAnimation'
 import { AssistantButton, AssistantPanel } from '../features/assistant/AssistantPanel'
 import { tools as toolsApi } from '../features/tools/toolsApi'
 import { myAccount, useMyAccount } from '../features/team/teamApi'
 import { MAIL_CHANGED, mailApi } from '../features/dashboard/mailApi'
 
-/* The first-dashboard loader plays once per user, right after signup. */
+/* The sign-up animation plays once per user, right after signup. */
 const welcomeSeenKey = (userId) => `utessa.welcomeLoaderSeen.${userId || 'me'}`
 
 /* ─── Icons ─────────────────────────────────────────────────────────────── */
@@ -176,7 +176,7 @@ export default function AppShell() {
     if (!location.state?.firstDashboard) return false
     try { return !localStorage.getItem(welcomeSeenKey(user?.userId)) } catch { return true }
   })
-  /* Guided tour: every module page by page right after signup (once the builder is done), and
+  /* Guided tour: every module page by page right after signup (once the sign-up animation is done), and
      just one module's pages the first time someone opens that module. */
   const [signupTour, setSignupTour] = useState(() => Boolean(location.state?.firstDashboard))
   const [tour, setTour] = useState(null)
@@ -483,9 +483,10 @@ export default function AppShell() {
   const readPmAlert = (id) => { projectsApi.readAlert(id).then(setPmAlerts).catch(() => {}) }
   const readAllPmAlerts = () => { projectsApi.readAllAlerts().then(setPmAlerts).catch(() => {}) }
 
-  /* A module added later (Apps & modules, Practice setup): replay the builder for just the
+  /* A module added later (Apps & modules, Practice setup): play the short logo animation for just the
      new modules, over whatever page the user is on, then return them to it. */
   const [addLoader, setAddLoader] = useState(null)
+  const [pageEl, setPageEl] = useState(null)
   const knownModules = useRef(null)
   const enabledKey = enabledIds.join(',')
   useEffect(() => {
@@ -495,7 +496,7 @@ export default function AppShell() {
     knownModules.current = { userId: user.userId, ids }
     if (!prev || prev.userId !== user.userId) return
     const added = ids.filter((id) => !prev.ids.includes(id))
-    if (added.length) setAddLoader({ modules: added, existing: prev.ids.filter((id) => ids.includes(id)) })
+    if (added.length) setAddLoader(added)
   }, [enabledKey, user?.userId, user?.onboardingDone, user?.superAdmin])
   const finishAddLoader = useCallback(() => setAddLoader(null), [])
   /* Rail shows Home + only the modules this practice picked (and the role can open) */
@@ -683,10 +684,18 @@ export default function AppShell() {
     /* RingCentral browser phone: calls ring anywhere in the app for CRM users */
     <RingCentralPhoneProvider enabled={canSearchCrm && !user?.referralsOnly}>
     {/* Page shell — gray canvas */}
-    <div className="flex h-screen flex-col overflow-hidden bg-canvas text-ink-950">
-      {welcomeLoader && <DashboardLoader modules={enabledIds} onDone={finishWelcomeLoader} />}
+    <div ref={setPageEl} className="flex h-screen flex-col overflow-hidden bg-canvas text-ink-950">
+      {welcomeLoader && (
+        <WelcomeAnimation
+          modules={enabledIds}
+          practice={user.organizationName}
+          person={user.role === 'OWNER' ? `${user.fullName || 'You'}, practice owner` : user.fullName}
+          page={pageEl}
+          onDone={finishWelcomeLoader}
+        />
+      )}
       {!welcomeLoader && addLoader && (
-        <DashboardLoader key={addLoader.modules.join(',')} mode="add" modules={addLoader.modules} existing={addLoader.existing} onDone={finishAddLoader} />
+        <WelcomeAnimation key={addLoader.join(',')} mode="add" modules={addLoader} practice={user.organizationName} page={pageEl} onDone={finishAddLoader} />
       )}
       {tour && (
         <WelcomeTour

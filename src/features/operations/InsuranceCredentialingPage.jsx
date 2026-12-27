@@ -1,16 +1,25 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Alert, Button, ConfirmModal, DataTable, Field, FilterSelect, FormModal, Modal, PageHeader, Pill, SearchInput,
   Segmented, Toolbar, bulkResult, deleteAction, fmtDate, useToast,
 } from '../crm/ui'
 import { ops } from './opsApi'
-import { DueCell, HistoryList, personName, personOptions, searchHit, today } from './opsShared'
+import { downloadCsv } from '../crm/spreadsheet'
+import PayerNames from './PayerNames'
+import PrepareApplication from './PrepareApplication'
+import { useAuth } from '../../shared/auth/AuthContext'
+import { accessServices, isModuleEnabled } from '../../shared/security/roles'
+import { US_STATES } from '../../shared/usStates'
+import { DueCell, HistoryList, LinkButton, personName, personOptions, searchHit, today } from './opsShared'
 
 /** Small icon and one-line description for each column in the + list. */
 const ENROLL_COLUMN_INFO = {
   provider: ['person', 'Provider being enrolled'],
   payer: ['text', 'Insurance payer'],
   status: ['status', 'Where the enrollment is now'],
+  waitingVisits: ['number', 'Booked visits that need this approval'],
+  firstVisit: ['date', 'Day of the first booked visit that needs it'],
   submittedOn: ['date', 'Date the application was sent'],
   followUpOn: ['date', 'Next follow-up, red when overdue'],
   effectiveOn: ['date', 'Date the provider can bill the payer'],
@@ -31,18 +40,34 @@ export const ENROLL_TONE = {
 const OPEN = ['Application submitted', 'In process', 'Additional info requested']
 const SHORT = { Approved: '✓', 'Additional info requested': '!', 'In process': '…', 'Application submitted': '…', Denied: '✕', 'Not started': '—', Terminated: '✕', 'Not participating (by choice)': '–' }
 
+/* Most urgent first: decides which status a matrix box shows when a provider has the payer more than once */
+const URGENCY = ['Additional info requested', 'Denied', 'In process', 'Application submitted', 'Not started', 'Approved', 'Terminated', 'Not participating (by choice)']
+const mostUrgent = (list) => [...list].sort((a, b) => URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status))[0]
+
+/** State, group and plan: what makes two enrollments with the same payer different. */
+export const enrollmentScope = (e) => [e.state, e.groupInfo, e.products].filter(Boolean).join(' · ')
+
+const ENROLLMENT_TYPES = ['Individual, linked to group', 'Reassignment to group (CMS-855I)', 'Individual only', 'Group']
+
 /** Shared editor for one payer enrollment (create or update, with history). */
-export function EnrollmentModal({ open, record, providers, payers, statuses, onClose, onSaved, fixedStaffId, presetPayerId }) {
+export function EnrollmentModal({ open, record, waiting, providers, payers, statuses, onClose, onSaved, fixedStaffId, presetPayerId }) {
   const isNew = !record?.id
   const [v, setV] = useState({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [people, setPeople] = useState([])
+  const [groups, setGroups] = useState([])
+  useEffect(() => {
+    if (!open) return
+    ops.credPeople().then(setPeople).catch((e) => setError(e.message))
+    ops.groups.list().then(setGroups).catch((e) => setError(e.message))
+  }, [open])
   useEffect(() => {
     if (!open) return
     setError('')
     setV(record?.id ? { ...record, note: '' } : {
       staffId: fixedStaffId || '', payerId: presetPayerId || '', allPayers: false, status: 'Application submitted', submittedOn: today(),
-      enrollmentType: 'Individual, linked to group', ownerName: '', followUpOn: '', note: '',
+      enrollmentType: 'Individual, linked to group', ownerUserId: '', ownerName: '', groupId: '', state: '', followUpOn: '', note: '',
     })
   }, [open, record, fixedStaffId, presetPayerId])
   const set = (k, val) => setV((p) => {
@@ -60,6 +85,12 @@ export function EnrollmentModal({ open, record, providers, payers, statuses, onC
     try {
       const body = { ...v }
       ;['submittedOn', 'effectiveOn', 'recredDue', 'followUpOn'].forEach((k) => { if (!body[k]) body[k] = null })
+      body.ownerUserId = body.ownerUserId || null
+      body.groupId = body.groupId || null
+      // No group any more: its name goes too. What was typed before groups existed stays.
+      if (!body.groupId && record?.groupId) body.groupInfo = null
+      // Nobody any more: the old name goes too. A name typed before people could be picked stays.
+      if (!body.ownerUserId && record?.ownerUserId) body.ownerName = null
       if (isNew) await ops.enrollments.create(body)
       else await ops.enrollments.update(record.id, body)
       onSaved?.()
@@ -78,11 +109,21 @@ export function EnrollmentModal({ open, record, providers, payers, statuses, onC
       { name: 'payerId', label: 'Payer *', type: 'select', options: payers.filter((p) => p.active).map((p) => ({ value: p.id, label: p.name })), show: (x) => !x.allPayers },
     ] : []),
     { name: 'status', label: 'Status *', type: 'select', noEmpty: true, options: statuses },
-    { name: 'ownerName', label: 'Assigned to', placeholder: 'Who is working this' },
-    { name: 'enrollmentType', label: 'Enrollment type', type: 'select', options: ['Individual, linked to group', 'Reassignment to group (CMS-855R)', 'Individual only', 'Group'] },
+    {
+      name: 'ownerUserId', label: 'Assigned to', type: 'select', emptyLabel: record?.ownerName && !record?.ownerUserId ? `${record.ownerName} (typed before)` : 'Nobody',
+      // Someone who left or lost access stays visible until another person is picked
+      options: [...people.map((p) => ({ value: p.userId, label: p.name })), ...(record?.ownerUserId && !people.some((p) => p.userId === record.ownerUserId) ? [{ value: record.ownerUserId, label: record.ownerName }] : [])],
+      hint: 'Gets the reminders. With nobody assigned, the owner and compliance managers get them.',
+    },
+    { name: 'state', label: 'State', type: 'select', options: US_STATES },
+    { name: 'enrollmentType', label: 'Enrollment type', type: 'select', options: record?.enrollmentType && !ENROLLMENT_TYPES.includes(record.enrollmentType) ? [...ENROLLMENT_TYPES, record.enrollmentType] : ENROLLMENT_TYPES },
     { name: 'products', label: 'Products / lines of business', placeholder: payer?.payerType || 'PPO, HMO, EPO' },
     { name: 'method', label: 'How submitted', placeholder: payer?.method || 'Portal, CAQH, paper' },
-    { name: 'groupInfo', label: 'Group (name · TIN · group NPI)' },
+    {
+      name: 'groupId', label: 'Group', type: 'select', emptyLabel: record?.groupInfo && !record?.groupId ? `${record.groupInfo} (typed before)` : 'No group',
+      options: groups.filter((g) => g.active || g.id === record?.groupId).map((g) => ({ value: g.id, label: g.name })),
+      hint: groups.length ? undefined : 'Add your groups on the Groups and locations page.',
+    },
     { name: 'submittedOn', label: 'Submitted', type: 'date' },
     { name: 'reference', label: 'Application / reference #' },
     { name: 'followUpOn', label: 'Next follow-up', type: 'date' },
@@ -98,7 +139,7 @@ export function EnrollmentModal({ open, record, providers, payers, statuses, onC
       open={open}
       size="lg"
       title={isNew ? 'Start a payer enrollment' : `${personName(providers.find((p) => p.id === v.staffId))} · ${payer?.name || ''}`}
-      subtitle={isNew ? 'Pick the provider and payer, or “All payers” to open a record with every payer at once.' : 'Update the status as the payer responds. Each status change and note is saved to the history.'}
+      subtitle={isNew ? 'Pick the provider and payer, or “All payers” to open a record with every payer at once. For a payer they already have, choose another state, group or plan.' : 'Update the status as the payer responds. Each status change and note is saved to the history.'}
       onClose={onClose}
       footer={
         <>
@@ -108,6 +149,11 @@ export function EnrollmentModal({ open, record, providers, payers, statuses, onC
         </>
       }
     >
+      {waiting && (
+        <p className="m-0 mb-4 rounded-[5px] border border-sun-100 bg-sun-50 px-3.5 py-3 text-[13px] font-semibold text-sun-700">
+          {waiting.visits === 1 ? '1 booked visit is' : `${waiting.visits} booked visits are`} waiting for this approval. {waiting.visits === 1 ? 'It' : 'The first'} is on {fmtDate(waiting.first)}.
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.filter((f) => !f.show || f.show(v)).map((f) => (
           <Field key={f.name} field={f} value={v[f.name]} values={v} onChange={(val) => set(f.name, val)} />
@@ -130,7 +176,12 @@ const ENROLL_COLUMN_TABS = [
 ]
 
 export default function InsuranceCredentialingPage() {
-  const [view, setView] = useState('matrix')
+  const [params] = useSearchParams()
+  const [view, setView] = useState(params.get('view') === 'list' ? 'list' : 'matrix')
+  // Extra help, so the page works without it. Off without Patient Access: no columns, normal order
+  const [waiting, setWaiting] = useState(null)
+  // Insurance names are on patient records, so there is nothing to match without Patient Access
+  const withPatients = isModuleEnabled(accessServices(useAuth().user), 'crm')
   const [providers, setProviders] = useState([])
   const [payers, setPayers] = useState([])
   const [rows, setRows] = useState([])
@@ -142,12 +193,15 @@ export default function InsuranceCredentialingPage() {
   const [fStatus, setFStatus] = useState('ALL')
   const [fOwner, setFOwner] = useState('ALL')
   const [editing, setEditing] = useState(null)
+  const [preparing, setPreparing] = useState(null)
+  const [several, setSeveral] = useState(null) // { staffId, payerId }: a matrix box with more than one enrollment
   const [payerForm, setPayerForm] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [toast, showToast] = useToast()
 
   async function load() {
     setLoading(true)
+    ops.waitingVisits().then(setWaiting).catch(() => setWaiting(null))
     try {
       const [p, py, en, opt] = await Promise.all([ops.providers(), ops.payers.list(), ops.enrollments.list(), ops.credOptions()])
       setProviders(p.filter((m) => m.status !== 'INACTIVE'))
@@ -173,11 +227,12 @@ export default function InsuranceCredentialingPage() {
     const m = provById[r.staffId]
     const p = payerById[r.payerId]
     return searchHit(q, [
-      personName(m), m?.specialty, p?.name, p?.shortName, p?.payerType, r.status, r.enrollmentType, r.products, r.reference,
+      personName(m), m?.specialty, p?.name, p?.shortName, p?.payerType, r.status, r.enrollmentType, r.products, r.state, r.reference,
       r.providerPin, r.groupInfo, r.ownerName, r.notes, ...(r.history || []).flatMap((h) => [h.status, h.note]),
     ], [r.submittedOn, r.followUpOn, r.effectiveOn, r.recredDue])
   }
 
+  const waits = waiting?.applications || {}
   const list = rows.filter((r) => {
     const m = provById[r.staffId]
     if (!m) return false
@@ -186,7 +241,12 @@ export default function InsuranceCredentialingPage() {
     if (fStatus !== 'ALL' && r.status !== fStatus) return false
     if (fOwner !== 'ALL' && (r.ownerName || '') !== fOwner) return false
     return true
-  }).map((r) => ({ ...r, provider: personName(provById[r.staffId]), payer: payerById[r.payerId]?.shortName || '' }))
+  }).map((r) => ({
+    ...r, provider: personName(provById[r.staffId]), payer: payerById[r.payerId]?.shortName || '',
+    waitingVisits: waits[r.id]?.visits, firstVisit: waits[r.id]?.first,
+  }))
+  // What to do first: most waiting visits, then the earliest visit. The rest keeps its order
+  if (waiting?.on) list.sort((a, b) => (b.waitingVisits || 0) - (a.waitingVisits || 0) || (a.firstVisit || '').localeCompare(b.firstVisit || ''))
 
   // Grid: a provider shows when their own name / specialty matches, or any of their enrollments does
   const matrixProviders = providers.filter((m) => searchHit(q, [personName(m), m.specialty]) || rows.some((r) => r.staffId === m.id && enrollHit(r)))
@@ -194,12 +254,16 @@ export default function InsuranceCredentialingPage() {
   // Matrix columns: active payers marked "Show in matrix"; picking one payer in the filter shows it either way
   const activePayers = payers.filter((p) => p.active && (fPayer === 'ALL' ? p.showInMatrix !== false : p.id === fPayer))
   const hiddenPayers = payers.filter((p) => p.active && p.showInMatrix === false)
-  const cell = (m, p) => rows.find((r) => r.staffId === m.id && r.payerId === p.id)
+  const cell = (staffId, payerId) => rows.filter((r) => r.staffId === staffId && r.payerId === payerId)
 
   const listColumns = [
     { key: 'provider', label: 'Provider', locked: true, render: (r) => <b className="font-semibold">{r.provider}</b> },
     { key: 'payer', label: 'Payer' },
     { key: 'status', label: 'Status', render: (r) => <Pill tone={ENROLL_TONE[r.status]} dot>{r.status}</Pill> },
+    ...(waiting?.on ? [
+      { key: 'waitingVisits', label: 'Waiting visits', render: (r) => (r.waitingVisits ? <Pill tone="amber">{r.waitingVisits}</Pill> : '—'), sortValue: (r) => r.waitingVisits || 0 },
+      { key: 'firstVisit', label: 'First visit', nowrap: true, render: (r) => fmtDate(r.firstVisit) },
+    ] : []),
     { key: 'submittedOn', label: 'Submitted', render: (r) => fmtDate(r.submittedOn) },
     { key: 'followUpOn', label: 'Follow-up', render: (r) => (r.followUpOn ? <span className={r.followUpOn < now && OPEN.includes(r.status) ? 'font-semibold text-danger-600' : ''}>{fmtDate(r.followUpOn)}</span> : '—') },
     { key: 'effectiveOn', label: 'Effective', render: (r) => fmtDate(r.effectiveOn) },
@@ -210,9 +274,10 @@ export default function InsuranceCredentialingPage() {
     { key: 'payerName', label: 'Payer full name', desc: 'Full name of the payer', render: (r) => payerById[r.payerId]?.name },
     { key: 'payerType', label: 'Payer type', desc: 'Medicare, Medicaid, commercial…', type: 'status', render: (r) => payerById[r.payerId]?.payerType },
     { key: 'enrollmentType', label: 'Enrollment type', desc: 'Individual, group or reassignment', tab: 'more' },
+    { key: 'state', label: 'State', desc: 'State of this enrollment', tab: 'more' },
     { key: 'products', label: 'Products', desc: 'Lines of business', tab: 'more' },
     { key: 'method', label: 'How submitted', desc: 'Portal, CAQH or paper', tab: 'more' },
-    { key: 'groupInfo', label: 'Group', desc: 'Group name, TIN and group NPI', tab: 'more' },
+    { key: 'groupInfo', label: 'Group', desc: 'The practice group it is for', tab: 'more' },
     { key: 'reference', label: 'Reference #', desc: 'Application or reference number', type: 'number', tab: 'more' },
     { key: 'providerPin', label: 'Provider ID / PIN', desc: 'ID the payer gave the provider', type: 'number', tab: 'more' },
     { key: 'lastNote', label: 'Last update', desc: 'Latest history note', tab: 'more', render: (r) => r.history?.[r.history.length - 1]?.note },
@@ -220,6 +285,7 @@ export default function InsuranceCredentialingPage() {
   const done = (verb) => (r) => { showToast(bulkResult(verb, r), r.failed ? 'error' : undefined); load() }
   const enrollActions = (sel) => [
     sel.length === 1 && { label: 'Open', tone: 'primary', onClick: () => setEditing(sel[0]) },
+    sel.length === 1 && { label: 'Prepare application', onClick: () => setPreparing(sel[0]) },
     deleteAction(sel, { one: 'enrollment', many: 'enrollments', message: 'This removes the enrollment records and their history.', remove: (r) => ops.enrollments.remove(r.id), after: done('deleted') }),
   ]
   const payerActions = (sel) => [
@@ -230,6 +296,14 @@ export default function InsuranceCredentialingPage() {
       remove: (p) => ops.payers.remove(p.id), after: done('deleted'),
     }),
   ]
+
+  function exportList() {
+    const d = (r, k) => r[k] || ''
+    downloadCsv(`enrollments-${now}.csv`, [
+      ['Provider', 'Payer', 'State', 'Group', 'Products', 'Status', 'Enrollment type', 'How submitted', 'Submitted', 'Reference #', 'Follow-up', 'Effective', 'Provider ID / PIN', 'Re-credentialing', 'Assigned to', 'Last update'],
+      ...list.map((r) => [r.provider, payerById[r.payerId]?.name, ...['state', 'groupInfo', 'products', 'status', 'enrollmentType', 'method', 'submittedOn', 'reference', 'followUpOn', 'effectiveOn', 'providerPin', 'recredDue', 'ownerName'].map((k) => d(r, k)), r.history?.[r.history.length - 1]?.note]),
+    ])
+  }
 
   const payerColumns = [
     { key: 'name', label: 'Payer', render: (p) => <b className="font-semibold">{p.name}</b> },
@@ -251,14 +325,15 @@ export default function InsuranceCredentialingPage() {
         actions={
           <>
             {view === 'payers' && <Button variant="secondary" onClick={() => setPayerForm({})}>Add payer</Button>}
+            {view === 'list' && <Button variant="secondary" onClick={exportList} disabled={!list.length}>Export</Button>}
             <Button onClick={() => setEditing({})}>Start enrollment</Button>
           </>
         }
       />
       <Alert>{error}</Alert>
-      <Toolbar right={<Segmented value={view} onChange={setView} options={[{ value: 'matrix', label: 'By provider and payer' }, { value: 'list', label: 'Enrollment list' }, { value: 'payers', label: 'Payers' }]} />}>
-        <SearchInput value={q} onChange={setQ} placeholder={view === 'payers' ? 'Search payer, type or how to enroll…' : 'Search provider, payer, status, reference, date…'} />
-        {view !== 'payers' && (
+      <Toolbar right={<Segmented value={view} onChange={setView} options={[{ value: 'matrix', label: 'By provider and payer' }, { value: 'list', label: 'Enrollment list' }, { value: 'payers', label: 'Payers' }, ...(withPatients ? [{ value: 'names', label: 'Names to match' }] : [])]} />}>
+        <SearchInput value={q} onChange={setQ} placeholder={view === 'payers' ? 'Search payer, type or how to enroll…' : view === 'names' ? 'Search insurance name or payer…' : 'Search provider, payer, status, reference, date…'} />
+        {view !== 'payers' && view !== 'names' && (
           <>
             <FilterSelect label="Payer" value={fPayer} onChange={setFPayer} allLabel="Any payer" allCount={rows.length} options={payers.map((p) => ({ value: p.id, label: p.shortName, count: rows.filter((r) => r.payerId === p.id).length }))} />
             {view === 'list' && <FilterSelect label="Status" value={fStatus} onChange={setFStatus} allLabel="Any status" allCount={rows.length} options={statuses.map((s) => ({ value: s, label: s, count: rows.filter((r) => r.status === s).length }))} />}
@@ -287,16 +362,18 @@ export default function InsuranceCredentialingPage() {
                   <tr key={m.id} className="hover:bg-mist-25">
                     <td className="sticky left-0 whitespace-nowrap border-b border-mist-100 bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink-950">{personName(m)}</td>
                     {activePayers.map((p) => {
-                      const r = cell(m, p)
+                      const all = cell(m.id, p.id)
+                      const r = mostUrgent(all)
                       return (
                         <td key={p.id} className="border-b border-mist-100 px-1.5 py-2 text-center">
                           <button
                             type="button"
-                            title={r ? `${p.name}: ${r.status}` : `Start ${p.name} enrollment`}
-                            onClick={() => setEditing(r || { __new: true, staffId: m.id, payerId: p.id })}
-                            className="inline-flex min-w-9 justify-center"
+                            title={all.length > 1 ? `${p.name}: ${all.length} enrollments, most urgent: ${r.status}` : r ? `${p.name}: ${r.status}${waits[r.id] ? `. Waiting visits: ${waits[r.id].visits}` : ''}` : `Start ${p.name} enrollment`}
+                            onClick={() => (all.length > 1 ? setSeveral({ staffId: m.id, payerId: p.id }) : setEditing(r || { __new: true, staffId: m.id, payerId: p.id }))}
+                            className="inline-flex min-w-9 items-center justify-center gap-1"
                           >
                             {r ? <Pill tone={ENROLL_TONE[r.status]}>{SHORT[r.status] || '·'}</Pill> : <span className="rounded-md px-2 py-1 text-[12px] font-semibold text-mist-300 hover:bg-brand-50 hover:text-brand-700">+</span>}
+                            {all.length > 1 && <span className="text-[11.5px] font-semibold text-mist-600">{all.length}</span>}
                           </button>
                         </td>
                       )
@@ -307,7 +384,7 @@ export default function InsuranceCredentialingPage() {
             </table>
           </div>
           <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-mist-200 px-3 py-2 text-[12px] text-mist-600">
-            <span>✓ approved · … in process · ! payer asked for information · ✕ denied or terminated · + start an enrollment</span>
+            <span>✓ approved · … in process · ! payer asked for information · ✕ denied or terminated · a number means several enrollments · + start an enrollment</span>
             {fPayer === 'ALL' && hiddenPayers.length > 0 && (
               <span>
                 {hiddenPayers.length} hidden: {hiddenPayers.map((p) => p.shortName).join(', ')} ·{' '}
@@ -317,12 +394,34 @@ export default function InsuranceCredentialingPage() {
           </div>
         </div>
       )}
-      {view === 'list' && <DataTable columns={listColumns} actions={enrollActions} tableKey="payers" columnInfo={ENROLL_COLUMN_INFO} defaultColumns={ENROLL_DEFAULT_COLUMNS} columnTabs={ENROLL_COLUMN_TABS} rows={list} loading={loading} empty={rows.length ? 'No enrollments match this search or these filters.' : 'No enrollments yet. Start one with “Start enrollment”.'} />}
+      {view === 'list' && <DataTable columns={listColumns} actions={enrollActions} tableKey="payers" columnInfo={ENROLL_COLUMN_INFO} defaultColumns={waiting?.on ? ENROLL_DEFAULT_COLUMNS.toSpliced(3, 0, 'waitingVisits', 'firstVisit') : ENROLL_DEFAULT_COLUMNS} columnTabs={ENROLL_COLUMN_TABS} rows={list} loading={loading} empty={rows.length ? 'No enrollments match this search or these filters.' : 'No enrollments yet. Start one with “Start enrollment”.'} />}
       {view === 'payers' && <DataTable columns={payerColumns} actions={payerActions} rows={payerList} loading={loading} empty={payers.length ? 'No payers match this search.' : 'No payers yet.'} />}
 
+      {view === 'names' && <PayerNames payers={payers} q={q} showToast={showToast} />}
+
+      <Modal
+        open={Boolean(several)}
+        size="md"
+        title={several ? `${personName(provById[several.staffId])} · ${payerById[several.payerId]?.name || ''}` : ''}
+        subtitle="Enrollments by state, group and plan."
+        onClose={() => setSeveral(null)}
+        footer={<Button onClick={() => { setEditing({ __new: true, ...several }); setSeveral(null) }}>Add another</Button>}
+      >
+        <ul className="m-0 list-none divide-y divide-mist-100 p-0">
+          {several && cell(several.staffId, several.payerId).map((e) => (
+            <li key={e.id} className="flex items-center gap-3 py-2.5 text-[13.5px]">
+              <span className="min-w-0 flex-1 text-ink-950">{enrollmentScope(e) || 'No state, group or plan'}</span>
+              <Pill tone={ENROLL_TONE[e.status]} dot>{e.status}</Pill>
+              <LinkButton onClick={() => { setEditing(e); setSeveral(null) }}>Open</LinkButton>
+            </li>
+          ))}
+        </ul>
+      </Modal>
+      {preparing && <PrepareApplication enrollment={preparing} payer={payerById[preparing.payerId]} name={preparing.provider} showToast={showToast} onChanged={load} onClose={() => setPreparing(null)} />}
       <EnrollmentModal
         open={Boolean(editing)}
         record={editing?.__new ? null : editing}
+        waiting={waits[editing?.id]}
         fixedStaffId={editing?.__new ? editing.staffId : undefined}
         presetPayerId={editing?.__new ? editing.payerId : undefined}
         providers={providers}

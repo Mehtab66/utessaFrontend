@@ -88,9 +88,21 @@ export const TOUR_PAGES = {
     text: 'Open compliance items for every provider in one list, so nothing is missed.',
     points: ['Expired and expiring items first', 'Open the provider to fix an item'],
   },
+  'creds-checks': {
+    text: 'Everyone who works here, checked against the federal exclusion lists and the NPI registry.',
+    points: ['New lists are checked by themselves', 'You decide about each possible match'],
+  },
   'creds-payers': {
     text: 'Insurance enrollment for each provider and payer, including re-credentialing dates.',
     points: ['Track each application’s status', 'View it as a provider × payer matrix'],
+  },
+  'creds-groups': {
+    text: 'Your legal groups and offices, entered once and used in every payer application.',
+    points: ['Add tax IDs and group NPIs', 'Add offices with their hours'],
+  },
+  'creds-import': {
+    text: 'Add many providers at once from a spreadsheet.',
+    points: ['Upload a CSV or Excel file', 'Providers already here are found by NPI'],
   },
   'creds-privileges': {
     text: 'Hospital and facility appointments for your providers, with reappointment dates.',

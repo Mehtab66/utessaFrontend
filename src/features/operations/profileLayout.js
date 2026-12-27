@@ -5,7 +5,7 @@
  *   { id, type: 'folder', name, color, icon, open, hidden, children: [...] }   (folders nest up to MAX_DEPTH levels)
  *   { id, type: 'section', ref, label, description, hidden }
  * A section's ref says what it shows:
- *   built-in  'lic' 'dea' 'board' 'creds' 'npi' 'caqh' 'payers' 'hp' 'docs' 'notes'
+ *   built-in  'lic' 'dea' 'board' 'creds' 'npi' 'caqh' 'payers' 'hp' 'file' 'checks' 'docs' 'notes'
  *   records   't:<trackerId>'   a tracker (table with the practice's own columns)
  *   documents 'd:<id>'          an upload area the practice added
  * Until a practice saves its own layout, the default below is used (the original fixed tree).
@@ -39,11 +39,11 @@ export function builtinSections(isProvider) {
         ['lic', 'State license', 'Licenses'], ['dea', 'DEA', 'Licenses'], ['board', 'Board certification', 'Licenses'],
         ['creds', 'Other licenses & certifications', 'Licenses'], ['npi', 'Individual NPI', 'NPI & IDs'], ['caqh', 'CAQH ProView', 'NPI & IDs'],
         ['payers', 'All payers', 'Payers'], ['hp', 'Hospital privileges', 'Hospital affiliations'],
-        ['docs', 'Documents', 'Records'], ['notes', 'Notes & activity', 'Records'],
+        ['file', 'Application file', 'Records'], ['checks', 'Checks', 'Records'], ['docs', 'Documents', 'Records'], ['notes', 'Notes & activity', 'Records'],
       ]
     : [
         ['lic', 'State license', 'Licenses & certifications'], ['dea', 'DEA', 'Licenses & certifications'],
-        ['creds', 'Certifications', 'Licenses & certifications'], ['docs', 'Documents', 'Records'], ['notes', 'Notes & activity', 'Records'],
+        ['creds', 'Certifications', 'Licenses & certifications'], ['checks', 'Checks', 'Records'], ['docs', 'Documents', 'Records'], ['notes', 'Notes & activity', 'Records'],
       ]
 }
 
@@ -68,7 +68,7 @@ export function defaultLayout({ isProvider, trackers = [] }) {
   trackers.filter((t) => trackerFolder(t) === 'Education').forEach((t) => add('Education', `t:${t.id}`))
   builtin(['payers', 'hp'])
   trackers.filter((t) => trackerFolder(t) !== 'Education').forEach((t) => add(trackerFolder(t), `t:${t.id}`))
-  builtin(['docs', 'notes'])
+  builtin(['file', 'checks', 'docs', 'notes'])
   return { version: 1, nodes }
 }
 

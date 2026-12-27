@@ -451,6 +451,8 @@ export function ResourceWorkspace({
                         key={field.name}
                         field={field}
                         value={values[field.name]}
+                        values={values}
+                        setFields={(patch) => setValues((prev) => ({ ...prev, ...patch }))}
                         onChange={(next) => setValues((prev) => ({ ...prev, [field.name]: next }))}
                       />
                     ))}
@@ -493,7 +495,8 @@ export function ResourceWorkspace({
   )
 }
 
-function Field({ field, value, onChange }) {
+function Field({ field, value, values, setFields, onChange }) {
+  if (field.type === 'panel') return <div className="sm:col-span-2">{field.render({ values, setFields })}</div>
   if (field.type === 'heading') {
     return (
       <div className="sm:col-span-2 mt-1 border-t border-mist-200 pt-4 first:mt-0 first:border-t-0 first:pt-0">

@@ -15,7 +15,7 @@ const ART_BY_PAGE = {
   phone: ['crm-call-desk', 'crm-phone'],
   clock: ['timeclock', 'tc-team'],
   settings: ['crm-integrations', 'mkt-settings', 'tc-settings', 'pm-settings', 'vendor-specialties', 'mkt-audiences'],
-  upload: ['staff-import', 'docvault', 'resources'],
+  upload: ['staff-import', 'creds-import', 'docvault', 'resources'],
   search: ['cms'],
   message: ['email', 'mkt-automations', 'mkt-reviews', 'agents'],
 }

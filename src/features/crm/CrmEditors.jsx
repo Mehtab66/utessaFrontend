@@ -2,10 +2,11 @@ import { useCallback, useState } from 'react'
 import {
   APPT_MODES, APPT_STATUSES, APPT_TYPES, CONTACT_METHODS, LANGUAGES, LEAD_SOURCES, LEAD_STATUSES, LIFECYCLES, OPEN_LEAD_STATUSES,
   OPP_STAGES, PARTNER_STATUSES, PARTNER_TYPES, PRIORITIES, TARGET_METRICS, TASK_STATUSES,
-  TASK_TYPES, crm,
+  TASK_TYPES, crm, payerChoices, providerChoices,
 } from './crmApi'
 import { Button, FormModal, fromLocalInput, nullify, toLocalInput, useCrmRefs } from './ui'
 import { calendarApi } from '../calendar/calendarApi'
+import BillingCheck from './BillingCheck'
 import ReferralForm from './ReferralForm'
 
 const yesNo = (v) => v === true || v === 'true'
@@ -58,7 +59,7 @@ const patientSections = (isEdit, isNewLead = false) => [
   {
     title: 'Insurance',
     fields: [
-      { name: 'insurancePayer', label: 'Insurance / payer', placeholder: 'e.g. Aetna, Medicare, Self-pay' },
+      { name: 'insurancePayer', label: 'Insurance / payer', type: 'suggest', load: payerChoices, placeholder: 'e.g. Aetna, Medicare, Self-pay' },
       { name: 'insurancePlan', label: 'Plan' },
       { name: 'insuranceMemberId', label: 'Member ID' },
       { name: 'insuranceVerified', label: 'Eligibility verified', type: 'checkbox' },
@@ -151,8 +152,17 @@ const appointmentSections = [
       { name: 'mode', label: 'Visit mode', type: 'select', options: APPT_MODES, noEmpty: true },
       { name: 'startsAt', label: 'Date & time *', type: 'datetime', required: true },
       { name: 'durationMinutes', label: 'Duration (minutes)', type: 'number', min: 5, max: 600, step: 5 },
-      { name: 'providerName', label: 'Provider', hint: 'Double-booking the same provider is blocked.' },
+      { name: 'providerName', label: 'Provider', type: 'suggest', load: providerChoices, hint: 'Choose from the list, or type another name. Double-booking the same provider is blocked.' },
       { name: 'location', label: 'Location / room' },
+      {
+        name: '__billing', type: 'panel', show: (v) => !['CANCELLED', 'NO_SHOW', 'COMPLETED'].includes(v.status),
+        render: ({ values: v, setFields }) => (
+          <BillingCheck
+            visit={{ appointmentId: v.id || null, patientId: v.patientId || null, referralId: v.referralId || null, appointmentType: v.appointmentType, providerName: v.providerName || null, visitOn: v.startsAt?.slice(0, 10) || null, location: v.location || null }}
+            onPick={(name) => setFields({ providerName: name })}
+          />
+        ),
+      },
       { name: 'status', label: 'Status', type: 'select', options: APPT_STATUSES, noEmpty: true },
       { name: 'assignedUserId', label: 'Booked by / coordinator', type: 'member' },
       { name: 'title', label: 'Title', placeholder: 'Auto: "<type> · <patient>"', span: 2 },

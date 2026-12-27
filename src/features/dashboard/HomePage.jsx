@@ -46,6 +46,7 @@ const MODULE_KPIS = {
     { key: 'onboarding', field: 'staffOnboarding', label: 'Staff onboarding', to: '/app/staff', perm: 'staff' },
     { key: 'licenses', field: 'expiringLicenses', label: 'Licenses ≤ 60 days', to: '/app/providers', perm: 'creds' },
     { key: 'vendors', field: 'vendorsNeedingBaa', label: 'Vendors needing BAA', to: '/app/vendors', perm: 'vendors' },
+    { key: 'visitsWaiting', field: 'visitsWaitingApproval', label: 'Visits waiting for a payer approval', to: '/app/providers/payers?view=list', perm: 'creds' },
     { key: 'invItems', field: 'inventoryItems', label: 'Supplies tracked', to: '/app/inventory', perm: 'inventory' },
     { key: 'invLow', field: 'inventoryLowStock', label: 'Low on stock', to: '/app/inventory', perm: 'inventory', danger: true },
     { key: 'invRequests', field: 'inventoryOpenRequests', label: 'Open supply requests', to: '/app/inventory', perm: 'inventory' },
@@ -129,7 +130,7 @@ export default function HomePage() {
     ;(async () => {
       setLoading(true)
       setError('')
-      const [dash, work, counts] = await Promise.allSettled([api('/api/v1/dashboard/summary'), workspace.summary(), mailApi.counts()])
+      const [dash, work, counts] = await Promise.allSettled([api(`/api/v1/dashboard/summary?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')}`), workspace.summary(), mailApi.counts()])
       if (!alive) return
       if (counts.status === 'fulfilled') setMail(counts.value)
       if (dash.status === 'fulfilled') setSummary(dash.value)

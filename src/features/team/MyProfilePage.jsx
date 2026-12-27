@@ -9,7 +9,9 @@ import {
   INPUT, Modal, fmtRelative, initials, useAsync, useCanOpen, useToast,
 } from '../crm/ui'
 import { Toggle } from '../workspace/kit'
-import { DOC_CATALOG, EXPIRING_DOCS, LinkButton, ProfileHeader, UploadModal, dueState, fmtSize, requiredDocs } from '../operations/opsShared'
+import { DOC_CATALOG, EXPIRING_DOCS, LinkButton, ProfileHeader, UploadModal, categoryOf, dueState, fmtSize, requiredDocs } from '../operations/opsShared'
+import { CaqhModal } from '../operations/officialChecks'
+import ApplicationFile from '../operations/ApplicationFile'
 import { ENROLL_TONE } from '../operations/InsuranceCredentialingPage'
 import { PRIV_TONE } from '../operations/HospitalPrivilegesPage'
 import { BackupCodes, TwoStepScan } from './TwoStepParts'
@@ -47,7 +49,7 @@ export default function MyProfilePage() {
   const { data: account, reload: reloadAccount } = useAsync(() => myAccount.get(), [])
   const [params, setParams] = useSearchParams()
   const [toast, showToast] = useToast()
-  const [uploadOpen, setUploadOpen] = useState(false)
+  const [uploadOpen, setUploadOpen] = useState(null) // what the form starts with
   const [photoError, setPhotoError] = useState('')
   const photoInput = useRef(null)
 
@@ -62,13 +64,14 @@ export default function MyProfilePage() {
     { id: 'personal', label: 'Personal details', icon: 'user', desc: 'How to reach you and who to call in an emergency. Changes save at once and HR sees what changed.' },
     { id: 'job', label: 'Job and access', icon: 'building', desc: 'Your job as your practice keeps it, and what your role can open. To correct something, ask your office manager or HR.' },
     linked && { id: 'credentials', label: 'Licenses and credentials', icon: 'shield', desc: 'Your licenses, registrations and certifications, with their expiration dates.' },
+    linked && r?.provider && { id: 'file', label: 'My credentialing file', icon: 'checkSquare', desc: 'Everything insurance companies ask about you. Fill it in once and your practice uses it for every application.' },
     linked && { id: 'documents', label: 'Documents', icon: 'paperclip', desc: 'Papers on your record. Upload renewed licenses and certificates here.' },
     showTime && { id: 'time', label: 'Time off and shifts', icon: 'clock', desc: 'Your hours, time off balances and next shifts.' },
     linked && { id: 'equipment', label: 'Equipment', icon: 'checkSquare', desc: 'Devices, keys and other items the practice has given you.' },
     { id: 'apps', label: 'Connected apps', icon: 'link', desc: 'Accounts you connected to Utessa. Only you can see and use them.' },
     { id: 'security', label: 'Sign-in and security', icon: 'lock', desc: 'Your password, where you are signed in, and recent sign-ins to your account.' },
     { id: 'notifications', label: 'Notifications', icon: 'bell', desc: 'Choose which alerts and emails you get.' },
-  ].filter(Boolean), [linked, showTime])
+  ].filter(Boolean), [linked, r?.provider, showTime])
 
   const asked = params.get('section') || 'overview'
   const section = sections.some((s) => s.id === asked) ? asked : 'overview'
@@ -106,7 +109,7 @@ export default function MyProfilePage() {
     }
   }
 
-  const ctx = { data, r, linked, account, reload, reloadAccount, showToast, removePhoto, openUpload: () => setUploadOpen(true), go, roleName, modules, user }
+  const ctx = { data, r, linked, account, reload, reloadAccount, showToast, removePhoto, openUpload: () => setUploadOpen({ category: 'Licenses and certifications' }), go, roleName, modules, user }
 
   return (
     <div>
@@ -154,6 +157,7 @@ export default function MyProfilePage() {
           {section === 'personal' && <PersonalSection {...ctx} />}
           {section === 'job' && <JobSection {...ctx} />}
           {section === 'credentials' && <CredentialsSection {...ctx} />}
+          {section === 'file' && <ApplicationFile name={name} version={`${data.files.length}:${r.updatedAt}`} showToast={showToast} onChanged={reload} onUpload={(docType) => setUploadOpen({ category: categoryOf(docType), docType })} />}
           {section === 'documents' && <DocumentsSection {...ctx} />}
           {section === 'time' && <TimeSection />}
           {section === 'equipment' && <EquipmentSection {...ctx} />}
@@ -165,17 +169,17 @@ export default function MyProfilePage() {
 
       {linked && (
         <UploadModal
-          open={uploadOpen}
+          open={Boolean(uploadOpen)}
           title="Upload a document"
           subtitle="It is added to your record, and your practice is able to review it."
-          initial={{ category: 'Licenses and certifications' }}
+          initial={uploadOpen || {}}
           fields={[
             { name: 'category', label: 'Category *', required: true, type: 'select', noEmpty: true, options: DOC_CATALOG.map(([c]) => c) },
             { name: 'docType', label: 'Document type *', required: true, type: 'select', options: (v) => DOC_CATALOG.find(([c]) => c === v.category)?.[1] || [] },
             { name: 'expiresOn', label: 'Expires', type: 'date', show: (v) => EXPIRING_DOCS.has(v.docType) },
             { name: 'notes', label: 'Notes', type: 'textarea' },
           ]}
-          onClose={() => setUploadOpen(false)}
+          onClose={() => setUploadOpen(null)}
           onSubmit={async (file, v) => {
             await myProfile.upload(file, v)
             showToast('Uploaded')
@@ -542,7 +546,8 @@ function JobSection({ r, linked, roleName, modules }) {
 
 /* ── Licenses and credentials ──────────────────────────────────────── */
 
-function CredentialsSection({ data, r }) {
+function CredentialsSection({ data, r, reload, showToast }) {
+  const [caqhOpen, setCaqhOpen] = useState(false)
   return (
     <div className="space-y-4">
       <Card title="Licenses and credentials" bodyClassName="p-0">
@@ -558,6 +563,31 @@ function CredentialsSection({ data, r }) {
           ]}
         />
       </Card>
+      {r.provider && r.caqhId && (
+        <Card title="CAQH attestation" actions={<Button size="sm" onClick={() => setCaqhOpen(true)}>I attested in CAQH</Button>}>
+          <DetailGrid items={[
+            ['Last attested', r.caqhAttestedOn ? fmtDate(r.caqhAttestedOn) : 'No date yet'],
+            ['Next due', r.caqhDueOn ? <span className="inline-flex items-center gap-2">{fmtDate(r.caqhDueOn)} <Pill tone={dueState(r.caqhDueOn, 30).tone}>{dueState(r.caqhDueOn, 30).label}</Pill></span> : '—'],
+          ]}
+          />
+          <p className="m-0 mt-3 text-[12.5px] text-mist-600">Insurance companies stop using your CAQH profile when the attestation is late. Attest on <a href="https://proview.caqh.org/" target="_blank" rel="noreferrer" className="font-semibold text-brand-700 hover:underline">the CAQH website</a>, then add the date here.</p>
+          <CaqhModal
+            open={caqhOpen}
+            attestedOn={r.caqhAttestedOn}
+            cycleDays={r.caqhCycleDays}
+            withProof
+            onClose={() => setCaqhOpen(false)}
+            onSubmit={async (v) => {
+              // The proof first: when it can't be saved, the date is not saved either
+              if (v.file) await myProfile.upload(v.file, { category: 'Credentialing file', docType: 'CAQH attestation' })
+              await myProfileSave.caqh({ attestedOn: v.attestedOn, illinois: Boolean(v.illinois) })
+              setCaqhOpen(false)
+              showToast('Date saved')
+              reload()
+            }}
+          />
+        </Card>
+      )}
       {r.provider && (
         <>
           <Card title="Insurance enrollments" bodyClassName="p-0">
@@ -567,6 +597,8 @@ function CredentialsSection({ data, r }) {
               empty="No insurance enrollments yet."
               columns={[
                 { key: 'payerName', label: 'Payer' },
+                { key: 'state', label: 'State' },
+                { key: 'products', label: 'Plan' },
                 { key: 'status', label: 'Status', toneList: Object.entries(ENROLL_TONE).map(([value, tone]) => ({ value, label: value, tone })) },
                 { key: 'effectiveOn', label: 'Effective', nowrap: true, render: (x) => fmtDate(x.effectiveOn) },
                 { key: 'recredDue', label: 'Re-credentialing due', nowrap: true, render: (x) => fmtDate(x.recredDue) },

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { api } from '../../shared/api/client'
+import { ops } from './opsApi'
 import { ResourceWorkspace, useResourceList } from '../../shared/ui/ResourceWorkspace'
 import { dateCol, dueCol, openItemTone, peopleStatusCol, textCol } from './opsShared'
 import { PEOPLE_STATUS, staffDefaults, staffFromRow, staffSections, toStaffPayload } from './staffFormConfig'
@@ -85,6 +86,12 @@ const COLUMNS = [
     render: (r) => ofText(r.compliance?.privilegesGranted, r.compliance?.privilegesTotal, 'granted') || null,
   },
   {
+    key: 'file', label: 'Application file', type: 'progress', tab: 'more', desc: 'What insurance applications need', nowrap: true,
+    csv: (r) => (r.file ? `${r.file.percent}%` : ''),
+    render: (r) => r.file && <span title={r.file.missing.length ? `Missing: ${r.file.missing.join(', ')}` : 'Complete'}>{r.file.percent}%</span>,
+    tone: (r) => (r.file ? (r.file.percent === 100 ? 'green' : 'amber') : null),
+  },
+  {
     key: 'cme', label: 'CME credits', type: 'number', tab: 'more', desc: 'CME credits earned this cycle', nowrap: true,
     csv: (r) => (r.compliance?.cmeNeeded ? `${r.compliance.cmeCredits}/${r.compliance.cmeNeeded}` : ''),
     render: (r) => (r.compliance?.cmeNeeded ? `${r.compliance.cmeCredits}/${r.compliance.cmeNeeded}` : null),
@@ -100,12 +107,14 @@ function nextAction(r) {
 
 /** Providers plus their compliance summary (for the Compliance columns). */
 async function loadProviders() {
-  const [providers, compliance] = await Promise.all([
+  const [providers, compliance, files] = await Promise.all([
     api('/api/v1/providers'),
     api('/api/v1/operations/compliance/providers').catch(() => []),
+    ops.applications().catch(() => []),
   ])
   const byId = Object.fromEntries((compliance || []).map((c) => [c.staffId, c]))
-  return providers.map((p) => ({ ...p, compliance: byId[p.id] || null }))
+  const fileById = Object.fromEntries((files || []).map((f) => [f.staffId, f]))
+  return providers.map((p) => ({ ...p, compliance: byId[p.id] || null, file: fileById[p.id] || null }))
 }
 
 export default function ProvidersPage() {

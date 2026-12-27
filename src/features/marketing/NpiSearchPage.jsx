@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { Alert, Button, Card, DataTable, DetailGrid, PageHeader, SearchInput, Segmented, SidePanel, Toolbar, useCanOpen, useToast } from '../crm/ui'
 import { mkt } from './marketingApi'
 import { INPUT, LABEL } from './mktShared'
-
-const US_STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
+import { US_STATES } from '../../shared/usStates'
 
 /** Plain names mapped to the wording the NPI Registry uses for each specialty. */
 export const PROVIDER_TYPES = [

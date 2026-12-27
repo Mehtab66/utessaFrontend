@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import Icon from '../../shared/ui/Icon'
-import { Link } from 'react-router-dom'
-import { APPT_MODES, APPT_STATUSES, APPT_TYPES, crm, labelOf } from './crmApi'
+import { Link, useSearchParams } from 'react-router-dom'
+import { APPT_MODES, APPT_STATUSES, APPT_TYPES, BILLING_LEVELS, crm, labelOf } from './crmApi'
 import { useCrmEditors } from './CrmEditors'
 import { EhrBadge } from './PatientDetailPage'
 import {
@@ -17,6 +17,7 @@ const APPT_COLUMN_INFO = {
   appointmentType: ['status', 'New patient, follow-up and so on'],
   mode: ['status', 'In person or telehealth'],
   providerName: ['person', 'Provider seeing the patient'],
+  billing: ['status', 'Is the provider approved with the patient’s insurance on that day'],
   status: ['status', 'Booked, confirmed, showed, no-show…'],
   ehrSyncStatus: ['status', 'Sync status with the EHR'],
 }
@@ -40,11 +41,21 @@ const APPT_MORE_COLUMNS = [
   { key: 'createdAt', label: 'Booked', desc: 'Date it was booked', type: 'date', tab: 'more', nowrap: true, render: (a) => fmtDateTime(a.createdAt) },
 ]
 
+/** A new link from a message starts the page afresh, also when it is already open. */
 export default function AppointmentsPage() {
+  const [params] = useSearchParams()
+  return <Appointments key={params.toString()} params={params} />
+}
+
+function Appointments({ params }) {
   const [toastNode, toast] = useToast()
-  const [range, setRange] = useState('week')
-  const [view, setView] = useState('calendar')
-  const [anchor, setAnchor] = useState(() => startOfDay(new Date()))
+  // A message about visits that are not in network opens the list of that month: ?billing=RED&from=2027-01-08
+  const asked = BILLING_LEVELS.some((l) => l.value === params.get('billing')) ? params.get('billing') : null
+  const askedDay = /^\d{4}-\d{2}-\d{2}$/.test(params.get('from') || '') ? new Date(`${params.get('from')}T00:00:00`) : new Date()
+  const [range, setRange] = useState(asked ? 'month' : 'week')
+  const [view, setView] = useState(asked ? 'list' : 'calendar')
+  const [anchor, setAnchor] = useState(() => startOfDay(asked ? askedDay : new Date()))
+  const [billing, setBilling] = useState(asked || 'ALL')
   const [status, setStatus] = useState('ALL')
   const [provider, setProvider] = useState('')
   const [reasonFor, setReasonFor] = useState(null)
@@ -65,7 +76,15 @@ export default function AppointmentsPage() {
     () => crm.appointments({ from: loadFrom.toISOString(), to: loadTo.toISOString(), status, provider: debouncedProvider }),
     [loadFrom.getTime(), loadTo.getTime(), status, debouncedProvider],
   )
-  const rows = useMemo(() => data || [], [data])
+  // Extra help, so the page works without it. Off when the practice doesn't use Operations: no column, no filter
+  const checks = useAsync(
+    () => crm.billingChecks({ from: loadFrom.toISOString(), to: loadTo.toISOString() }).catch(() => null),
+    [loadFrom.getTime(), loadTo.getTime(), data],
+  ).data
+  const checking = Boolean(checks?.on)
+  const rows = useMemo(() => (data || [])
+    .map((a) => ({ ...a, billing: checks?.visits[a.id]?.level, billingNote: checks?.visits[a.id]?.message }))
+    .filter((a) => !checking || billing === 'ALL' || a.billing === billing), [data, checks, checking, billing])
   const inRange = rows.filter((a) => { const t = new Date(a.startsAt); return t >= from && t < to })
   const editors = useCrmEditors({ toast, onSaved: () => reload() })
   const days = useMemo(
@@ -145,6 +164,7 @@ export default function AppointmentsPage() {
         </div>
         <span className="min-w-[150px] text-[14px] font-semibold text-ink-950">{label}</span>
         <FilterSelect label="Status" value={status} onChange={setStatus} options={APPT_STATUSES} />
+        {checking && <FilterSelect label="Billing check" value={billing} onChange={setBilling} options={BILLING_LEVELS} />}
         <SearchInput value={provider} onChange={setProvider} placeholder="Provider…" />
       </Toolbar>
 
@@ -158,7 +178,7 @@ export default function AppointmentsPage() {
               empty="No appointments in this range."
               tableKey="appointments"
               columnInfo={APPT_COLUMN_INFO}
-              defaultColumns={APPT_DEFAULT_COLUMNS}
+              defaultColumns={checking ? APPT_DEFAULT_COLUMNS.toSpliced(5, 0, 'billing') : APPT_DEFAULT_COLUMNS}
               columnTabs={APPT_COLUMN_TABS}
               columns={[
                 { key: 'startsAt', label: 'When', locked: true, nowrap: true, render: (a) => fmtDateTime(a.startsAt) },
@@ -166,6 +186,7 @@ export default function AppointmentsPage() {
                 { key: 'appointmentType', label: 'Type', render: (a) => labelOf(APPT_TYPES, a.appointmentType) },
                 { key: 'mode', label: 'Mode', render: (a) => labelOf(APPT_MODES, a.mode) },
                 { key: 'providerName', label: 'Provider' },
+                ...(checking ? [{ key: 'billing', label: 'Billing check', toneList: BILLING_LEVELS, render: (a) => <span title={a.billingNote}><EnumPill list={BILLING_LEVELS} value={a.billing} /></span> }] : []),
                 { key: 'status', label: 'Status', toneList: APPT_STATUSES, render: (a) => <EnumPill list={APPT_STATUSES} value={a.status} /> },
                 { key: 'ehrSyncStatus', label: 'EHR', render: (a) => <EhrBadge status={a.ehrSyncStatus} /> },
                 ...APPT_MORE_COLUMNS,

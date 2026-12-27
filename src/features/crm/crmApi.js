@@ -161,6 +161,11 @@ export const crm = {
   documentCall: (body) => api(`${BASE}/call-desk/document`, { method: 'POST', body }),
   intake: (body) => api(`${BASE}/call-desk/intake`, { method: 'POST', body }),
   providers: () => api(`${BASE}/providers`),
+  // Is the provider approved with the patient's insurance on that day?
+  billingCheck: (body) => api(`${BASE}/appointments/billing-check`, { method: 'POST', body }),
+  billingChecks: (params) => api(`${BASE}/appointments/billing-checks${qs({ tz: tz(), ...params })}`),
+  // The practice's own payers
+  payerNames: () => api(`${BASE}/appointments/payers`),
   openings: (params) => api(`${BASE}/appointments/openings${qs(params)}`),
   callAnalytics: (params) => api(`${BASE}/call-analytics${qs({ tz: tz(), ...params })}`),
 
@@ -414,6 +419,18 @@ export const CALLER_TYPES = opt([
   ['OTHER', 'Other'],
 ])
 export const POLICY_HOLDERS = ['Patient', 'Spouse', 'Parent', 'Other']
+/** For text boxes with a list (type 'suggest'): the practice's own providers and payers. */
+export const providerChoices = () => crm.providers().then((list) => list.map((p) => ({ value: p.name, note: p.specialty })))
+export const payerChoices = () => crm.payerNames().then((list) => (list.length ? list : COMMON_PAYERS.filter((n) => n !== 'Other')).map((value) => ({ value })))
+
+/** Billing check of a booked visit: is the provider approved with the patient's insurance. */
+export const BILLING_LEVELS = [
+  { value: 'RED', label: 'Not in network', tone: 'red' },
+  { value: 'YELLOW', label: 'Check first', tone: 'amber' },
+  { value: 'UNSURE', label: 'Not sure', tone: 'gray' },
+  { value: 'GREEN', label: 'Approved', tone: 'green' },
+]
+
 export const COMMON_PAYERS = [
   'Medicare Part B', 'Medicaid', 'Aetna', 'Blue Cross Blue Shield', 'UnitedHealthcare', 'Cigna', 'Humana',
   'Tricare', 'Kaiser Permanente', 'Other',

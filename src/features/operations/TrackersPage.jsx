@@ -25,7 +25,7 @@ const FIELD_TYPES = [
   { value: 'file', label: 'File attachment' },
 ]
 
-function toField(f) {
+export function toField(f) {
   const base = { name: f.id, label: `${f.label}${f.required ? ' *' : ''}`, required: f.required && f.type !== 'file' }
   switch (f.type) {
     case 'number': return { ...base, type: 'number', step: 'any' }

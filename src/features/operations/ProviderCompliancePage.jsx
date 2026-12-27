@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, Avatar, DataTable, FilterSelect, PageHeader, Pill, SearchInput, Toolbar, useAsync, fmtDate } from '../crm/ui'
+import { Alert, Avatar, Button, DataTable, FilterSelect, PageHeader, Pill, SearchInput, Toolbar, useAsync, fmtDate } from '../crm/ui'
+import { downloadCsv } from '../crm/spreadsheet'
 import { ops } from './opsApi'
-import { openItemTone, searchHit } from './opsShared'
+import { openItemTone, searchHit, today } from './opsShared'
 
 /** Small icon and one-line description for each column in the + list. */
 const COMPLIANCE_COLUMN_INFO = {
@@ -15,7 +16,7 @@ const COMPLIANCE_COLUMN_INFO = {
 }
 
 const STATE_LABEL = { EXPIRED: 'Expired', ACTION: 'Action needed', MISSING: 'Missing', DUE: 'Due soon' }
-const STATUS_TONE = { 'Action needed': 'red', 'Renewal coming up': 'amber', 'Fully compliant': 'green' }
+const STATUS_TONE = { 'Action needed': 'red', 'Renewal coming up': 'amber', 'Enrollment in progress': 'blue', 'Fully compliant': 'green' }
 
 function itemWhen(i) {
   if (i.state === 'MISSING') return 'Not on file'
@@ -27,11 +28,14 @@ function itemWhen(i) {
 /** Every provider's compliance in one list: credentials, payers, privileges and tracker dates. */
 const COMPLIANCE_DEFAULT_COLUMNS = ['name', 'status', 'readiness', 'payers', 'privs', 'cme']
 const COMPLIANCE_COLUMN_TABS = [{ key: 'details', label: 'Compliance', caption: 'Readiness, open items, payers, privileges and CME' }]
+const NOTE_KEY = 'utessa.compliance.newChecks2'
 const countState = (r, state) => r.openItems.filter((i) => i.state === state).length
 const nextDue = (r) => r.openItems.filter((i) => i.dueOn).sort((a, b) => a.dueOn.localeCompare(b.dueOn))[0]
 
 export default function ProviderCompliancePage() {
   const navigate = useNavigate()
+  const [noteSeen, setNoteSeen] = useState(() => { try { return localStorage.getItem(NOTE_KEY) === '1' } catch { return false } })
+  const hideNote = () => { setNoteSeen(true); try { localStorage.setItem(NOTE_KEY, '1') } catch { /* private window: it shows again next time */ } }
   const { data, loading, error } = useAsync(() => ops.compliance(), [])
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('ALL')
@@ -44,6 +48,7 @@ export default function ProviderCompliancePage() {
   const counts = useMemo(() => ({
     all: rows.length,
     ok: rows.filter((r) => r.status === 'Fully compliant').length,
+    enrolling: rows.filter((r) => r.status === 'Enrollment in progress').length,
     open: rows.filter((r) => r.openItems.length > 0).length,
     due: rows.filter((r) => r.openItems.some((i) => i.state === 'DUE')).length,
     expired: rows.filter((r) => r.openItems.some((i) => i.state === 'EXPIRED')).length,
@@ -58,6 +63,7 @@ export default function ProviderCompliancePage() {
     if (kind !== 'ALL' && !r.openItems.some((i) => i.kind === kind)) return false
     switch (filter) {
       case 'ok': return r.status === 'Fully compliant'
+      case 'enrolling': return r.status === 'Enrollment in progress'
       case 'open': return r.openItems.length > 0
       case 'expired': return r.openItems.some((i) => i.state === 'EXPIRED')
       case 'due': return r.openItems.some((i) => i.state === 'DUE')
@@ -139,14 +145,31 @@ export default function ProviderCompliancePage() {
     { key: 'cmeCycleEnds', label: 'CME cycle ends', desc: 'End of the current CME cycle', type: 'date', nowrap: true, render: (r) => (r.cmeCycleEnds ? fmtDate(r.cmeCycleEnds) : null) },
   ]
 
+  function exportRows() {
+    const items = (r, state) => r.openItems.filter((i) => i.state === state).map((i) => (i.dueOn ? `${i.label} (${i.dueOn})` : i.label)).join('; ')
+    downloadCsv(`provider-compliance-${today()}.csv`, [
+      ['Provider', 'Status', 'Readiness %', 'Expired', 'Action needed', 'Missing', 'Due in 90 days', 'Payers approved', 'Payers', 'Privileges granted', 'Privileges', 'CME credits', 'CME needed'],
+      ...shown.map((r) => [r.name, r.status, r.readiness, ...['EXPIRED', 'ACTION', 'MISSING', 'DUE'].map((s) => items(r, s)), r.payersApproved, r.payersTotal, r.privilegesGranted, r.privilegesTotal, r.cmeCredits, r.cmeNeeded]),
+    ])
+  }
+
   return (
     <div>
       <PageHeader
         title="Provider compliance"
         count={loading ? null : rows.length}
-        subtitle="Everyone who bills under their own NPI: licenses, DEA, CAQH, payer enrollment, privileges, malpractice and CME in one list. Click a name for the full profile."
+        subtitle="Everyone who bills under their own NPI: licenses, DEA, CAQH, official checks, payer enrollment, privileges, malpractice and CME in one list. Click a name for the full profile."
+        actions={<Button variant="secondary" onClick={exportRows} disabled={!shown.length}>Export</Button>}
       />
       <Alert>{error}</Alert>
+      {!noteSeen && rows.length > 0 && (
+        <Alert tone="info">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>Some scores are lower than before. CAQH attestation dates and problems found by official checks now count too.</span>
+            <Button size="sm" variant="secondary" onClick={hideNote}>Got it</Button>
+          </span>
+        </Alert>
+      )}
       <Toolbar>
         <SearchInput value={q} onChange={setQ} placeholder="Search provider, item, payer, due date…" />
         <FilterSelect
@@ -157,11 +180,12 @@ export default function ProviderCompliancePage() {
           allCount={counts.all}
           options={[
             { value: 'ok', label: 'Fully compliant', count: counts.ok },
+            { value: 'enrolling', label: 'Enrollment in progress', count: counts.enrolling },
             { value: 'open', label: 'Has open items', count: counts.open },
             { value: 'expired', label: 'Expired', count: counts.expired },
             { value: 'due', label: 'Due in 90 days', count: counts.due },
-            { value: 'missing', label: 'Missing credentials', count: counts.missing },
-            { value: 'payer', label: 'Payer asked for information', count: counts.payer },
+            { value: 'missing', label: 'Missing credentials or documents', count: counts.missing },
+            { value: 'payer', label: 'Payer needs action', count: counts.payer },
             { value: 'cme', label: 'CME behind', count: counts.cme },
           ]}
         />

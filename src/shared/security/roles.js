@@ -28,7 +28,7 @@ const OPS_ALL = ['creds', 'staff', 'vendors', 'docvault', 'resources', 'training
 const MKT_ALL = ['leads', 'cms', 'email', 'reviews', 'social', 'agents']
 const ALWAYS = ['dash', 'inbox']
 const OWNER_ADMIN_ONLY = ['settings', 'billing', 'team', 'access', 'setup', 'voip', 'mail', 'mobile', 'brand']
-const EVERYTHING = [...CRM_PAGES, ...OPS_ALL, ...MKT_ALL, 'timeclock', 'tcadmin', 'crmadmin', 'mktadmin', 'projects', 'pmadmin', 'incidents']
+const EVERYTHING = [...CRM_PAGES, ...OPS_ALL, ...MKT_ALL, 'timeclock', 'tcadmin', 'crmadmin', 'mktadmin', 'projects', 'pmadmin', 'incidents', 'disclosures']
 const BASIC = ['resources', 'training', 'inventory', 'timeclock', 'projects']
 const PERMS = {
   OWNER: [...ALWAYS, ...EVERYTHING, ...OWNER_ADMIN_ONLY],
@@ -132,6 +132,7 @@ const FEATURE_SERVICE = {
   noshows: 'crm',
   crmadmin: 'crm',
   incidents: null,
+  disclosures: 'ops',
   leads: 'mkt',
   cms: 'mkt',
   email: 'mkt',
@@ -330,9 +331,12 @@ export const NAV_SECTIONS = [
     items: [
       { id: 'creds', label: 'Providers', to: '/app/providers', perm: 'creds', service: 'ops' },
       { id: 'creds-compliance', label: 'Compliance', to: '/app/providers/compliance', perm: 'creds', service: 'ops' },
+      { id: 'creds-checks', label: 'Official checks', to: '/app/providers/checks', perm: 'creds', service: 'ops' },
       { id: 'creds-payers', label: 'Insurance credentialing', to: '/app/providers/payers', perm: 'creds', service: 'ops' },
+      { id: 'creds-groups', label: 'Groups and locations', to: '/app/providers/groups', perm: 'creds', service: 'ops' },
       { id: 'creds-privileges', label: 'Hospital privileges', to: '/app/providers/privileges', perm: 'creds', service: 'ops' },
       { id: 'creds-trackers', label: 'Provider trackers', to: '/app/providers/trackers', perm: 'creds', service: 'ops' },
+      { id: 'creds-import', label: 'Import providers', to: '/app/providers/import', perm: 'creds', service: 'ops' },
       { id: 'staff', label: 'Staff', to: '/app/staff', perm: 'staff', service: 'ops' },
       { id: 'staff-onboarding', label: 'Onboarding & reviews', to: '/app/staff/onboarding', perm: 'staff', service: 'ops' },
       { id: 'staff-import', label: 'Bulk import', to: '/app/staff/import', perm: 'staff', service: 'ops' },

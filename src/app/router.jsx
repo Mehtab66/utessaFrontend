@@ -34,6 +34,8 @@ import ProvidersPage from '../features/operations/ProvidersPage'
 import StaffPage from '../features/operations/StaffPage'
 import VendorsPage from '../features/operations/VendorsPage'
 import ProviderCompliancePage from '../features/operations/ProviderCompliancePage'
+import OfficialChecksPage from '../features/operations/OfficialChecksPage'
+import GroupsPage from '../features/operations/GroupsPage'
 import InsuranceCredentialingPage from '../features/operations/InsuranceCredentialingPage'
 import HospitalPrivilegesPage from '../features/operations/HospitalPrivilegesPage'
 import TrackersPage from '../features/operations/TrackersPage'
@@ -204,12 +206,15 @@ export default function AppRouter() {
             <Route path="vendors" element={<FeatureRoute permission="vendors" element={<VendorsPage />} />} />
             {/* Practice Operations (Time Clock is its own module) */}
             <Route path="providers/compliance" element={<FeatureRoute permission="creds" element={<ProviderCompliancePage />} />} />
+            <Route path="providers/groups" element={<FeatureRoute permission="creds" element={<GroupsPage />} />} />
+            <Route path="providers/import" element={<FeatureRoute permission="creds" element={<StaffImportPage key="provider" provider />} />} />
+            <Route path="providers/checks" element={<FeatureRoute permission="creds" element={<OfficialChecksPage />} />} />
             <Route path="providers/payers" element={<FeatureRoute permission="creds" element={<InsuranceCredentialingPage />} />} />
             <Route path="providers/privileges" element={<FeatureRoute permission="creds" element={<HospitalPrivilegesPage />} />} />
             <Route path="providers/trackers" element={<FeatureRoute permission="creds" element={<TrackersPage key="provider" scope="PROVIDER" />} />} />
             <Route path="providers/:id" element={<FeatureRoute permission="creds" element={<PersonProfilePage key="provider" mode="provider" />} />} />
             <Route path="staff/onboarding" element={<FeatureRoute permission="staff" element={<TrackersPage key="staff" scope="STAFF" />} />} />
-            <Route path="staff/import" element={<FeatureRoute permission="staff" element={<StaffImportPage />} />} />
+            <Route path="staff/import" element={<FeatureRoute permission="staff" element={<StaffImportPage key="staff" />} />} />
             <Route path="staff/:id" element={<FeatureRoute permission="staff" element={<PersonProfilePage key="staff" mode="staff" />} />} />
             <Route path="vendors/invoices" element={<FeatureRoute permission="vendors" element={<VendorInvoicesPage />} />} />
             <Route path="vendors/specialties" element={<FeatureRoute permission="vendors" element={<SpecialtyTemplatesPage />} />} />

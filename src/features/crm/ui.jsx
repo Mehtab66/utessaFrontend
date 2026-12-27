@@ -69,6 +69,8 @@ export function toLocalInput(iso) {
   const pad = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
+/** The day on this computer's clock, YYYY-MM-DD. */
+export const dayOf = (iso) => toLocalInput(iso).slice(0, 10)
 export function fromLocalInput(value) {
   if (!value) return null
   const d = new Date(value)
@@ -1053,7 +1055,7 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
               {section.hint && <p className="m-0 mb-2 text-[12.5px] text-mist-700">{section.hint}</p>}
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
                 {fields.map((field) => (
-                  <Field key={field.name} field={field} value={values[field.name]} values={values} onChange={(v) => set(field.name, v)} team={team} partners={partners} />
+                  <Field key={field.name} field={field} value={values[field.name]} values={values} onChange={(v) => set(field.name, v)} setFields={(patch) => setValues((prev) => ({ ...prev, ...patch }))} team={team} partners={partners} />
                 ))}
               </div>
             </section>
@@ -1067,10 +1069,14 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
 
 export const INPUT = 'mt-1 w-full rounded-lg border border-mist-300 bg-white px-3 py-2 text-sm font-normal text-navy outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15'
 
-export function Field({ field, value, values, onChange, team = [], partners = [] }) {
+export function Field({ field, value, values, onChange, setFields, team = [], partners = [] }) {
   const span = field.span === 2 || field.type === 'textarea' ? 'sm:col-span-2' : ''
   if (field.type === 'heading') {
     return <p className="m-0 text-[12px] font-semibold text-mist-700 sm:col-span-2">{field.label}</p>
+  }
+  if (field.type === 'panel') {
+    // Something of the page's own that can read the form and fill several fields
+    return <div className="sm:col-span-2">{field.render({ values: values || {}, setFields })}</div>
   }
   if (field.type === 'info') {
     // A short note inside the form; text may depend on the other values
@@ -1110,6 +1116,8 @@ export function Field({ field, value, values, onChange, team = [], partners = []
     control = <input className={INPUT} type="file" accept={field.accept} onChange={(e) => onChange(e.target.files[0] || null)} />
   } else if (field.type === 'custom') {
     control = field.render(value, onChange)
+  } else if (field.type === 'suggest') {
+    control = <SuggestInput value={value} onChange={onChange} load={field.load} placeholder={field.placeholder} label={field.label} />
   } else if (field.type === 'patient') {
     control = <PatientPicker value={value} label={values?.[`__${field.name}Label`]} onChange={onChange} lifecycle={field.lifecycle} />
   } else {
@@ -1137,6 +1145,64 @@ export function Field({ field, value, values, onChange, team = [], partners = []
 }
 
 /** Async patient/lead search select. */
+/** A text box with a list to choose from. Any other text may be typed too. load: gives [{ value, note }]. */
+export function SuggestInput({ value, onChange, load, placeholder, label }) {
+  const [options, setOptions] = useState([])
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState(false) // until something is typed, the whole list shows
+  const [at, setAt] = useState(-1)
+  useEffect(() => {
+    let alive = true
+    load().then((list) => { if (alive) setOptions(list) }).catch(() => {})
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const q = typed ? String(value || '').trim().toLowerCase() : ''
+  const rows = options.filter((o) => !q || o.value.toLowerCase().includes(q))
+  const show = open && rows.length > 0
+  const pick = (o) => { onChange(o.value); setOpen(false); setTyped(false); setAt(-1) }
+  return (
+    <span className="relative block">
+      <input
+        className={INPUT}
+        value={value ?? ''}
+        placeholder={placeholder}
+        autoComplete="off"
+        role="combobox"
+        aria-label={label?.replace(' *', '')}
+        aria-expanded={show}
+        onFocus={() => { setOpen(true); setTyped(false) }}
+        onBlur={() => { setOpen(false); setAt(-1) }}
+        onChange={(e) => { onChange(e.target.value); setTyped(true); setOpen(true); setAt(-1) }}
+        onKeyDown={(e) => {
+          if (!show) return
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            setAt((i) => (i + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length)
+          } else if (e.key === 'Enter' && at >= 0) {
+            e.preventDefault()
+            pick(rows[at])
+          } else if (e.key === 'Escape') {
+            e.stopPropagation()
+            setOpen(false)
+          }
+        }}
+      />
+      {show && (
+        <span className="menu-surface absolute left-0 right-0 top-full z-20 mt-1.5 block max-h-56 overflow-y-auto" role="listbox">
+          {rows.map((o, i) => (
+            // mousedown keeps the focus in the box, so the list is still there for the click
+            <button key={`${o.value}${i}`} type="button" role="option" aria-selected={i === at} tabIndex={-1} className={`menu-item justify-between ${i === at ? 'bg-mist-50' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.preventDefault(); pick(o) }}>
+              <span className="text-navy">{o.value}</span>
+              {o.note && <span className="text-[12px] text-mist-600">{o.note}</span>}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  )
+}
+
 export function PatientPicker({ value, label, onChange, lifecycle }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)

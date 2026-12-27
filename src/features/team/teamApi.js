@@ -102,4 +102,5 @@ export function useMyAccount(enabled = true) {
 
 export const myProfileSave = {
   personal: (body) => api('/api/v1/me/profile/personal', { method: 'PUT', body }),
+  caqh: (body) => api('/api/v1/me/profile/caqh', { method: 'POST', body }),
 }

@@ -1,3 +1,7 @@
+import { createElement } from 'react'
+import { US_STATES } from '../../shared/usStates'
+import { ProviderLookUp } from './officialChecks'
+
 /** Wireframe-aligned staff / provider registration sections */
 
 /** Non-provider staff designations */
@@ -41,7 +45,7 @@ export function staffDefaults(provider = false) {
     street: '',
     apt: '',
     city: '',
-    state: 'TX',
+    state: '',
     zip: '',
     homePhone: '',
     mobilePhone: '',
@@ -51,9 +55,9 @@ export function staffDefaults(provider = false) {
     emergencyName: '',
     emergencyRelationship: '',
     emergencyPhone: '',
-    jobTitle: provider ? 'Cardiologist' : 'Front desk / patient access',
-    department: provider ? 'Cardiology clinic' : 'Front office',
-    designation: provider ? 'Physician (MD / DO)' : 'Front desk / patient access',
+    jobTitle: provider ? '' : 'Front desk / patient access',
+    department: provider ? '' : 'Front office',
+    designation: provider ? '' : 'Front desk / patient access',
     managerName: '',
     category: provider ? 'Provider' : 'Administrative',
     provider,
@@ -69,7 +73,7 @@ export function staffDefaults(provider = false) {
     evalPlan: 'annual',
     accessRole: provider ? 'PROVIDER' : 'FRONT',
     createLogin: false,
-    specialty: provider ? 'Cardiology' : '',
+    specialty: '',
     subspecialty: '',
     boardStatus: provider ? 'Board certified' : '',
     boardName: '',
@@ -81,10 +85,11 @@ export function staffDefaults(provider = false) {
     deaExpiresOn: '',
     taxonomyCode: '',
     caqhId: '',
-    licenseType: provider ? 'State medical license' : '',
+    licenseType: '',
     licenseNumber: '',
+    licenseState: '',
     licenseExpiresOn: '',
-    location: 'Plano office',
+    location: '',
     startDate: '',
     termDate: '',
     lastDayWorked: '',
@@ -131,7 +136,7 @@ export function staffSections({ providerMode = false } = {}) {
           label: 'Provider type *',
           type: 'select',
           required: true,
-          options: PROVIDER_TYPES.map((d) => ({ value: d, label: d })),
+          options: [{ value: '', label: '—' }, ...PROVIDER_TYPES.map((d) => ({ value: d, label: d }))],
         },
         { name: 'jobTitle', label: 'Clinical title / display name *', required: true, placeholder: 'e.g. Cardiologist' },
         { name: 'department', label: 'Department / clinic *', required: true },
@@ -245,8 +250,12 @@ export function staffSections({ providerMode = false } = {}) {
   const sections = [
     {
       title: '1 · Personal, address & emergency',
-      hint: 'Identity, home address, phones, and who to call in an emergency.',
+      hint: providerMode ? 'NPI, identity, home address, phones, and who to call in an emergency.' : 'Identity, home address, phones, and who to call in an emergency.',
       fields: [
+        ...(providerMode ? [
+          { name: 'npi', label: 'NPI *', required: true, full: true },
+          { name: '_npi_check', type: 'panel', render: (form) => createElement(ProviderLookUp, form) },
+        ] : []),
         { name: '_h_personal', type: 'heading', label: 'Personal details' },
         { name: 'firstName', label: 'First name *', required: true },
         { name: 'middleName', label: 'Middle name' },
@@ -263,7 +272,7 @@ export function staffSections({ providerMode = false } = {}) {
           label: 'State *',
           type: 'select',
           required: true,
-          options: ['TX', 'OK', 'LA', 'NM', 'AR', 'Other'].map((s) => ({ value: s, label: s })),
+          options: [{ value: '', label: '—' }, ...[...US_STATES, 'Other'].map((s) => ({ value: s, label: s }))],
         },
         { name: 'zip', label: 'ZIP *', required: true },
         { name: 'homePhone', label: 'Home phone', type: 'tel' },
@@ -280,7 +289,7 @@ export function staffSections({ providerMode = false } = {}) {
     {
       title: providerMode ? '2 · Placement & credentials' : '2 · Job & employment',
       hint: providerMode
-        ? 'Practice placement plus specialty, board, NPI, and license details.'
+        ? 'Practice placement plus specialty, board and license details.'
         : 'Staff designation, employment, and access — providers are registered separately.',
       fields: providerMode
         ? [
@@ -316,9 +325,8 @@ export function staffSections({ providerMode = false } = {}) {
               ],
             },
             { name: 'supervisorName', label: 'Collaborating / supervising provider' },
-            { name: 'npi', label: 'NPI *', required: true },
-            { name: 'taxonomyCode', label: 'Taxonomy code' },
             { name: 'caqhId', label: 'CAQH ID' },
+            { name: 'taxonomyCode', label: 'Taxonomy code' },
             { name: 'deaNumber', label: 'DEA number' },
             { name: 'deaExpiresOn', label: 'DEA expires', type: 'date' },
             {
@@ -326,14 +334,16 @@ export function staffSections({ providerMode = false } = {}) {
               label: 'Primary license type',
               type: 'select',
               options: [
+                '',
                 'State medical license',
                 'APRN license',
                 'PA license',
                 'Dental license',
                 'Other',
-              ].map((v) => ({ value: v, label: v })),
+              ].map((v) => ({ value: v, label: v || '—' })),
             },
             { name: 'licenseNumber', label: 'Primary license number' },
+            { name: 'licenseState', label: 'Primary license state', type: 'select', options: [{ value: '', label: '—' }, ...US_STATES.map((s) => ({ value: s, label: s }))] },
             { name: 'licenseExpiresOn', label: 'Primary license expires', type: 'date' },
           ]
         : [
@@ -342,6 +352,7 @@ export function staffSections({ providerMode = false } = {}) {
             { name: '_h_license', type: 'heading', label: 'License (if applicable)' },
             { name: 'licenseType', label: 'License type', placeholder: 'e.g. RN, LPN, CMA' },
             { name: 'licenseNumber', label: 'License number' },
+            { name: 'licenseState', label: 'License state', type: 'select', options: [{ value: '', label: '—' }, ...US_STATES.map((s) => ({ value: s, label: s }))] },
             { name: 'licenseExpiresOn', label: 'License expires', type: 'date' },
           ],
     },

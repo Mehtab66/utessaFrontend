@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
-import { REFERRAL_STATUSES, crm, labelOf } from './crmApi'
+import BillingCheck from './BillingCheck'
+import { REFERRAL_STATUSES, crm, labelOf, providerChoices } from './crmApi'
 import { CANCEL_REASONS, DECLINE_REASONS_IN, DECLINE_REASONS_OUT, DOC_FILES, JOIN_TO_SEND, OTHER_WAYS, isOut, officeOf } from './referralShared'
 import { AppLink, FormModal, formatPhone, fromLocalInput, toLocalInput } from './ui'
 
@@ -288,7 +289,13 @@ const STEPS = {
       initial: { ...t.initial, appointmentAt: toLocalInput(r.appointmentAt), providerName: r.appointmentProvider || r.referredToProvider || '' },
       fields: [
         { name: 'appointmentAt', label: 'Date and time *', type: 'datetime', required: true },
-        { name: 'providerName', label: 'Provider' },
+        ctx.freeAccount ? { name: 'providerName', label: 'Provider' } : { name: 'providerName', label: 'Provider', type: 'suggest', load: providerChoices },
+        ...(ctx.freeAccount ? [] : [{
+          name: 'billing', type: 'panel',
+          render: ({ values: v, setFields }) => (
+            <BillingCheck visit={{ patientId: r.patientId, referralId: r.id, providerName: v.providerName || null, visitOn: v.appointmentAt?.slice(0, 10) || null }} onPick={(name) => setFields({ providerName: name })} />
+          ),
+        }]),
         ...(ctx.freeAccount ? [{ name: 'paidNote', type: 'info', text: 'This saves the date on the referral. With the paid plan, the visit also goes on your Utessa calendar in Appointments.' }] : []),
         ...t.fields,
       ],

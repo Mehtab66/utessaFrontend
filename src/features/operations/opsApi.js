@@ -48,16 +48,47 @@ export const ops = {
   // People (existing endpoints)
   providers: () => api('/api/v1/providers'),
   staff: () => api('/api/v1/staff'),
+  createProvider: (body) => api('/api/v1/providers', { method: 'POST', body }),
   updateProvider: (id, body) => api(`/api/v1/providers/${id}`, { method: 'PUT', body }),
   updateStaff: (id, body) => api(`/api/v1/staff/${id}`, { method: 'PUT', body }),
   createStaff: (body) => api('/api/v1/staff', { method: 'POST', body }),
   vendors: () => api('/api/v1/vendors'),
 
   // Credentialing
+  credPeople: () => api(`${BASE}/credentialing/people`),
+  credentialHistory: (id, provider) => api(`/api/v1/${provider ? 'providers' : 'staff'}/${id}/credential-history`),
   credOptions: () => api(`${BASE}/credentialing/options`),
   compliance: () => api(`${BASE}/compliance/providers`),
+
+  // Official checks: NPI, OIG, SAM.gov, CAQH
+  checks: () => api(`${BASE}/checks`),
+  personChecks: (id) => api(`${BASE}/checks/people/${id}`),
+  runChecks: (id) => api(`${BASE}/checks/people/${id}/run`, { method: 'POST' }),
+  recordCheck: (id, body) => api(`${BASE}/checks/people/${id}/record`, { method: 'POST', body }),
+  attestCaqh: (id, body) => api(`${BASE}/checks/people/${id}/caqh`, { method: 'POST', body }),
+  reviewFinding: (id, body) => api(`${BASE}/checks/findings/${id}/review`, { method: 'POST', body }),
+  lookUpNpi: (npi) => api(`${BASE}/npi/${encodeURIComponent(npi)}`),
+  groups: crud('groups'),
+  locations: crud('locations'),
+  applications: () => api(`${BASE}/application`),
   payers: crud('payers'),
+  // Insurance names on patient records, and which payer each one is
+  payerNames: () => api(`${BASE}/payer-names`),
+  matchPayerName: (body) => api(`${BASE}/payer-names`, { method: 'PUT', body }),
   enrollments: crud('enrollments'),
+  // Booked visits that wait for each open application
+  waitingVisits: () => api(`${BASE}/enrollments/waiting?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')}`),
+  // Payer forms. Nothing is sent from here: a person checks, sends and says so
+  formChecked: (code) => api(`${BASE}/forms/${code}/checked`, { method: 'POST' }),
+  previewForm: (id, code, choices) => api(`${BASE}/enrollments/${id}/forms/${code}/preview`, { method: 'POST', body: choices || undefined }),
+  fillForm: (id, code, choices) => api(`${BASE}/enrollments/${id}/forms/${code}`, { method: 'POST', body: choices }),
+  enrollmentForms: (id) => api(`${BASE}/enrollments/${id}/forms`),
+  enrollmentPapers: (id) => api(`${BASE}/enrollments/${id}/papers`),
+  packetUrl: (id) => `${API_ROOT}${BASE}/enrollments/${id}/packet`,
+  markSent: (id, on) => api(`${BASE}/enrollments/${id}/sent`, { method: 'POST', body: { on } }),
+  followUpText: (id) => api(`${BASE}/enrollments/${id}/follow-up`),
+  followedUp: (id, on) => api(`${BASE}/enrollments/${id}/follow-up`, { method: 'POST', body: { on } }),
+  copySheet: (staffId) => api(`${BASE}/application/${staffId}/copy-sheet`),
   facilities: crud('facilities'),
   privileges: crud('privileges'),
 

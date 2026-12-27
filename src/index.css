@@ -447,151 +447,33 @@ table.border-collapse tr:hover td.tone-cell {
 }
 
 /*
- * ═══ Dashboard loader (first dashboard after signup) ══════════════════════
- * "Dashboard builder": a miniature of the app is assembled over the real, blurred
- * dashboard. Pieces fly in from outside the screen (Web Animations in DashboardLoader.jsx);
- * everything is grey skeleton, the caption under the frame is the only text.
- * A [data-fly] element stays hidden until the timeline gives it .is-in.
+ * ═══ Welcome animation (sign-up, and a module added later) ════════════════
+ * Full screen, above the app. The scenes are drawn in src/app/welcome; see WelcomeAnimation.jsx.
  */
-.dash-loader {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  padding: 16px;
-  background: rgba(244, 245, 250, 0.35);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  transition: opacity 0.45s ease;
-}
-.dash-loader.is-hiding { opacity: 0; pointer-events: none; }
-.dash-loader [data-fly]:not(.is-in) { opacity: 0; }
-.dash-loader .db-stage { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 100%; }
-
-.dash-loader .db-sk {
-  display: block;
-  flex-shrink: 0;
-  border-radius: 5px;
-  background: linear-gradient(100deg, #E3E5EF 30%, #F4F5FA 50%, #E3E5EF 70%);
-  background-size: 220% 100%;
-  animation: db-sh 1.4s linear infinite;
-}
-@keyframes db-sh { from { background-position: 130% 0; } to { background-position: -90% 0; } }
-.dash-loader .db-lw rect { transform-box: fill-box; transform-origin: center; animation: db-wv 1.2s ease-in-out infinite; }
-@keyframes db-wv { 0%, 55%, 100% { transform: scale(1); opacity: 1; } 25% { transform: scale(0.6); opacity: 0.5; } }
-.dash-loader .db-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.dash-loader .db-stack { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; }
-.dash-loader .db-grow { flex: 1; }
-.dash-loader .db-card { position: relative; background: #fff; border-radius: 5px; box-shadow: 0 6px 18px rgba(17, 20, 58, 0.1); }
-
-/* the frame: a miniature app */
-.dash-loader .db-frame {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: min(760px, 100%);
-  height: min(430px, calc(100vh - 170px));
-  min-height: 320px;
-  padding: 10px;
-  background: #F4F5FA;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 5px;
-  box-shadow: 0 30px 80px rgba(17, 20, 58, 0.22);
-  opacity: 0;
-}
-.dash-loader .db-frame.is-in { animation: db-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
-@keyframes db-in { from { opacity: 0; transform: scale(0.92) translateY(12px); } to { opacity: 1; transform: none; } }
-.dash-loader .db-tb { height: 42px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px; }
-.dash-loader .db-body { flex: 1; min-height: 0; display: flex; gap: 8px; }
-.dash-loader .db-rail { width: 44px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 11px; padding: 10px 0; }
-.dash-loader .db-divider { width: 26px; height: 1px; background: var(--color-mist-200); }
-.dash-loader .db-mods { display: flex; flex-direction: column; gap: 10px; }
-.dash-loader .db-mod {
-  width: 30px; height: 30px; border-radius: 5px; display: grid; place-items: center;
-  color: var(--color-mist-400);
-  transition: background-color 0.4s, color 0.4s, box-shadow 0.4s;
-}
-.dash-loader .db-mod.is-active { background: var(--color-mist-50); color: var(--color-ink-800); box-shadow: inset 0 0 0 1px var(--color-mist-200); }
-
-/* one module's page list + page at a time */
-.dash-loader .db-slot { display: flex; }
-.dash-loader .db-slot-nav { width: 158px; flex-shrink: 0; }
-.dash-loader .db-slot-page { flex: 1; min-width: 0; }
-.dash-loader .db-slot > [data-mod]:not(.is-current) { display: none; }
-.dash-loader .db-nav { flex: 1; padding: 8px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
-.dash-loader .db-nav-head { border: 1px solid var(--color-mist-100); border-radius: 5px; padding: 9px; }
-.dash-loader .db-nav-group { display: flex; flex-direction: column; gap: 6px; }
-.dash-loader .db-nav-title { margin-top: 6px; padding: 0 4px; }
-.dash-loader .db-nav-item { height: 22px; padding: 0 8px; border-radius: 5px; }
-.dash-loader .db-nav-item.is-on { background: var(--color-mist-100); }
-.dash-loader .db-page { flex: 1; min-width: 0; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-.dash-loader .db-hrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.dash-loader .db-frow { display: flex; align-items: center; gap: 8px; }
-
-/* Patient leads table: every column is its own piece */
-.dash-loader .db-table { flex: 1; min-height: 0; display: flex; border: 1px solid var(--color-mist-100); border-radius: 5px; background: #fff; }
-.dash-loader .db-col { position: relative; display: flex; flex-direction: column; min-width: 0; background: #fff; border-left: 1px solid var(--color-mist-100); }
-.dash-loader .db-col:first-child { border-left: 0; border-radius: 5px 0 0 5px; }
-.dash-loader .db-col:last-child { border-radius: 0 5px 5px 0; }
-.dash-loader .db-th { height: 28px; flex-shrink: 0; display: flex; align-items: center; padding: 0 8px; background: var(--color-mist-25); border-bottom: 1px solid var(--color-mist-100); }
-.dash-loader .db-col:first-child .db-th { border-top-left-radius: 5px; }
-.dash-loader .db-col:last-child .db-th { border-top-right-radius: 5px; }
-.dash-loader .db-td { flex: 1; min-height: 0; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-bottom: 1px solid var(--color-mist-100); }
-.dash-loader .db-td:last-child { border-bottom: 0; }
-.dash-loader .db-td.is-tone { box-shadow: inset 0 0 0 3px #fff, inset 6px 0 0 0 var(--color-mist-200); background: var(--color-mist-25); padding-left: 12px; }
-
-/* other modules: card grid */
-.dash-loader .db-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
-.dash-loader .db-blk { position: relative; min-width: 0; min-height: 0; background: #fff; border: 1px solid var(--color-mist-100); border-radius: 5px; padding: 12px; display: flex; flex-direction: column; }
-.dash-loader .db-bars { flex: 1; min-height: 0; display: flex; align-items: flex-end; gap: 8px; padding-top: 10px; }
-.dash-loader .db-bars .db-sk { flex: 1; border-radius: 5px 5px 5px 5px; }
-.dash-loader .db-list { display: flex; flex-direction: column; gap: 11px; margin-top: 12px; }
-.dash-loader .db-tr { display: grid; grid-template-columns: 1.4fr 1fr 0.7fr; gap: 10px; padding: 7px 0; border-top: 1px solid var(--color-mist-100); }
-.dash-loader .db-donut { flex: 1; min-height: 0; display: flex; align-items: center; gap: 14px; padding-top: 8px; }
-.dash-loader .db-donut svg { height: 100%; max-height: 130px; aspect-ratio: 1; flex-shrink: 0; }
-.dash-loader .db-area { flex: 1; min-height: 0; width: 100%; margin-top: 10px; }
-
-/* the soft white "click" when a column joins or a card is complete */
-.dash-loader .db-col.is-joined::after,
-.dash-loader .is-snap::after {
-  content: "";
+.welcome-anim { position: fixed; inset: 0; z-index: 9999; overflow: hidden; }
+.welcome-anim.is-waiting { background: #07323A; }
+.welcome-anim.is-waiting .wa-scene { visibility: hidden; }
+.welcome-anim.is-hiding { opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+.wa-scene { position: absolute; inset: 0; }
+.wa-scene * { position: absolute; box-sizing: border-box; }
+.wa-scene img { max-width: none; }
+.wa-scene svg { display: block; overflow: visible; }
+.wa-scene svg * { position: static; }
+.wa-skip {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(27, 31, 75, 0.09), 0 12px 30px rgba(17, 20, 58, 0.16);
-  animation: db-snap 0.9s ease-out forwards;
+  top: 14px;
+  right: 14px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: var(--radius-app);
+  background: rgba(17, 20, 58, 0.6);
+  color: #fff;
+  font: 600 14px/1 var(--font-sans);
+  cursor: pointer;
 }
-@keyframes db-snap { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.03); } }
-
-/* caption under the frame — the only text */
-.dash-loader .db-cap { width: min(540px, 100%); display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-.dash-loader .db-cap-title { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 30px; }
-.dash-loader .db-cap-ic { width: 30px; height: 30px; display: grid; place-items: center; flex-shrink: 0; color: #0F7F86; }
-.dash-loader .db-cap-ic svg { width: 26px; height: 26px; }
-.dash-loader .db-cap-title[data-icon="logo"] .db-ic-check,
-.dash-loader .db-cap-title[data-icon="check"] .db-ic-logo { display: none; }
-.dash-loader .db-cap-h { font-family: var(--font-heading); font-weight: 600; font-size: 17px; letter-spacing: -0.015em; color: var(--color-ink-950); }
-.dash-loader .db-cap-sub { font-size: 14px; color: var(--color-mist-600); min-height: 21px; }
-.dash-loader .db-cap-title,
-.dash-loader .db-cap-sub { transition: opacity 0.3s ease, transform 0.3s ease; }
-.dash-loader .is-out { opacity: 0; transform: translateY(-7px); }
-.dash-loader .is-pre { opacity: 0; transform: translateY(7px); transition: none; }
-
-@media (max-width: 760px) {
-  .dash-loader .db-frame { height: min(420px, calc(100vh - 190px)); padding: 8px; gap: 8px; }
-  .dash-loader .db-slot-nav,
-  .dash-loader .db-hide-sm { display: none; }
-  .dash-loader .db-rail { width: 40px; }
-  .dash-loader .db-page { padding: 10px; }
-  .dash-loader .db-cap-h { font-size: 16px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .dash-loader .db-sk, .dash-loader .db-lw rect { animation: none; }
-  .dash-loader .db-frame.is-in { animation: none; opacity: 1; }
-}
+.wa-skip:hover { background: rgba(17, 20, 58, 0.85); }
+.wa-skip:focus-visible { outline: 2px solid var(--color-sun-300); outline-offset: 2px; }
 
 /*
  * ═══ Logo loader ══════════════════════════════════════════════════════════

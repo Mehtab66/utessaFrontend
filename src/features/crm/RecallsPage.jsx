@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../../shared/ui/Icon'
-import { RECALL_CLOSE_REASONS, RECALL_STATUSES, crm } from './crmApi'
+import BillingCheck from './BillingCheck'
+import { RECALL_CLOSE_REASONS, RECALL_STATUSES, crm, providerChoices } from './crmApi'
 import { formatPhone } from './CallDeskPage'
 import {
   Alert, Button, Card, DataTable, EnumPill, Field, FilterSelect, Kpi, Loading, Modal, PageHeader, Pill, SearchInput,
-  Toolbar, fmtDate, fmtDateTime, fmtRelative, useAsync, useDebounced, useToast, AppLink,
+  Toolbar, dayOf, fmtDate, fmtDateTime, fmtRelative, useAsync, useDebounced, useToast, AppLink,
 } from './ui'
 import Select from '../../shared/ui/Select'
 
@@ -278,12 +279,16 @@ function RecallCallModal({ recall, onClose, onSaved }) {
         <div className="mt-4 space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field
-              field={{ name: 'prov', label: 'Provider', placeholder: recall.providerName || 'Any provider', type: 'text' }}
+              field={{ name: 'prov', label: 'Provider', placeholder: recall.providerName || 'Any provider', type: 'suggest', load: providerChoices }}
               value={provider}
               onChange={(v) => { setProvider(v); setSlot('') }}
             />
             <Field field={{ name: 'from', label: 'Openings from', type: 'date', min: new Date().toISOString().slice(0, 10) }} value={date} onChange={(v) => { setDate(v); setSlot(''); loadOpenings(provider || recall.providerName, v) }} />
           </div>
+          <BillingCheck
+            visit={{ patientId: recall.patientId, appointmentType: 'FOLLOW_UP', providerName: provider || recall.providerName || null, visitOn: dayOf(slot) || date || dayOf(new Date()) }}
+            onPick={(name) => { setProvider(name); setSlot(''); loadOpenings(name, date) }}
+          />
           <Button size="sm" variant="ghost" onClick={() => loadOpenings(provider || recall.providerName, date)}><Icon name="refresh" /> Refresh openings</Button>
           {openings === null ? <Loading label="Finding openings…" /> : openings.length === 0 ? (
             <p className="m-0 text-[13px] text-mist-600">No openings found. Try another date or provider.</p>

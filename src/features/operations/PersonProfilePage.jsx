@@ -11,16 +11,19 @@ import {
   FindBox, ProfileHeader, fileMatches, trackerRowMatch,
 } from './opsShared'
 import { staffFromRow, staffSections, toStaffPayload } from './staffFormConfig'
-import { ENROLL_TONE, EnrollmentModal } from './InsuranceCredentialingPage'
+import { ENROLL_TONE, EnrollmentModal, enrollmentScope } from './InsuranceCredentialingPage'
 import { PRIV_TONE, PrivilegeModal } from './HospitalPrivilegesPage'
 import { TrackerRowModal, TrackerTable } from './TrackersPage'
 import ProfileLayoutEditor from './ProfileLayoutEditor'
 import countTone from '../../shared/ui/countTone'
+import { CaqhModal, ChecksSection } from './officialChecks'
+import ApplicationFile from './ApplicationFile'
+import PrepareApplication from './PrepareApplication'
 import { flattenItems, folderIconStyle, itemKeys, mergeLayout, resolveTree } from './profileLayout'
 
 const STATUS_LABEL = { ACTIVE: 'Active', ONBOARDING: 'Onboarding', SUSPENDED: 'Suspended', INACTIVE: 'Inactive' }
 const ITEM_LABEL = { EXPIRED: 'Expired', ACTION: 'Action needed', MISSING: 'Missing', DUE: 'Due soon' }
-const COMP_TONE = { 'Fully compliant': 'green', 'Renewal coming up': 'amber', 'Action needed': 'red' }
+const COMP_TONE = { 'Fully compliant': 'green', 'Enrollment in progress': 'blue', 'Renewal coming up': 'amber', 'Action needed': 'red' }
 
 /* Files kept with a section: what the upload is filed as in the document vault. */
 const SECTION_DOCS = {
@@ -70,15 +73,17 @@ export default function PersonProfilePage({ mode = 'provider' }) {
   }
   const [reveal, setReveal] = useState(false)
   const [error, setError] = useState('')
-  const [data, setData] = useState({ compliance: null, enrollments: [], payers: [], privileges: [], facilities: [], trackers: [], rows: [], files: [], options: null, layout: null })
+  const [data, setData] = useState({ compliance: null, enrollments: [], payers: [], privileges: [], facilities: [], trackers: [], rows: [], files: [], options: null, layout: null, changes: [], checks: null })
   const [loading, setLoading] = useState(true)
   const [editOpen, setEditOpen] = useState(false)
   const [cred, setCred] = useState(null)
   const [enroll, setEnroll] = useState(null)
+  const [preparing, setPreparing] = useState(null)
   const [priv, setPriv] = useState(null)
   const [rowEdit, setRowEdit] = useState(null)
   const [upload, setUpload] = useState(null)
   const [confirm, setConfirm] = useState(null)
+  const [caqhOpen, setCaqhOpen] = useState(false)
   const [toast, showToast] = useToast()
   const viewer = useFileViewer()
 
@@ -90,16 +95,18 @@ export default function PersonProfilePage({ mode = 'provider' }) {
       if (!m) throw new Error(`${isProvider ? 'Provider' : 'Staff member'} not found.`)
       setPerson(m)
       const scope = isProvider ? 'PROVIDER' : 'STAFF'
-      const [trackers, rows, files, layout, extra] = await Promise.all([
+      const [trackers, rows, files, layout, changes, checks, extra] = await Promise.all([
         ops.trackers(scope).catch(() => []),
         ops.trackerRows({ staffId: id }).catch(() => []),
         ops.files('VAULT', { staffId: id }).catch(() => []),
         ops.profileLayout(scope).catch(() => null),
+        ops.credentialHistory(id, isProvider).catch(() => []),
+        ops.personChecks(id).catch(() => null),
         isProvider
           ? Promise.all([ops.compliance(), ops.enrollments.list({ staffId: id }), ops.payers.list(), ops.privileges.list(), ops.facilities.list(), ops.credOptions()])
           : Promise.resolve(null),
       ])
-      const next = { trackers, rows, files, layout, compliance: null, enrollments: [], payers: [], privileges: [], facilities: [], options: null }
+      const next = { trackers, rows, files, layout, changes, checks, compliance: null, enrollments: [], payers: [], privileges: [], facilities: [], options: null }
       if (extra) {
         const [comp, en, py, pr, fa, opt] = extra
         Object.assign(next, { compliance: comp.find((c) => c.staffId === id) || null, enrollments: en, payers: py, privileges: pr.filter((p) => p.staffId === id), facilities: fa, options: opt })
@@ -150,6 +157,8 @@ export default function PersonProfilePage({ mode = 'provider' }) {
     if (i.kind === 'DEA') return 'dea'
     if (i.kind === 'NPI') return 'npi'
     if (i.kind === 'CAQH') return 'caqh'
+    if (i.kind === 'Checks') return 'checks'
+    if (i.kind === 'Application') return 'file'
     if (i.kind === 'Board') return 'board'
     if (i.kind === 'Credential') return 'creds'
     if (i.kind === 'Privileges') return 'hp'
@@ -179,6 +188,8 @@ export default function PersonProfilePage({ mode = 'provider' }) {
       t?.fields.filter((f) => f.type === 'expiry').forEach((f) => { const st = dueState(r.vals?.[f.id]); if (st && st.n <= 90) { counts[`t:${t.id}`] = (counts[`t:${t.id}`] || 0) + 1; if (st.tone === 'red') late[`t:${t.id}`] = true } })
     })
     if (missingDocs.length) counts.docs = missingDocs.length
+    const found = (data.checks?.findings || []).filter((f) => ['OPEN', 'CONFIRMED'].includes(f.status))
+    if (found.length) { counts.checks = found.length; late.checks = true }
   }
   const lateIn = (node) => itemKeys(node).some((k) => late[k])
 
@@ -194,6 +205,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
   const pushDate = (date, label, key) => { const st = dueState(date); if (st && st.n >= -365) upcoming.push({ date, label, st, key }) }
   pushDate(person.licenseExpiresOn, 'State license', 'lic')
   pushDate(person.deaExpiresOn, 'DEA registration', 'dea')
+  pushDate(data.checks?.caqh?.dueOn, 'CAQH attestation', 'caqh')
   pushDate(person.boardExpiresOn, person.boardName || 'Board certification', 'board')
   otherCreds.forEach((c) => pushDate(c.expiresOn, c.label || c.type, 'creds'))
   data.enrollments.forEach((e) => e.recredDue && pushDate(e.recredDue, `${payerById[e.payerId]?.shortName || 'Payer'} re-credentialing`, `p:${e.payerId}`))
@@ -209,6 +221,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
   const activity = [
     ...data.enrollments.flatMap((e) => (e.history || []).map((h) => ({ ...h, what: payerById[e.payerId]?.shortName || 'Payer', key: `p:${e.payerId}` }))),
     ...data.privileges.flatMap((p) => (p.history || []).map((h) => ({ ...h, what: facById[p.facilityId]?.name || 'Facility', key: 'hp' }))),
+    ...data.changes.map((c) => ({ date: c.createdAt, what: c.field, status: c.oldValue === c.newValue ? 'changed' : c.oldValue == null ? `added ${c.newValue}` : c.newValue == null ? `removed ${c.oldValue}` : `${c.oldValue} → ${c.newValue}`, by: c.changedBy, key: 'notes' })),
     ...data.files.map((f) => ({ date: f.createdAt, what: 'Document', status: `${f.docType || f.name} added`, by: f.uploadedBy, key: 'docs' })),
   ].sort((a, b) => String(b.date).localeCompare(String(a.date)))
 
@@ -382,7 +395,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
     if (section === 'lic') {
       return (
         <div className="space-y-4">
-          <RecordTable rows={[{ label: person.licenseType || 'State license', number: person.licenseNumber, expiresOn: person.licenseExpiresOn }, ...otherCreds.filter((c) => c.group === 'State license')]} numberLabel="License number" note="Use Renew / update for each renewal. Upload each license copy below." />
+          <RecordTable rows={[{ label: [person.licenseType || 'State license', person.licenseState].filter(Boolean).join(' · '), number: person.licenseNumber, expiresOn: person.licenseExpiresOn }, ...otherCreds.filter((c) => c.group === 'State license')]} numberLabel="License number" note="Use Renew / update for each renewal. Upload each license copy below." />
           <SectionFiles k="lic" />
         </div>
       )
@@ -423,7 +436,18 @@ export default function PersonProfilePage({ mode = 'provider' }) {
     if (section === 'caqh') {
       return (
         <div className="space-y-4">
-          <RecordTable rows={[{ label: 'CAQH ProView', number: person.caqhId, noExp: true }, ...otherCreds.filter((c) => c.type === 'CAQH ProView')]} numberLabel="CAQH ID" note="Re-attest in CAQH every 120 days and upload the attestation below." />
+          <RecordTable rows={[{ label: 'CAQH ProView', number: person.caqhId, noExp: true }, ...otherCreds.filter((c) => c.type === 'CAQH ProView')]} numberLabel="CAQH ID" />
+          {person.caqhId && data.checks && (
+            <Card title="Attestation" actions={<Button size="sm" onClick={() => setCaqhOpen(true)}>Add attestation date</Button>}>
+              <DetailGrid items={[
+                ['Last attested', data.checks.caqh.attestedOn ? fmtDate(data.checks.caqh.attestedOn) : 'No date yet'],
+                ['Next due', data.checks.caqh.dueOn ? <DueCell date={data.checks.caqh.dueOn} window={30} /> : '—'],
+                ['Repeats every', `${data.checks.caqh.cycleDays} days${data.checks.caqh.cycleDays === 180 ? ' (Illinois)' : ''}`],
+              ]}
+              />
+              <p className="m-0 mt-3 text-[12.5px] text-mist-600">Reminders go out 30, 14, 7 and 1 days before. The provider can add the date in My profile too.</p>
+            </Card>
+          )}
           <SectionFiles k="caqh" />
         </div>
       )
@@ -437,11 +461,12 @@ export default function PersonProfilePage({ mode = 'provider' }) {
               columns={[
                 { key: 'payer', label: 'Payer', render: (e) => <button type="button" className="text-left font-semibold text-ink-950 hover:text-brand-700" onClick={() => go(`p:${e.payerId}`)}>{payerById[e.payerId]?.name}</button> },
                 { key: 'status', label: 'Status', render: (e) => <Pill tone={ENROLL_TONE[e.status]} dot>{e.status}</Pill> },
+                { key: 'scope', label: 'State · group · plan', render: (e) => enrollmentScope(e) || '—' },
                 { key: 'submittedOn', label: 'Submitted', render: (e) => fmtDate(e.submittedOn) },
                 { key: 'effectiveOn', label: 'Effective', render: (e) => fmtDate(e.effectiveOn) },
                 { key: 'recredDue', label: 'Re-credentialing', render: (e) => <DueCell date={e.recredDue} /> },
               ]}
-              actions={(sel) => [sel.length === 1 && { label: 'Update', tone: 'primary', onClick: () => setEnroll(sel[0]) }]}
+              actions={(sel) => [sel.length === 1 && { label: 'Update', tone: 'primary', onClick: () => setEnroll(sel[0]) }, sel.length === 1 && { label: 'Prepare application', onClick: () => setPreparing(sel[0]) }]}
               rows={data.enrollments}
               empty="No payer enrollments yet. Start one, or pick “All payers” to open a record with every payer."
             />
@@ -451,19 +476,23 @@ export default function PersonProfilePage({ mode = 'provider' }) {
       )
     }
     if (section.startsWith('p:')) {
-      const e = data.enrollments.find((x) => x.payerId === section.slice(2))
+      const mine = data.enrollments.filter((x) => x.payerId === section.slice(2))
       const p = payerById[section.slice(2)]
-      if (!e) return null
+      if (!mine.length) return null
       return (
         <div className="space-y-4">
-          <Card title={p?.name} subtitle={[p?.payerType, p?.method].filter(Boolean).join(' · ')} actions={<><Pill tone={ENROLL_TONE[e.status]} dot>{e.status}</Pill><Button size="sm" onClick={() => setEnroll(e)}>Update status</Button></>}>
-            <DetailGrid items={[
-              ['Enrollment type', e.enrollmentType], ['Products', e.products], ['Submitted', fmtDate(e.submittedOn)], ['Reference #', e.reference],
-              ['Follow-up', fmtDate(e.followUpOn)], ['Assigned to', e.ownerName], ['Effective', fmtDate(e.effectiveOn)], ['Provider ID / PIN', e.providerPin],
-              ['Re-credentialing due', e.recredDue ? <DueCell date={e.recredDue} /> : '—'], ['Group', e.groupInfo], ['Notes', e.notes],
-            ]} />
-          </Card>
-          <Card title="History"><HistoryList items={e.history} /></Card>
+          {mine.map((e) => (
+            <div key={e.id} className="space-y-4">
+              <Card title={p?.name} subtitle={(mine.length > 1 ? enrollmentScope(e) : '') || [p?.payerType, p?.method].filter(Boolean).join(' · ')} actions={<><Pill tone={ENROLL_TONE[e.status]} dot>{e.status}</Pill><Button size="sm" variant="secondary" onClick={() => setPreparing(e)}>Prepare application</Button><Button size="sm" onClick={() => setEnroll(e)}>Update status</Button></>}>
+                <DetailGrid items={[
+                  ['Enrollment type', e.enrollmentType], ['State', e.state], ['Products', e.products], ['Submitted', fmtDate(e.submittedOn)], ['Reference #', e.reference],
+                  ['Follow-up', fmtDate(e.followUpOn)], ['Assigned to', e.ownerName], ['Effective', fmtDate(e.effectiveOn)], ['Provider ID / PIN', e.providerPin],
+                  ['Re-credentialing due', e.recredDue ? <DueCell date={e.recredDue} /> : '—'], ['Group', e.groupInfo], ['Notes', e.notes],
+                ]} />
+              </Card>
+              <Card title="History"><HistoryList items={e.history} /></Card>
+            </div>
+          ))}
           <SectionFiles k={section} />
         </div>
       )
@@ -515,6 +544,23 @@ export default function PersonProfilePage({ mode = 'provider' }) {
     }
     if (section.startsWith('d:')) {
       return <SectionFiles k={section} custom={current?.label || 'Document'} />
+    }
+    if (section === 'file') {
+      // A new upload or a saved profile loads the file again
+      return <ApplicationFile staffId={id} name={name} version={`${data.files.length}:${person.updatedAt}`} showToast={showToast} onChanged={load} onUpload={(docType) => setUpload({ category: categoryOf(docType), docType })} />
+    }
+    if (section === 'checks') {
+      return (
+        <div className="space-y-4">
+          <ChecksSection person={person} name={name} detail={data.checks} showToast={showToast} onFilesChanged={load}
+            onDetail={(checks) => {
+              setData((d) => ({ ...d, checks }))
+              if (isProvider) ops.compliance().then((all) => setData((d) => ({ ...d, compliance: all.find((c) => c.staffId === id) || null }))).catch(() => {})
+            }}
+          />
+          <SectionFiles k="checks" />
+        </div>
+      )
     }
     if (section === 'docs') {
       return (
@@ -741,6 +787,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
       />
       {isProvider && (
         <>
+          {preparing && <PrepareApplication enrollment={preparing} payer={payerById[preparing.payerId]} name={personName(person)} showToast={showToast} onChanged={load} onClose={() => setPreparing(null)} />}
           <EnrollmentModal
             open={Boolean(enroll)}
             record={enroll?.id ? enroll : null}
@@ -802,6 +849,13 @@ export default function PersonProfilePage({ mode = 'provider' }) {
         onClose={() => setLayoutOpen(false)}
         onSaved={(res) => { setData((d) => ({ ...d, layout: res })); setFolderOpen({}); showToast('Folder layout saved for the whole practice') }}
         onTrackersChanged={() => ops.trackers(isProvider ? 'PROVIDER' : 'STAFF').then((trackers) => setData((d) => ({ ...d, trackers }))).catch(() => {})}
+      />
+      <CaqhModal
+        open={caqhOpen}
+        attestedOn={data.checks?.caqh?.attestedOn}
+        cycleDays={data.checks?.caqh?.cycleDays}
+        onClose={() => setCaqhOpen(false)}
+        onSubmit={async (v) => { await ops.attestCaqh(id, { attestedOn: v.attestedOn, illinois: Boolean(v.illinois) }); setCaqhOpen(false); showToast('Date saved'); load() }}
       />
       <ConfirmModal
         open={Boolean(confirm)}
