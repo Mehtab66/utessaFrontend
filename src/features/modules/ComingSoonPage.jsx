@@ -118,7 +118,7 @@ function ModuleStub({ title, color, copy }) {
     <div>
       <div className="mb-4 flex items-center gap-2">
         <span className={`h-3 w-3 rounded-sm ${color}`} />
-        <h1 className="m-0 text-[28px] font-bold text-navy">{title}</h1>
+        <h1 className="page-title m-0">{title}</h1>
       </div>
       <p className="text-sm text-mist-700">{copy}</p>
     </div>

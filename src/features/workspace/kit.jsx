@@ -67,7 +67,7 @@ export function Hero({ icon, eyebrow = 'Workspace', title, subtitle, actions, ac
         </span>
         <div className="min-w-0">
           <p className="m-0 text-[12px] font-semibold text-mist-500">{eyebrow}</p>
-          <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] text-navy">{title}</h1>
+          <h1 className="page-title m-0">{title}</h1>
           {subtitle && <p className="m-0 mt-0.5 max-w-2xl text-[13.5px] text-mist-600">{subtitle}</p>}
         </div>
       </div>

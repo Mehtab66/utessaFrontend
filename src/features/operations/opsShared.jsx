@@ -369,8 +369,7 @@ export function ProfileHeader({ initials, photo = null, onPhotoClick = null, pho
         </div>
         <div className="min-w-0 flex-1 pb-0.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Weight set inline: the global h1 rule (600) would otherwise win over a class */}
-            <h1 className="m-0 text-[21px] tracking-[-0.01em] text-ink-950" style={{ fontWeight: 500 }}>{title}</h1>
+            <h1 className="page-title m-0">{title}</h1>
             {pills}
           </div>
           {meta && (

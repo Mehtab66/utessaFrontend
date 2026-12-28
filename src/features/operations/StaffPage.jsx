@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom'
 import { api } from '../../shared/api/client'
+import { useAuth } from '../../shared/auth/AuthContext'
+import { canManageTeam } from '../../shared/security/roles'
 import { ResourceWorkspace, useResourceList } from '../../shared/ui/ResourceWorkspace'
 import { dateCol, dueCol, peopleStatusCol, textCol } from './opsShared'
-import { PEOPLE_STATUS, staffDefaults, staffFromRow, staffSections, toStaffPayload } from './staffFormConfig'
+import { PEOPLE_STATUS, inviteAfterSave, staffDefaults, staffFromRow, staffSections, toStaffPayload } from './staffFormConfig'
 
 const TABS = [
   { key: 'details', label: 'Staff details', caption: 'Job and employment details' },
@@ -45,6 +47,7 @@ const COLUMNS = [
 
 export default function StaffPage() {
   const { rows, loading, error, refresh } = useResourceList(() => api('/api/v1/staff'))
+  const canInvite = canManageTeam(useAuth().user?.role)
 
   return (
     <ResourceWorkspace
@@ -63,13 +66,13 @@ export default function StaffPage() {
       searchPlaceholder="Search name, role, department…"
       statusField={PEOPLE_STATUS}
       onRefresh={refresh}
-      onCreate={(body) => api('/api/v1/staff', { method: 'POST', body: toStaffPayload(body) })}
-      onEdit={(id, body) => api(`/api/v1/staff/${id}`, { method: 'PUT', body: toStaffPayload(body) })}
+      onCreate={async (body) => inviteAfterSave(body, await api('/api/v1/staff', { method: 'POST', body: toStaffPayload(body) }))}
+      onEdit={async (id, body) => inviteAfterSave(body, await api(`/api/v1/staff/${id}`, { method: 'PUT', body: toStaffPayload(body) }))}
       onDelete={(id) => api(`/api/v1/staff/${id}`, { method: 'DELETE' })}
       form={{
         defaults: () => staffDefaults(false),
         fromRow: staffFromRow,
-        sections: staffSections({ providerMode: false }),
+        sections: staffSections({ providerMode: false, canInvite }),
       }}
     />
   )

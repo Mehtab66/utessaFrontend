@@ -679,7 +679,7 @@ function ExistingCaller({ match, number, direction, line, elapsed, linkedNote, e
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="m-0 text-[24px] font-bold tracking-[-0.01em] text-navy">{p.fullName}</h1>
+            <h1 className="page-title m-0">{p.fullName}</h1>
             <Pill tone={p.lifecycleStage === 'PATIENT' ? 'green' : 'blue'}>{p.lifecycleStage === 'PATIENT' ? 'Existing patient' : 'Existing lead'}</Pill>
             {p.insurancePayer && <Pill tone="ink">{p.insurancePayer}</Pill>}
             {p.doNotContact && <Pill tone="red">Do not contact</Pill>}
@@ -878,7 +878,7 @@ function NewCaller({ number, line, callNotes, setCallNotes, elapsed, timer, onLi
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="m-0 text-[24px] font-bold text-navy">{leadSaved ? leadSaved.patient.fullName : 'New caller'}</h1>
+            <h1 className="page-title m-0">{leadSaved ? leadSaved.patient.fullName : 'New caller'}</h1>
             <Pill tone={leadSaved ? 'blue' : 'amber'}>{leadSaved ? 'Patient lead' : 'New number'}</Pill>
           </div>
           <p className="m-0 mt-1 font-mono text-[13.5px] text-mist-600">{formatPhone(number)} · {LINES.find((l) => l.value === line)?.label}</p>
@@ -1027,7 +1027,7 @@ function CreatedPatient({ result, timer, onDone }) {
         <Avatar name={p.fullName} size="lg" tone="ink" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="m-0 text-[24px] font-bold text-navy">{p.fullName}</h1>
+            <h1 className="page-title m-0">{p.fullName}</h1>
             <Pill tone="ink">New patient</Pill>
             <Pill tone="amber" dot>EHR: queued</Pill>
           </div>

@@ -53,7 +53,7 @@ export default function FaxDetailPage() {
     <div className="space-y-4">
       <header ref={top} className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="m-0 text-[24px] tracking-[-0.02em] text-ink-950" style={{ fontWeight: 500 }}>{!received ? `To ${name}` : fax.partnerName || fax.partyName || fax.faxNumber ? `From ${name}` : name}</h1>
+          <h1 className="page-title m-0">{!received ? `To ${name}` : fax.partnerName || fax.partyName || fax.faxNumber ? `From ${name}` : name}</h1>
           <p className="m-0 mt-1 text-[13.5px] text-mist-600">
             {[isWebForm(fax) && 'Web form', fax.faxNumber && name !== formatPhone(fax.faxNumber) && formatPhone(fax.faxNumber), fmtDateTime(faxTime(fax)), pageCount(fax.pages), !isWebForm(fax) && fax.createdByName && `${received ? 'added' : 'sent'} by ${fax.createdByName}`].filter(Boolean).join(' · ')}
           </p>

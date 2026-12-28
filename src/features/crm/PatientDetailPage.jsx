@@ -86,7 +86,7 @@ export default function PatientDetailPage() {
             <Avatar name={p.fullName} size="lg" tone={isLead ? 'blue' : 'teal'} />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="m-0 text-[24px] font-bold tracking-[-0.02em] text-navy">{p.fullName}</h1>
+                <h1 className="page-title m-0">{p.fullName}</h1>
                 <EnumPill list={LIFECYCLES} value={p.lifecycleStage} />
                 <EnumPill list={PRIORITIES} value={p.priority} />
                 {p.doNotContact && <Pill tone="red">Do not contact</Pill>}

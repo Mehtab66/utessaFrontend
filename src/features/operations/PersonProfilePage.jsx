@@ -4,13 +4,15 @@ import {
   Alert, Button, Card, ConfirmModal, DataTable, DetailGrid, FormModal, Loading, PageHeader, Pill, bulkResult, deleteAction, fmtDate, useToast,
 } from '../crm/ui'
 import Icon from '../../shared/ui/Icon'
+import { useAuth } from '../../shared/auth/AuthContext'
+import { canManageTeam } from '../../shared/security/roles'
 import { ops } from './opsApi'
 import {
   CREDENTIAL_TYPES, DOC_CATALOG, DueCell, EXPIRING_DOCS, HistoryList, LinkButton, UploadModal, categoryOf, dueState, fmtSize, openItemTone,
   personName, requiredDocs, useFileViewer,
   FindBox, ProfileHeader, fileMatches, trackerRowMatch,
 } from './opsShared'
-import { staffFromRow, staffSections, toStaffPayload } from './staffFormConfig'
+import { inviteAfterSave, staffFromRow, staffSections, toStaffPayload } from './staffFormConfig'
 import { ENROLL_TONE, EnrollmentModal, enrollmentScope } from './InsuranceCredentialingPage'
 import { PRIV_TONE, PrivilegeModal } from './HospitalPrivilegesPage'
 import { TrackerRowModal, TrackerTable } from './TrackersPage'
@@ -57,6 +59,7 @@ const mask = (v) => (v ? `${String(v).slice(0, 2)}•••••${String(v).sli
 export default function PersonProfilePage({ mode = 'provider' }) {
   const { id } = useParams()
   const isProvider = mode === 'provider'
+  const canInvite = canManageTeam(useAuth().user?.role)
   const base = isProvider ? '/app/providers' : '/app/staff'
   const [person, setPerson] = useState(null)
   const [section, setSection] = useState('overview')
@@ -751,9 +754,9 @@ export default function PersonProfilePage({ mode = 'provider' }) {
         size="xl"
         title={`Edit ${name}`}
         initial={staffFromRow(person)}
-        sections={staffSections({ providerMode: isProvider }).map((s) => ({ ...s, fields: s.fields.map((f) => ({ ...f, span: f.full ? 2 : f.span })) }))}
+        sections={staffSections({ providerMode: isProvider, canInvite }).map((s) => ({ ...s, fields: s.fields.map((f) => ({ ...f, span: f.full ? 2 : f.span })) }))}
         onClose={() => setEditOpen(false)}
-        onSubmit={async (v) => { await saveRecord(v); setEditOpen(false); showToast('Profile saved'); load() }}
+        onSubmit={async (v) => { const invite = await inviteAfterSave(v, await saveRecord(v)); setEditOpen(false); showToast(invite?.text || 'Profile saved', invite?.error ? 'error' : undefined, invite ? 9000 : undefined); load() }}
       />
       <FormModal
         open={Boolean(cred)}

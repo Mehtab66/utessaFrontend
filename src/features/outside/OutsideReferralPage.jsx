@@ -310,7 +310,7 @@ export function Shared({ session, first, onEnded, onClose, inApp = false, footer
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <h1 className="m-0 min-w-0 break-words text-[24px] tracking-[-0.02em] text-ink-950" style={{ fontWeight: 500 }}>{v.patientName || 'Referral'}</h1>
+            <h1 className="page-title m-0 min-w-0 break-words">{v.patientName || 'Referral'}</h1>
             {v.urgent && <Pill tone="red">Urgent</Pill>}
             {STATUS[v.status] && <Pill tone={STATUS[v.status][1]}>{STATUS[v.status][0]}</Pill>}
           </div>

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Button, ConfirmModal, DataTable, Field, FilterSelect, Modal, PageHeader, Pill, SearchInput, Tabs, Toolbar,
+  Alert, Button, Card, ConfirmModal, DataTable, Field, FilterSelect, Modal, PageHeader, Pill, SearchInput, Tabs, Toolbar,
   bulkResult, deleteAction, fmtDate, fmtMoney, useToast,
 } from '../crm/ui'
 import Icon from '../../shared/ui/Icon'
 import { ops } from './opsApi'
-import { DueCell, LinkButton, personName, personOptions, searchHit, trackerRowMatch } from './opsShared'
+import { DueCell, LinkButton, dueState, personName, personOptions, searchHit, trackerRowMatch } from './opsShared'
 
 // Small icon and one-line description for each tracker field type in the + list
 const FIELD_ICON = { text: 'text', number: 'number', date: 'date', expiry: 'date', select: 'status', yesno: 'status', money: 'number' }
@@ -38,6 +38,42 @@ export function toField(f) {
   }
 }
 
+// One word has one colour, the same as on the other pages
+const WORD_TONE = {
+  Done: 'green', 'Meets expectations': 'green', 'Exceeds expectations': 'green',
+  'In progress': 'blue', 'Not started': 'gray',
+  Pending: 'amber', 'Waiting on provider': 'amber', 'Waiting on employee': 'amber', 'Needs follow-up': 'amber', 'Needs improvement': 'amber',
+  'Action plan': 'red', Unsatisfactory: 'red',
+}
+
+/** Coloured cell for due dates and statuses, like the Providers table. */
+function cellTone(f, v, vals) {
+  if (!v) return null
+  if (f.type === 'select') return WORD_TONE[v] || null
+  return f.type === 'expiry' ? dueNow(v, vals)?.tone || null : null
+}
+
+/** What is close or late. A finished step (status Done) never is. */
+function dueNow(v, vals) {
+  const due = v && vals?.status !== 'Done' ? dueState(v) : null
+  return due && due.tone !== 'green' ? due : null
+}
+
+function dueText(v, vals) {
+  const due = dueNow(v, vals)
+  return due ? `${due.label} · ${fmtDate(v)}` : fmtDate(v)
+}
+
+/* The few facts every tracker has, so records of different trackers fit in one table */
+const filled = (tab, r, test) => tab?.fields.find((f) => test(f) && r.vals?.[f.id])
+const statusField = (tab, r) => filled(tab, r, (f) => f.type === 'select' && WORD_TONE[r.vals[f.id]])
+const dueField = (tab, r) => filled(tab, r, (f) => f.type === 'expiry')
+const recordText = (tab, r) => {
+  const main = filled(tab, r, (f) => f.type === 'text' || (f.type === 'select' && !WORD_TONE[r.vals[f.id]]))
+  return main ? String(r.vals[main.id]) : ''
+}
+const needsAttention = (tab, r) => Boolean(tab?.fields.some((f) => f.type === 'expiry' && dueNow(r.vals?.[f.id], r.vals)))
+
 export function cellValue(f, v) {
   if (v === undefined || v === null || v === '') return null
   if (f.type === 'expiry') return <DueCell date={v} />
@@ -47,7 +83,7 @@ export function cellValue(f, v) {
 }
 
 /** Add or edit one tracker row, with optional file attachments saved to the document vault. */
-export function TrackerRowModal({ open, tab, row, people, fixedStaffId, onClose, onSaved }) {
+export function TrackerRowModal({ open, tab, tabs, onTab, row, people, fixedStaffId, onClose, onSaved }) {
   const [v, setV] = useState({})
   const [files, setFiles] = useState({})
   const [error, setError] = useState('')
@@ -93,7 +129,7 @@ export function TrackerRowModal({ open, tab, row, people, fixedStaffId, onClose,
     <Modal
       open={open}
       size="lg"
-      title={`${row?.id ? 'Edit' : 'Add'} · ${tab.name}`}
+      title={row?.id ? `Edit · ${tab.name}` : tabs ? 'New record' : `Add · ${tab.name}`}
       subtitle={tab.description}
       onClose={onClose}
       footer={
@@ -105,6 +141,9 @@ export function TrackerRowModal({ open, tab, row, people, fixedStaffId, onClose,
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
+        {tabs && !row?.id && (
+          <Field field={{ name: 'tracker', label: 'Tracker *', type: 'select', noEmpty: true, options: tabs.map((t) => ({ value: t.id, label: t.name })) }} value={tab.id} values={v} onChange={(id) => { setError(''); setFiles({}); setV((p) => ({ staffId: p.staffId })); onTab(id) }} />
+        )}
         {!fixedStaffId && (
           <Field field={{ name: 'staffId', label: tab.scope === 'STAFF' ? 'Staff member *' : 'Provider *', type: 'select', options: personOptions(people) }} value={v.staffId} values={v} onChange={(val) => setV((p) => ({ ...p, staffId: val }))} />
         )}
@@ -135,7 +174,9 @@ export function TrackerTable({ tab, rows, people, files = [], showPerson = true,
       type: FIELD_ICON[f.type] || 'text',
       desc: FIELD_DESC[f.type] || 'Tracker field',
       sortValue: (r) => r.vals?.[f.id] ?? '',
-      render: (r) => cellValue(f, r.vals?.[f.id]),
+      nowrap: f.type === 'expiry' || f.type === 'date',
+      render: (r) => (f.type === 'expiry' && r.vals?.[f.id] ? dueText(r.vals[f.id], r.vals) : cellValue(f, r.vals?.[f.id])),
+      tone: (r) => cellTone(f, r.vals?.[f.id], r.vals),
     })),
     ...(tab.fields.some((f) => f.type === 'file') ? [{
       key: '__files', label: 'Files', type: 'link', desc: 'Files attached to the row', sortable: false,
@@ -143,7 +184,7 @@ export function TrackerTable({ tab, rows, people, files = [], showPerson = true,
         const mine = files.filter((x) => String(x.linkRef || '').startsWith(`row:${r.id}:`))
         return mine.length ? (
           <span className="flex flex-col gap-0.5">
-            {mine.map((x) => <a key={x.id} href={ops.fileUrl(x.id)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-700 hover:underline"><Icon name="note" className="h-3.5 w-3.5" />{x.name}</a>)}
+            {mine.map((x) => <a key={x.id} href={ops.fileUrl(x.id)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-700 hover:underline"><Icon name="note" className="h-3.5 w-3.5" />{x.name}</a>)}
           </span>
         ) : null
       },
@@ -161,6 +202,7 @@ export function TrackerTable({ tab, rows, people, files = [], showPerson = true,
   return (
     <DataTable
       columns={cols}
+      onRowClick={onEdit}
       actions={rowActions}
       tableKey={`tracker-${tab.id}`}
       defaultColumns={defaultColumns}
@@ -267,27 +309,59 @@ export function TrackerEditor({ open, tab, scope, onClose, onSaved }) {
  * Configurable trackers page. scope PROVIDER: CME, education, malpractice, peer review, contracts,
  * provider onboarding. scope STAFF: onboarding checklist and performance evaluations.
  */
+/** Records of several trackers in one table. Pick one tracker to see all of its own columns. */
+function AllRecordsTable({ rows, tabOf, people, isStaff, loading, onEdit, onDeleted, empty }) {
+  const byId = Object.fromEntries(people.map((m) => [m.id, m]))
+  const due = (r) => { const f = dueField(tabOf(r), r); return f ? r.vals[f.id] : '' }
+  const status = (r) => { const f = statusField(tabOf(r), r); return f ? r.vals[f.id] : '' }
+  return (
+    <DataTable
+      rows={rows}
+      loading={loading}
+      empty={empty}
+      onRowClick={onEdit}
+      actions={(sel) => [
+        sel.length === 1 && { label: 'Edit', tone: 'primary', onClick: () => onEdit(sel[0]) },
+        deleteAction(sel, {
+          one: 'record', many: 'records', message: 'Files already saved to the document vault stay there.', remove: (r) => ops.deleteRow(r.id), after: onDeleted,
+        }),
+      ]}
+      columns={[
+        { key: 'person', label: isStaff ? 'Staff member' : 'Provider', sortValue: (r) => personName(byId[r.staffId]), render: (r) => <b className="font-semibold">{personName(byId[r.staffId])}</b> },
+        { key: 'tracker', label: 'Tracker', sortValue: (r) => tabOf(r)?.name, render: (r) => tabOf(r)?.name },
+        { key: 'record', label: 'Record', sortValue: (r) => recordText(tabOf(r), r), render: (r) => recordText(tabOf(r), r) },
+        { key: 'due', label: 'Due', nowrap: true, sortValue: due, render: (r) => due(r) && dueText(due(r), r.vals), tone: (r) => dueNow(due(r), r.vals)?.tone },
+        { key: 'status', label: 'Status', nowrap: true, sortValue: status, render: status, tone: (r) => WORD_TONE[status(r)] },
+        { key: 'updatedAt', label: 'Updated', nowrap: true, render: (r) => (r.updatedAt ? fmtDate(r.updatedAt) : null) },
+      ]}
+    />
+  )
+}
+
 export default function TrackersPage({ scope = 'PROVIDER' }) {
   const isStaff = scope === 'STAFF'
   const [tabs, setTabs] = useState([])
   const [people, setPeople] = useState([])
   const [rows, setRows] = useState([])
   const [files, setFiles] = useState([])
-  const [current, setCurrent] = useState(null)
+  const [group, setGroup] = useState(null)
+  const [picked, setPicked] = useState('ALL') // one tracker of the open group
+  const [person, setPerson] = useState('ALL')
+  const [attention, setAttention] = useState(false)
+  const [formTab, setFormTab] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
-  const [person, setPerson] = useState('ALL')
   const [editing, setEditing] = useState(null)
   const [deleting, setDeleting] = useState(null)
   const [manage, setManage] = useState(false)
   const [editor, setEditor] = useState(null)
+  const [rowsReady, setRowsReady] = useState(false)
   const [toast, showToast] = useToast()
 
   async function loadTabs() {
     const t = await ops.trackers(scope)
     setTabs(t)
-    setCurrent((c) => (c && t.some((x) => x.id === c && !x.hidden) ? c : t.find((x) => !x.hidden)?.id || null))
     return t
   }
 
@@ -310,28 +384,44 @@ export default function TrackersPage({ scope = 'PROVIDER' }) {
   }
   useEffect(() => { load() }, [scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function loadRows(tabId) {
-    if (!tabId) return setRows([])
+  const tabKey = tabs.map((t) => t.id).join()
+  async function loadRows() {
     try {
-      setRows(await ops.trackerRows({ tabId }))
+      setRows(isStaff ? (await Promise.all(tabs.map((t) => ops.trackerRows({ tabId: t.id })))).flat() : await ops.trackerRows({}))
     } catch (e) {
       setError(e.message)
+    } finally {
+      setRowsReady(true)
     }
   }
-  useEffect(() => { loadRows(current) }, [current])
+  useEffect(() => { if (tabKey) loadRows() }, [tabKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const tab = tabs.find((t) => t.id === current)
+  const groupOf = (t) => t.groupName || 'Custom'
   const visibleTabs = tabs.filter((t) => !t.hidden)
+  const tabOf = (r) => visibleTabs.find((t) => t.id === r.tabId)
+  const groups = [...new Set(visibleTabs.map(groupOf))]
+  const openGroup = groups.includes(group) ? group : groups[0]
+  const groupTabs = visibleTabs.filter((t) => groupOf(t) === openGroup)
+  // One tracker is open when it was picked, or when the group has only one
+  const tab = groupTabs.length === 1 ? groupTabs[0] : groupTabs.find((t) => t.id === picked) || null
   const byId = useMemo(() => Object.fromEntries(people.map((m) => [m.id, m])), [people])
   /* Search: the person (name, role), any column of the row (hidden money and file columns excluded) and the names of files attached to it */
   const rowHit = (r) => {
     const m = byId[r.staffId]
     const attached = files.filter((f) => f.linkRef?.startsWith(`row:${r.id}:`)).flatMap((f) => [f.name, f.docType])
-    return searchHit(q, [personName(m), m?.specialty, m?.designation, m?.jobTitle, ...attached]) || Boolean(trackerRowMatch(tab?.fields, r.vals, q))
+    return searchHit(q, [personName(m), m?.specialty, m?.designation, m?.jobTitle, tabOf(r)?.name, ...attached]) || Boolean(trackerRowMatch(tabOf(r)?.fields, r.vals, q))
   }
-  const shown = rows.filter((r) => byId[r.staffId]
-    && (person === 'ALL' || r.staffId === person)
-    && (!q.trim() || rowHit(r)))
+  const known = rows.filter((r) => byId[r.staffId] && tabOf(r))
+  const inGroup = known.filter((r) => groupOf(tabOf(r)) === openGroup)
+  const inTab = tab ? inGroup.filter((r) => r.tabId === tab.id) : inGroup
+  const shown = inTab
+    .filter((r) => person === 'ALL' || r.staffId === person)
+    .filter((r) => !attention || needsAttention(tabOf(r), r))
+    .filter((r) => !q.trim() || rowHit(r))
+  const openRow = (r) => { setFormTab(r.tabId); setEditing(r) }
+  const afterDelete = (r) => { showToast(bulkResult('deleted', r), r.failed ? 'error' : undefined); loadRows() }
+  const wait = loading || (Boolean(tabKey) && !rowsReady)
+  const empty = inTab.length ? 'No records match.' : `No records in ${tab?.name || openGroup} yet.`
 
   // CME-style goal: credits per person in the current window
   const goal = tab?.goal?.need ? tab.goal : null
@@ -341,42 +431,52 @@ export default function TrackersPage({ scope = 'PROVIDER' }) {
     from.setFullYear(from.getFullYear() - (goal.years || 2))
     const field = goal.field || 'credits'
     return people.map((m) => {
-      const credits = rows.filter((r) => r.staffId === m.id && (!r.vals?.done || new Date(r.vals.done) >= from)).reduce((s, r) => s + Number(r.vals?.[field] || 0), 0)
+      const credits = rows.filter((r) => r.staffId === m.id && r.tabId === tab.id && (!r.vals?.done || new Date(r.vals.done) >= from)).reduce((s, r) => s + Number(r.vals?.[field] || 0), 0)
       return { id: m.id, name: personName(m), credits, need: Number(goal.need) }
     }).sort((a, b) => a.credits / a.need - b.credits / b.need)
-  }, [goal, people, rows])
-
-  const groups = [...new Set(visibleTabs.map((t) => t.groupName || 'Custom'))]
+  }, [goal, people, rows, tab])
 
   return (
     <div>
       <PageHeader
         title={isStaff ? 'Onboarding & reviews' : 'Provider trackers'}
         subtitle={isStaff
-          ? 'New-hire checklists and performance evaluations for every staff member. Overdue steps and review dates are tracked automatically.'
-          : 'CME, education, malpractice, peer review, contracts and provider onboarding. Expiration and due dates feed provider compliance.'}
+          ? 'New-hire checklists and performance reviews for every staff member.'
+          : 'Education, malpractice, peer review, contracts and onboarding for every provider.'}
         actions={
           <>
             <Button variant="secondary" onClick={() => setManage(true)}>Manage trackers</Button>
-            {tab && <Button onClick={() => setEditing({})}><Icon name="plus" className="h-4 w-4" /> Add to {tab.name}</Button>}
+            {groupTabs.length > 0 && <Button onClick={() => { setFormTab((tab || groupTabs[0]).id); setEditing({}) }}><Icon name="plus" /> New record</Button>}
           </>
         }
       />
       <Alert>{error}</Alert>
-      {groups.length > 0 && (
-        <Tabs
-          value={current}
-          onChange={setCurrent}
-          tabs={groups.flatMap((g) => visibleTabs.filter((t) => (t.groupName || 'Custom') === g).map((t) => ({ value: t.id, label: t.name })))}
-        />
-      )}
-      {tab && (
+      {groupTabs.length > 0 && (
         <>
-          {tab.description && <p className="-mt-1 mb-4 text-[13px] text-mist-600">{tab.groupName ? <b className="font-semibold text-mist-700">{tab.groupName} · </b> : null}{tab.description}</p>}
+          <Tabs
+            value={openGroup}
+            onChange={(g) => { setGroup(g); setPicked('ALL') }}
+            tabs={groups.map((g) => ({ value: g, label: g, count: wait ? undefined : known.filter((r) => groupOf(tabOf(r)) === g).length }))}
+          />
+          <Toolbar>
+            <SearchInput value={q} onChange={setQ} placeholder={isStaff ? 'Staff member, record, file' : 'Provider, record, file'} />
+            {groupTabs.length > 1 && <FilterSelect label="Tracker" value={picked} onChange={setPicked} allLabel="All" allCount={inGroup.length} options={groupTabs.map((t) => ({ value: t.id, label: t.name, count: inGroup.filter((r) => r.tabId === t.id).length }))} />}
+            <FilterSelect label={isStaff ? 'Staff member' : 'Provider'} value={person} onChange={setPerson} allLabel="Everyone" options={personOptions(people)} />
+            <label className="inline-flex h-8 items-center gap-2 text-[13px] font-medium text-navy">
+              <input type="checkbox" checked={attention} onChange={(e) => setAttention(e.target.checked)} />
+              Needs attention ({inTab.filter((r) => needsAttention(tabOf(r), r)).length})
+            </label>
+          </Toolbar>
+          {tab
+            ? <TrackerTable key={tab.id} tab={tab} rows={shown} people={people} files={files} loading={wait} onEdit={openRow} onDeleted={afterDelete} empty={empty} />
+            : <AllRecordsTable key={openGroup} rows={shown} tabOf={tabOf} people={people} isStaff={isStaff} loading={wait} onEdit={openRow} onDeleted={afterDelete} empty={empty} />}
           {goal && (
-            <div className="mb-4 rounded-[5px] border border-mist-200 bg-white p-4">
-              <p className="m-0 mb-3 text-[13px] text-mist-700"><b className="font-semibold text-ink-950">Goal:</b> {goal.need} {goal.field || 'credits'} every {goal.years || 2} years{goal.label ? ` · ${goal.label}` : ''}</p>
-              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <Card
+              className="mt-4"
+              title={`Goal: ${goal.need} ${goal.field || 'credits'} every ${goal.years || 2} years`}
+              subtitle={goal.label || undefined}
+            >
+              <div className="grid gap-x-10 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
                 {goalRows.slice(0, 12).map((g) => (
                   <div key={g.id} className="grid grid-cols-[minmax(0,1fr)_90px_auto] items-center gap-2 text-[13px]">
                     <span className="truncate font-medium text-navy">{g.name}</span>
@@ -385,24 +485,21 @@ export default function TrackersPage({ scope = 'PROVIDER' }) {
                   </div>
                 ))}
               </div>
-            </div>
+            </Card>
           )}
-          <Toolbar>
-            <SearchInput value={q} onChange={setQ} placeholder={`Search ${tab.name}…`} />
-            <FilterSelect label={isStaff ? 'Staff member' : 'Provider'} value={person} onChange={setPerson} allLabel="Everyone" options={personOptions(people)} />
-          </Toolbar>
-          <TrackerTable tab={tab} rows={shown} people={people} files={files} loading={loading} onEdit={setEditing} onDeleted={(r) => { showToast(bulkResult('deleted', r), r.failed ? 'error' : undefined); loadRows(current) }} empty={rows.length ? `Nothing in ${tab.name} matches this search or this filter.` : undefined} />
         </>
       )}
-      {!loading && !tab && <p className="text-sm text-mist-600">No trackers are shown. Use “Manage trackers” to show or add one.</p>}
+      {!loading && !groupTabs.length && <div className="flex flex-wrap items-center gap-3 text-sm text-mist-600">No trackers are shown. <Button variant="secondary" onClick={() => setManage(true)}>Manage trackers</Button></div>}
 
       <TrackerRowModal
         open={Boolean(editing)}
-        tab={tab}
+        tab={tabs.find((t) => t.id === formTab)}
+        tabs={visibleTabs}
+        onTab={setFormTab}
         row={editing}
         people={people}
         onClose={() => setEditing(null)}
-        onSaved={async () => { showToast('Saved'); await loadRows(current); setFiles(await ops.files('VAULT').catch(() => [])) }}
+        onSaved={async () => { showToast('Saved'); await loadRows(); setFiles(await ops.files('VAULT').catch(() => [])) }}
       />
       <ConfirmModal
         open={Boolean(deleting)}
@@ -413,7 +510,7 @@ export default function TrackersPage({ scope = 'PROVIDER' }) {
           try {
             await ops.deleteRow(deleting.id)
             showToast('Deleted')
-            loadRows(current)
+            loadRows()
           } catch (e) {
             showToast(e.message, 'error')
           }

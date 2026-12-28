@@ -87,7 +87,7 @@ export default function ReferralDetailPage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <h1 className="m-0 text-[24px] tracking-[-0.02em] text-ink-950" style={{ fontWeight: 500 }}>
+            <h1 className="page-title m-0">
               <AppLink to={`/app/crm/patients/${r.patientId}`} className="text-ink-950 hover:text-brand-700">{r.patientName}</AppLink>
             </h1>
             {r.priority && <Pill tone={PRIORITIES.find((p) => p.value === r.priority)?.tone}>{labelOf(PRIORITIES, r.priority)} priority</Pill>}

@@ -25,11 +25,14 @@ const MODULE_GROUPS = {
     { id: 'insights', label: 'Insights', items: ['crm-call-analytics', 'crm-targets'] },
     { id: 'setup', label: 'Setup', items: ['crm-integrations'] },
   ],
+  // Set up the practice first, then follow the work: add people, get them approved, run the office
   ops: [
-    { id: 'providers', label: 'Providers', items: ['creds', 'creds-compliance', 'creds-checks', 'creds-payers', 'creds-groups', 'creds-privileges', 'creds-trackers', 'creds-import'] },
-    { id: 'people', label: 'Staff', items: ['staff', 'staff-onboarding', 'staff-import', 'training'] },
-    { id: 'compliance', label: 'Vendors & compliance', items: ['vendors', 'vendor-invoices', 'vendor-specialties', 'docvault'] },
-    { id: 'resources', label: 'Resources', items: ['resources', 'inventory'] },
+    { id: 'setup', label: 'Practice setup', items: ['creds-groups', 'vendor-specialties'] },
+    { id: 'providers', label: 'Providers', items: ['creds', 'creds-import', 'creds-trackers'] },
+    { id: 'credentialing', label: 'Credentialing', items: ['creds-checks', 'creds-payers', 'creds-privileges', 'creds-compliance'] },
+    { id: 'people', label: 'Staff', items: ['staff', 'staff-import', 'staff-onboarding', 'training'] },
+    { id: 'vendors', label: 'Vendors', items: ['vendors', 'vendor-invoices'] },
+    { id: 'resources', label: 'Documents & supplies', items: ['docvault', 'resources', 'inventory'] },
   ],
   mkt: [
     { id: 'outreach', label: 'Campaigns', items: ['mkt-overview', 'email', 'mkt-automations', 'mkt-audiences'] },

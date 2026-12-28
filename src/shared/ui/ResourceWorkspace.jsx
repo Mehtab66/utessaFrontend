@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Select from './Select'
 import LogoLoader from './LogoLoader'
 import Icon from './Icon'
-import { ActionMenu, toneCell } from '../../features/crm/ui'
+import { ActionMenu, Button, ConfirmModal, Field as FormField, Modal, toneCell } from '../../features/crm/ui'
 import { AddColumnButton, useTableColumns } from './TableColumns'
 
 export function ResourceWorkspace({
@@ -125,6 +125,10 @@ export function ResourceWorkspace({
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
   const [step, setStep] = useState(0)
+  const [dirty, setDirty] = useState(false) // something was typed: ask before closing
+  const [asking, setAsking] = useState(false)
+  const [notice, setNotice] = useState(null) // what else happened on save: onCreate/onEdit may return { text, error }
+  const formRef = useRef(null)
   const [values, setValues] = useState(() => form.defaults())
 
   const sections = form.sections
@@ -134,7 +138,22 @@ export function ResourceWorkspace({
   const current = sections[step] || sections[0]
   const isLast = step >= sections.length - 1
 
+  // Each step starts at the top of the window
+  useEffect(() => { formRef.current?.parentElement?.scrollTo(0, 0) }, [step])
+
+  function change(patch) {
+    setDirty(true)
+    setValues((prev) => ({ ...prev, ...patch }))
+  }
+
+  function closeForm() {
+    if (saving) return
+    if (dirty) setAsking(true)
+    else setOpen(false)
+  }
+
   function openCreate() {
+    setDirty(false)
     setEditing(null)
     setValues(form.defaults())
     setFormError('')
@@ -143,6 +162,7 @@ export function ResourceWorkspace({
   }
 
   function openEdit(row) {
+    setDirty(false)
     setEditing(row)
     setValues(form.fromRow(row))
     setFormError('')
@@ -181,9 +201,10 @@ export function ResourceWorkspace({
     if (!validateStep()) return
     setSaving(true)
     setFormError('')
+    setNotice(null)
     try {
-      if (editing) await onEdit(editing.id, values)
-      else await onCreate(values)
+      const done = editing ? await onEdit(editing.id, values) : await onCreate(values)
+      setNotice(done?.text ? done : null)
       setOpen(false)
       setSelected([])
       await onRefresh()
@@ -199,7 +220,7 @@ export function ResourceWorkspace({
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="m-0 text-[24px] font-semibold tracking-[-0.02em] text-ink-950">{title}</h1>
+            <h1 className="page-title m-0">{title}</h1>
             {!loading && (
               <span className="rounded-md bg-mist-200 px-2.5 py-0.5 text-[12.5px] font-medium text-mist-700">{rows.length}</span>
             )}
@@ -216,6 +237,12 @@ export function ResourceWorkspace({
         </button>
       </div>
 
+      {notice && (
+        <p className={`mb-4 flex items-start justify-between gap-3 rounded-[5px] border px-3.5 py-3 text-sm font-semibold ${notice.error ? 'border-danger-200 bg-danger-50 text-warn' : 'border-brand-200 bg-brand-50 text-brand-800'}`} role={notice.error ? 'alert' : 'status'}>
+          {notice.text}
+          <button type="button" aria-label="Close message" onClick={() => setNotice(null)}><Icon name="x" className="h-4 w-4" /></button>
+        </p>
+      )}
       {error && (
         <p className="mb-4 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-semibold text-warn" role="alert">
           {error}
@@ -362,195 +389,79 @@ export function ResourceWorkspace({
         </div>
       </div>
 
-      {open && (
-        <div className="fixed inset-0 z-50 bg-ink-950/45 px-3 py-4 sm:px-4 sm:py-6">
-          <form
-            onSubmit={stepped && !isLast ? goNext : submit}
-            className="flex h-full w-full flex-col overflow-hidden rounded-none bg-white shadow-xl sm:rounded-none"
-          >
-            <div className="shrink-0 border-b border-mist-200 px-5 pt-4 pb-0">
-              <div className="flex items-start justify-between gap-3 pb-3">
-                <div>
-                  <h2 className="m-0 text-xl font-bold text-navy">{editing ? 'Edit record' : addLabel}</h2>
-                </div>
-                <button type="button" className="text-sm font-semibold text-mist-700 hover:text-navy" onClick={() => setOpen(false)}>
-                  Close
-                </button>
-              </div>
-
-              {stepped && (
-                <div
-                  className="grid gap-0"
-                  style={{ gridTemplateColumns: `repeat(${sections.length}, minmax(0, 1fr))` }}
-                  role="tablist"
-                  aria-label="Form steps"
-                >
-                  {sections.map((section, i) => {
-                    const label = (section.title || '').replace(/^\d+\s·\s/, '') || `Step ${i + 1}`
-                    const active = i === step
-                    const done = i < step
-                    const clickable = i <= step
-                    return (
-                      <button
-                        key={section.title || i}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        disabled={!clickable}
-                        title={label}
-                        onClick={() => {
-                          if (!clickable) return
-                          setFormError('')
-                          setStep(i)
-                        }}
-                        className={`relative flex min-w-0 items-center justify-center gap-2 border-b-2 px-2 py-3 text-left transition sm:justify-start sm:px-3 ${
-                          active
-                            ? 'border-brand-600 bg-brand-50'
-                            : done
-                              ? 'border-transparent hover:bg-mist-25'
-                              : 'border-transparent opacity-55'
-                        } ${clickable ? 'cursor-pointer' : 'cursor-not-allowed'}`}
-                      >
-                        <span
-                          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${
-                            active
-                              ? 'bg-brand-600 text-white'
-                              : done
-                                ? 'bg-brand-50 text-brand-800'
-                                : 'bg-mist-100 text-mist-500'
-                          }`}
-                        >
-                          {done ? '✓' : i + 1}
-                        </span>
-                        <span className="hidden min-w-0 sm:block">
-                          <span className={`block truncate text-[12px] font-semibold leading-tight ${active ? 'text-brand-700' : 'text-navy'}`}>
-                            {label}
-                          </span>
-                          <span className="block text-[12px] font-medium text-mist-500">
-                            {done ? 'Done' : active ? 'Current' : 'Upcoming'}
-                          </span>
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-                <section className="flex min-h-full flex-col rounded-xl border border-mist-200 bg-mist-25 p-5">
-                  {current.title && (
-                    <h3 className="mb-1 text-[16px] font-bold text-navy">{current.title}</h3>
-                  )}
-                  {current.hint && <p className="mb-4 text-[13px] text-mist-700">{current.hint}</p>}
-                  {!current.hint && current.title && <div className="mb-4" />}
-                  <div className="grid flex-1 content-start gap-3 sm:grid-cols-2">
-                    {(current.fields || []).map((field) => (
-                      <Field
-                        key={field.name}
-                        field={field}
-                        value={values[field.name]}
-                        values={values}
-                        setFields={(patch) => setValues((prev) => ({ ...prev, ...patch }))}
-                        onChange={(next) => setValues((prev) => ({ ...prev, [field.name]: next }))}
-                      />
-                    ))}
-                  </div>
-                </section>
-              </div>
-
-              {formError && (
-                <p className="shrink-0 px-5 pb-2 text-sm font-semibold text-warn" role="alert">
-                  {formError}
-                </p>
-              )}
-            </div>
-
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-mist-200 bg-white px-5 py-4">
-              <button type="button" className="min-h-11 rounded-lg border border-mist-300 px-4 text-sm font-semibold" onClick={() => setOpen(false)}>
-                Cancel
-              </button>
-              <div className="flex flex-wrap gap-2">
-                {stepped && step > 0 && (
-                  <button type="button" className="min-h-11 rounded-lg border border-mist-300 px-4 text-sm font-semibold" onClick={goBack}>
-                    Back
+      <Modal
+        open={open}
+        title={editing ? `Edit ${editing.name || [editing.firstName, editing.lastName].filter(Boolean).join(' ') || 'record'}` : String(addLabel).replace(/^\+\s*/, '')}
+        onClose={asking ? () => setAsking(false) : closeForm}
+        footer={
+          <>
+            {formError && <p className="mr-auto max-w-[55%] text-[13px] font-semibold text-warn" role="alert">{formError}</p>}
+            {stepped && step > 0 && <Button variant="secondary" onClick={goBack}>Back</Button>}
+            <Button variant="secondary" onClick={closeForm}>Cancel</Button>
+            <Button onClick={() => formRef.current?.requestSubmit()} disabled={saving}>{stepped && !isLast ? 'Next' : saving ? 'Saving…' : 'Save'}</Button>
+          </>
+        }
+      >
+        <form ref={formRef} onSubmit={stepped && !isLast ? goNext : submit}>
+          {stepped && (
+            <ol className="m-0 mb-5 flex list-none flex-wrap gap-x-6 gap-y-2 border-b border-mist-200 p-0 pb-4">
+              {sections.map((section, i) => (
+                <li key={section.title || i}>
+                  <button
+                    type="button"
+                    disabled={i >= step}
+                    aria-current={i === step ? 'step' : undefined}
+                    onClick={() => { setFormError(''); setStep(i) }}
+                    className={`flex items-center gap-2 text-left text-[13px] font-bold ${i === step ? 'text-navy' : i < step ? 'text-brand-700 hover:underline' : 'text-mist-500'}`}
+                  >
+                    <span className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border-2 text-[12px] ${i === step ? 'border-brand-600 bg-brand-600 text-white' : i < step ? 'border-brand-600 text-brand-700' : 'border-mist-300'}`}>
+                      {i < step ? <Icon name="check" className="h-3.5 w-3.5" strokeWidth={2.6} /> : i + 1}
+                    </span>
+                    {(section.title || '').replace(/^\d+\s·\s/, '') || `Step ${i + 1}`}
                   </button>
-                )}
-                {stepped && !isLast ? (
-                  <button type="submit" className="min-h-11 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-800">
-                    Continue
-                  </button>
-                ) : (
-                  <button type="submit" disabled={saving} className="min-h-11 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60">
-                    {saving ? 'Saving…' : 'Save'}
-                  </button>
-                )}
-              </div>
-            </div>
-          </form>
-        </div>
-      )}
+                </li>
+              ))}
+            </ol>
+          )}
+          {current.hint && <p className="m-0 mb-3 text-[12.5px] text-mist-700">{current.hint}</p>}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(current.fields || []).map((field) => (
+              <Field
+                key={field.name}
+                field={field}
+                value={values[field.name]}
+                values={values}
+                setFields={change}
+                onChange={(next) => change({ [field.name]: next })}
+              />
+            ))}
+          </div>
+          <button type="submit" className="hidden" aria-hidden="true" tabIndex={-1} />
+        </form>
+      </Modal>
+      <ConfirmModal
+        open={open && asking}
+        title="Close without saving?"
+        message="What you typed in this window will be lost."
+        confirmLabel="Close without saving"
+        onClose={() => setAsking(false)}
+        onConfirm={() => { setAsking(false); setOpen(false) }}
+      />
     </div>
   )
 }
 
-function Field({ field, value, values, setFields, onChange }) {
-  if (field.type === 'panel') return <div className="sm:col-span-2">{field.render({ values, setFields })}</div>
+/** The same fields as every other form window; the select lists here already have their own empty choice. */
+function Field({ field, ...rest }) {
   if (field.type === 'heading') {
     return (
-      <div className="sm:col-span-2 mt-1 border-t border-mist-200 pt-4 first:mt-0 first:border-t-0 first:pt-0">
-        <h4 className="m-0 text-[13px] font-semibold text-brand-700">{field.label}</h4>
-        {field.hint && <p className="mt-1 text-[12px] font-normal text-mist-700">{field.hint}</p>}
+      <div className="mt-2 sm:col-span-2 first:mt-0">
+        <h3 className="m-0 text-[12px] font-semibold text-brand-700">{field.label}</h3>
+        {field.hint && <p className="m-0 mt-0.5 text-[12.5px] text-mist-700">{field.hint}</p>}
       </div>
     )
   }
-
-  return (
-    <label
-      className={`block text-[12.5px] font-semibold text-navy ${field.full ? 'sm:col-span-2' : field.span2 ? 'sm:col-span-2' : ''}`}
-    >
-      {field.label}
-      {field.type === 'select' ? (
-        <Select
-          className="mt-1 w-full rounded-lg border border-mist-300 bg-white px-3 py-2.5 text-sm font-normal"
-          value={value ?? ''}
-          onChange={(e) => onChange(e.target.value)}
-          required={field.required}
-        >
-          {(field.options || []).map((opt) => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
-          ))}
-        </Select>
-      ) : field.type === 'textarea' ? (
-        <textarea
-          className="mt-1 w-full rounded-lg border border-mist-300 bg-white px-3 py-2.5 text-sm font-normal"
-          rows={field.rows || 3}
-          value={value ?? ''}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      ) : field.type === 'checkbox' ? (
-        <span className="mt-2 flex items-center gap-2 font-normal">
-          <input
-            type="checkbox"
-            checked={Boolean(value)}
-            onChange={(e) => onChange(e.target.checked)}
-          />
-          {field.hint || 'Yes'}
-        </span>
-      ) : (
-        <input
-          className="mt-1 w-full rounded-lg border border-mist-300 bg-white px-3 py-2.5 text-sm font-normal"
-          type={field.type || 'text'}
-          value={value ?? ''}
-          onChange={(e) => onChange(e.target.value)}
-          required={field.required}
-          placeholder={field.placeholder}
-          step={field.step}
-        />
-      )}
-    </label>
-  )
+  return <FormField field={{ ...field, noEmpty: true, span: field.full || field.span2 ? 2 : field.span }} {...rest} />
 }
 
 export function useResourceList(loader) {

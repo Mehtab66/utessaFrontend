@@ -295,19 +295,12 @@ export default function HospitalPrivilegesPage() {
               </tbody>
             </table>
           </div>
-          <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-mist-200 px-3 py-2 text-[12px] text-mist-600">
-            <span>
-              ✓ granted · T temporary · … in review · ✕ denied · – resigned ·{' '}
-              <span className="rounded-[5px] px-1 ring-[1.5px] ring-sun-500">yellow</span> reappointment within 90 days ·{' '}
-              <span className="rounded-[5px] px-1 ring-[1.5px] ring-danger-600">red</span> within 30 days or past due · + request privileges
-            </span>
-            {fFac === 'ALL' && hiddenFacilities.length > 0 && (
-              <span>
-                {hiddenFacilities.length} hidden: {hiddenFacilities.map((f) => f.name).join(', ')} ·{' '}
-                <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setView('facilities')}>Manage in Facilities</button>
-              </span>
-            )}
-          </div>
+          {fFac === 'ALL' && hiddenFacilities.length > 0 && (
+            <div className="border-t border-mist-200 px-3 py-2 text-[12px] text-mist-600">
+              {hiddenFacilities.length} hidden: {hiddenFacilities.map((f) => f.name).join(', ')} ·{' '}
+              <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setView('facilities')}>Manage in Facilities</button>
+            </div>
+          )}
         </div>
       )}
       {view === 'list' && (

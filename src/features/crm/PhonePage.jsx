@@ -767,7 +767,7 @@ function HandlingSection({ overview, toast, onSaved }) {
         {HANDLING_TABS.map((t) => (
           <button key={t.value} type="button" onClick={() => setTab(t.value)} className={`relative px-3 pb-2.5 pt-1.5 text-[13px] font-medium ${tab === t.value ? 'text-navy' : 'text-mist-500 hover:text-mist-700'}`}>
             {t.label}
-            {tab === t.value && <span className="absolute bottom-0 left-2 right-2 h-0.5 rounded-t-sm bg-brand-600" />}
+            {tab === t.value && <span className="tab-line" />}
           </button>
         ))}
       </div>

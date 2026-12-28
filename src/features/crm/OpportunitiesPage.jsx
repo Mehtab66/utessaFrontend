@@ -311,7 +311,7 @@ export function OpportunityDetailPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="m-0 text-[12px] font-semibold text-mist-500">Opportunity</p>
-            <h1 className="m-0 text-[24px] font-bold tracking-[-0.02em] text-navy">{o.name}</h1>
+            <h1 className="page-title m-0">{o.name}</h1>
             <p className="m-0 mt-1 text-[13px] text-mist-700">
               <AppLink to={`/app/crm/patients/${o.patientId}`} className="font-semibold text-brand-700">{o.patientName}</AppLink>
               {o.serviceLine ? ` · ${o.serviceLine}` : ''}{o.providerName ? ` · ${o.providerName}` : ''}

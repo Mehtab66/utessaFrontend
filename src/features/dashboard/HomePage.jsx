@@ -165,7 +165,7 @@ export default function HomePage() {
   return (
     <div className="mx-auto w-full max-w-[1180px] pb-6">
       {!user?.emailVerified && (
-        <div className="mb-5 rounded-[5px] border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-700">
+        <div className="mb-5 rounded-[5px] border border-danger-100 bg-danger-50 px-4 py-3 text-[13.5px] text-danger-700">
           <b>Verify your email</b> to unlock patient-information features for this practice.
         </div>
       )}
@@ -174,8 +174,8 @@ export default function HomePage() {
       {/* Greeting header */}
       <div className="mb-7 mt-2 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="m-0 text-[15px] text-mist-500">{today}</p>
-          <h1 className="m-0 mt-1 text-[30px] font-semibold tracking-[-0.02em] text-ink-950">{greeting()}, {firstName}</h1>
+          <p className="m-0 text-[13.5px] text-mist-600">{today}</p>
+          <h1 className="page-title m-0 mt-1">{greeting()}, {firstName}</h1>
           <div className="mt-3 flex flex-wrap gap-2">
             {myModules.map((m) => (
               <PausableLink key={m.id} to={m.home} paused={isModulePaused(m.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-mist-200 bg-white px-3 py-1 text-[12px] font-semibold text-mist-600 no-underline transition hover:border-brand-200">
@@ -186,12 +186,12 @@ export default function HomePage() {
           </div>
         </div>
         {editing ? (
-          <button type="button" onClick={() => setEditing(false)} className="flex h-10 items-center gap-2 rounded-lg bg-brand-600 px-4 text-[14px] font-semibold text-white transition hover:bg-brand-700">
+          <button type="button" onClick={() => setEditing(false)} className="flex min-h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 text-[13.5px] font-semibold text-white transition hover:bg-brand-700">
             <Icon name="check" className="h-4 w-4" strokeWidth={2.4} />
             Done editing
           </button>
         ) : (
-          <button type="button" onClick={() => setEditing(true)} className="flex h-10 items-center gap-2 rounded-lg border border-mist-200 bg-white px-3.5 text-[14px] font-medium text-ink-950 transition hover:bg-mist-50">
+          <button type="button" onClick={() => setEditing(true)} className="flex min-h-9 items-center gap-1.5 rounded-lg border border-mist-300 bg-white px-3.5 text-[13.5px] font-semibold text-ink-950 transition hover:bg-mist-50">
             <Icon name="edit" className="h-4 w-4" />
             Edit dashboard
             {hiddenCount > 0 && <span className="rounded-md bg-mist-50 px-1.5 text-[11px] text-mist-500">{hiddenCount} hidden</span>}
@@ -207,17 +207,17 @@ export default function HomePage() {
       )}
 
       {error && (
-        <p className="mb-5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-semibold text-danger-600">{error}</p>
+        <p className="mb-5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-[13.5px] font-semibold text-danger-600">{error}</p>
       )}
 
       <div className="space-y-5">
         {/* Module overview — only modules the practice picked */}
         {show('overview') && kpiGroups.map(({ module: m, kpis }) => (
-          <Widget key={m.id} {...wprops('overview')} icon={m.icon} title={`${m.name} overview`} right={isModulePaused(m.id) ? <span className="text-[14px] text-mist-500">Coming soon</span> : <Link to={m.home} className="text-[14px] text-mist-600 no-underline hover:text-ink-950">Open {m.name} →</Link>}>
+          <Widget key={m.id} {...wprops('overview')} icon={m.icon} title={`${m.name} overview`} right={isModulePaused(m.id) ? <span className="text-[13px] text-mist-500">Coming soon</span> : <Link to={m.home} className="text-[13px] font-medium text-mist-600 no-underline hover:text-ink-950">Open {m.name} →</Link>}>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
               {kpis.map((k) => (
                 <PausableLink key={k.key} to={k.to} paused={isModulePaused(m.id)} className="group rounded-[5px] border border-mist-200 bg-white p-4 no-underline transition hover:border-brand-200">
-                  <div className={`font-mono text-[28px] font-semibold tracking-[-0.04em] ${k.danger && summary?.[k.field] > 0 ? 'text-danger-600' : 'text-ink-950'}`}>
+                  <div className={`font-mono text-[28px] font-semibold leading-tight tracking-[-0.03em] ${k.danger && summary?.[k.field] > 0 ? 'text-danger-600' : 'text-ink-950'}`}>
                     {loading && summary == null ? '—' : (summary?.[k.field] ?? 0)}
                   </div>
                   <div className="mt-1 text-[13px] text-mist-600">{k.label}</div>
@@ -233,10 +233,10 @@ export default function HomePage() {
             <div className="grid gap-4 md:grid-cols-2">
               {pageGroups.map((g) => (
                 <div key={g.title}>
-                  <p className="m-0 mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-mist-500">{g.title}</p>
+                  <p className="m-0 mb-2 text-[12.5px] font-semibold text-mist-600">{g.title}</p>
                   <div className="flex flex-col gap-1.5">
                     {g.items.map((i) => (
-                      <PausableLink key={i.id} to={i.to} paused={isModulePaused(i.service)} className="group flex items-center justify-between rounded-[5px] border border-mist-200 bg-white px-3 py-2.5 text-sm font-semibold text-ink-950 no-underline transition hover:border-brand-200 hover:bg-mist-25">
+                      <PausableLink key={i.id} to={i.to} paused={isModulePaused(i.service)} className="group flex items-center justify-between rounded-[5px] border border-mist-200 bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink-950 no-underline transition hover:border-brand-200 hover:bg-mist-25">
                         {i.label}
                         <span className="text-mist-500 transition group-hover:translate-x-0.5 group-hover:text-ink-950">{isModulePaused(i.service) ? 'Coming soon' : '→'}</span>
                       </PausableLink>
@@ -250,7 +250,7 @@ export default function HomePage() {
 
         {/* My work */}
         {show('mywork') && (
-          <Widget {...wprops('mywork')} icon="checkSquare" title="My work" right={<Link to="/app/my-work" className="text-[14px] text-mist-600 no-underline hover:text-ink-950">Open My work →</Link>}>
+          <Widget {...wprops('mywork')} icon="checkSquare" title="My work" right={<Link to="/app/my-work" className="text-[13px] font-medium text-mist-600 no-underline hover:text-ink-950">Open My work →</Link>}>
             <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
               <div className="grid grid-cols-3 gap-2 lg:grid-cols-1">
                 <MiniStat label="Open" value={ws?.myOpenTasks} />
@@ -263,7 +263,7 @@ export default function HomePage() {
                     {ws.myTasks.map((t) => (
                       <li key={t.id} className="flex items-center gap-3 border-b border-info-50 px-4 py-3 last:border-0">
                         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${t.priority === 'URGENT' ? DOT.red : t.priority === 'HIGH' ? DOT.amber : DOT.teal}`} />
-                        <Link to="/app/my-work" className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-950 no-underline">{t.title}</Link>
+                        <Link to="/app/my-work" className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink-950 no-underline">{t.title}</Link>
                         {t.dueDate && <span className="shrink-0 text-[12px] text-mist-500">{relativeDay(t.dueDate)}</span>}
                       </li>
                     ))}
@@ -283,7 +283,7 @@ export default function HomePage() {
 
         {/* Inbox (only once an email account or team mailbox is connected) */}
         {show('inbox') && (editing || mail?.connected) && (
-          <Widget {...wprops('inbox')} icon="inbox" title="Inbox" right={<Link to="/app/inbox" className="text-[14px] text-mist-600 no-underline hover:text-ink-950">Open Inbox →</Link>}>
+          <Widget {...wprops('inbox')} icon="inbox" title="Inbox" right={<Link to="/app/inbox" className="text-[13px] font-medium text-mist-600 no-underline hover:text-ink-950">Open Inbox →</Link>}>
             <div className="grid grid-cols-3 gap-2">
               <MiniStat to="/app/inbox" label="Unread in your email" value={mail?.unread} />
               <MiniStat to="/app/inbox" label="Unread in team mailboxes" value={mail?.teamUnread} />
@@ -294,14 +294,14 @@ export default function HomePage() {
 
         {/* Today's meetings (only with Google Calendar connected) */}
         {show('meetings') && todayMeetings.connected && (
-          <Widget {...wprops('meetings')} icon="calendar" title="Today's meetings" right={<Link to="/app/calendar" className="text-[14px] text-mist-600 no-underline hover:text-ink-950">Open calendar →</Link>}>
+          <Widget {...wprops('meetings')} icon="calendar" title="Today's meetings" right={<Link to="/app/calendar" className="text-[13px] font-medium text-mist-600 no-underline hover:text-ink-950">Open calendar →</Link>}>
             <TodayMeetingsList rows={todayMeetings.rows} />
           </Widget>
         )}
 
         {/* Coming up */}
         {show('calendar') && (
-          <Widget {...wprops('calendar')} icon="calendar" title="Coming up" right={<Link to="/app/calendar" className="text-[14px] text-mist-600 no-underline hover:text-ink-950">Open calendar →</Link>}>
+          <Widget {...wprops('calendar')} icon="calendar" title="Coming up" right={<Link to="/app/calendar" className="text-[13px] font-medium text-mist-600 no-underline hover:text-ink-950">Open calendar →</Link>}>
             {(ws?.upcomingEvents || []).length ? (
               <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
                 {ws.upcomingEvents.map((e) => {
@@ -310,10 +310,10 @@ export default function HomePage() {
                     <li key={e.id} className="flex items-center gap-3 rounded-[5px] border border-mist-200 p-3">
                       <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-mist-50 leading-none">
                         <span className={`text-[12px] font-semibold ${d.toDateString() === new Date().toDateString() ? 'text-sun-600' : 'text-brand-600'}`}>{d.toLocaleDateString([], { month: 'short' })}</span>
-                        <span className="text-[17px] font-bold text-ink-950">{d.getDate()}</span>
+                        <span className="text-[15px] font-semibold text-ink-950">{d.getDate()}</span>
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-semibold text-ink-950">{e.title}</span>
+                        <span className="block truncate text-[13.5px] font-semibold text-ink-950">{e.title}</span>
                         <span className="block text-[12.5px] text-mist-500">{e.allDay ? 'All day' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}{e.location ? ` · ${e.location}` : ''}</span>
                       </span>
                     </li>
@@ -345,12 +345,12 @@ export default function HomePage() {
                   <li key={item.title} className="flex gap-3 border-b border-info-50 py-3 last:border-0">
                     <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[item.tone] || DOT.teal}`} />
                     <div className="min-w-0 flex-1">
-                      <p className="m-0 text-sm font-semibold text-ink-950">{item.title}</p>
+                      <p className="m-0 text-[13.5px] font-semibold text-ink-950">{item.title}</p>
                       <p className="m-0 mt-0.5 text-[13px] text-mist-600">{item.meta}</p>
                     </div>
                   </li>
                 ))}
-                {!loading && !attention.length && <li className="py-3 text-sm text-mist-600">You&apos;re all caught up.</li>}
+                {!loading && !attention.length && <li className="py-3 text-[13.5px] text-mist-600">You&apos;re all caught up.</li>}
               </ul>
             </Widget>
           )}
@@ -360,7 +360,7 @@ export default function HomePage() {
             <Widget {...wprops('actions')} icon="sparkles" title="Quick actions">
               <div className="grid gap-2 sm:grid-cols-2">
                 {actions.map((a) => (
-                  <Link key={a.label} to={a.to} className="group flex items-center gap-3 rounded-[5px] border border-mist-200 px-3 py-2.5 text-sm font-semibold text-ink-950 no-underline transition hover:border-brand-200 hover:bg-mist-25">
+                  <Link key={a.label} to={a.to} className="group flex items-center gap-3 rounded-[5px] border border-mist-200 px-3 py-2.5 text-[13.5px] font-semibold text-ink-950 no-underline transition hover:border-brand-200 hover:bg-mist-25">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-brand-600/20 bg-white text-brand-700">
                       <Icon name={a.icon} className="h-4 w-4" />
                     </span>
@@ -375,7 +375,7 @@ export default function HomePage() {
 
         {/* Team board */}
         {show('board') && (
-          <Widget {...wprops('board')} icon="board" title="Team board" right={<Link to="/app/board" className="text-[14px] text-mist-600 no-underline hover:text-ink-950">View all →</Link>}>
+          <Widget {...wprops('board')} icon="board" title="Team board" right={<Link to="/app/board" className="text-[13px] font-medium text-mist-600 no-underline hover:text-ink-950">View all →</Link>}>
             {(ws?.announcements || []).length ? (
               <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-3">
                 {ws.announcements.map((a) => (
@@ -383,7 +383,7 @@ export default function HomePage() {
                     <p className="m-0 flex items-center gap-1.5 text-[12px] font-semibold text-mist-500">
                       {a.pinned && <Icon name="pin" className="h-3 w-3 text-brand-700" />}{a.category.toLowerCase()} · {timeAgo(a.createdAt)}
                     </p>
-                    <p className="m-0 mt-1.5 text-[15px] font-semibold text-ink-950">{a.title}</p>
+                    <p className="m-0 mt-1.5 text-[13.5px] font-semibold text-ink-950">{a.title}</p>
                     <p className="m-0 mt-1 line-clamp-2 text-[13px] text-mist-600">{a.body}</p>
                     <p className="m-0 mt-2 text-[12px] text-mist-500">— {a.authorName || 'Team'}</p>
                   </li>
@@ -399,7 +399,7 @@ export default function HomePage() {
 
         {/* Discover modules */}
         {show('discover') && otherModules.length > 0 && (
-          <Widget {...wprops('discover')} icon="apps" title="Discover modules" right={<Link to="/app/modules" className="text-[14px] text-mist-600 no-underline hover:text-ink-950">Apps & modules →</Link>}>
+          <Widget {...wprops('discover')} icon="apps" title="Discover modules" right={<Link to="/app/modules" className="text-[13px] font-medium text-mist-600 no-underline hover:text-ink-950">Apps & modules →</Link>}>
             <div className="grid gap-3 md:grid-cols-3">
               {otherModules.map((m) => (
                 <Link key={m.id} to="/app/modules" className="flex items-start gap-3 rounded-[5px] border border-mist-200 p-4 no-underline transition hover:border-brand-200">
@@ -407,7 +407,7 @@ export default function HomePage() {
                     <Icon name={m.icon} className="h-[18px] w-[18px]" />
                   </span>
                   <span>
-                    <span className="block text-sm font-semibold text-ink-950">{m.fullName}</span>
+                    <span className="block text-[13.5px] font-semibold text-ink-950">{m.fullName}</span>
                     <span className="block text-[12.5px] text-mist-500">{m.tagline}</span>
                   </span>
                 </Link>
@@ -418,8 +418,8 @@ export default function HomePage() {
 
         {!editing && !shown.length && (
           <div className="rounded-[5px] border border-dashed border-mist-200 px-6 py-14 text-center">
-            <p className="m-0 text-[15px] font-semibold text-ink-950">Your Home is empty</p>
-            <p className="m-0 mt-1 text-sm text-mist-500">Click <b>Edit dashboard</b> to bring cards back.</p>
+            <p className="m-0 text-[14px] font-semibold text-ink-950">Your Home is empty</p>
+            <p className="m-0 mt-1 text-[13.5px] text-mist-500">Click <b>Edit dashboard</b> to bring cards back.</p>
           </div>
         )}
       </div>
@@ -432,8 +432,8 @@ function Widget({ icon, title, right, children, editing, visible = true, onToggl
   return (
     <section className={`relative rounded-[5px] border bg-white p-5 transition md:p-6 ${editing ? (visible ? 'border-brand-200 ring-2 ring-brand-200/25' : 'border-dashed border-mist-200 opacity-50') : 'border-mist-200'}`}>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="m-0 flex items-center gap-2.5 text-[19px] font-semibold text-ink-950">
-          <Icon name={icon} className="h-5 w-5 text-mist-600" />
+        <h2 className="m-0 flex items-center gap-2 text-[15px] font-semibold text-ink-950">
+          <Icon name={icon} className="h-4 w-4 text-mist-600" />
           {title}
         </h2>
         {editing ? (
@@ -465,7 +465,7 @@ function EyeIcon({ off }) {
 function MiniStat({ label, value, danger, to = '/app/my-work' }) {
   return (
     <Link to={to} className="rounded-[5px] border border-mist-200 bg-mist-25 px-4 py-3 no-underline transition hover:border-brand-200">
-      <span className={`block font-mono text-[24px] font-semibold leading-none ${danger ? 'text-danger-600' : 'text-ink-950'}`}>{value ?? '—'}</span>
+      <span className={`block font-mono text-[22px] font-semibold leading-tight ${danger ? 'text-danger-600' : 'text-ink-950'}`}>{value ?? '—'}</span>
       <span className="mt-1 block text-[12.5px] text-mist-500">{label}</span>
     </Link>
   )
@@ -474,9 +474,9 @@ function MiniStat({ label, value, danger, to = '/app/my-work' }) {
 function Promo({ title, text, cta, to }) {
   return (
     <div className="p-6">
-      <p className="m-0 text-[17px] font-semibold text-ink-950">{title}</p>
-      <p className="m-0 mt-1.5 max-w-md text-[14px] leading-relaxed text-mist-600">{text}</p>
-      <Link to={to} className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-mist-200 px-3.5 py-2 text-[14px] font-medium text-ink-950 no-underline transition hover:bg-mist-50">
+      <p className="m-0 text-[14px] font-semibold text-ink-950">{title}</p>
+      <p className="m-0 mt-1.5 max-w-md text-[13.5px] leading-relaxed text-mist-600">{text}</p>
+      <Link to={to} className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-mist-200 px-3.5 py-2 text-[13.5px] font-semibold text-ink-950 no-underline transition hover:bg-mist-50">
         <Icon name="plus" className="h-4 w-4" />
         {cta}
       </Link>

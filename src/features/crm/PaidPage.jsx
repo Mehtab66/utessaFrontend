@@ -52,7 +52,7 @@ export default function PaidPage() {
       <p className="m-0 flex items-center gap-1.5 text-[13px] font-semibold text-mist-700">
         <PaidCrown /> {page?.label || 'This page'} is part of the paid plan
       </p>
-      <h1 className="m-0 mt-3 text-[22px] font-semibold leading-tight text-ink-950">{HEADLINE[page?.id] || page?.label || 'Paid page'}</h1>
+      <h1 className="page-title m-0 mt-3">{HEADLINE[page?.id] || page?.label || 'Paid page'}</h1>
       {about && <p className="m-0 mt-2 text-[14px] leading-relaxed text-mist-800">{about.text}</p>}
       {about && (
         <ul className="m-0 mt-4 list-none space-y-2 p-0">

@@ -345,8 +345,7 @@ export function PageHeader({ eyebrow, title, subtitle, actions, count }) {
       <div className="min-w-0">
         {eyebrow && <p className="mb-1 text-[13px] font-semibold text-brand-700">{eyebrow}</p>}
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Weight set inline: the global h1 rule (600) would otherwise win over a class */}
-          <h1 className="m-0 text-[24px] tracking-[-0.02em] text-ink-950" style={{ fontWeight: 500 }}>{title}</h1>
+          <h1 className="page-title m-0">{title}</h1>
           {count != null && count !== '' && (
             <span className="rounded-md bg-mist-200 px-2.5 py-0.5 text-[12.5px] font-medium text-mist-700">{count}</span>
           )}
@@ -472,7 +471,7 @@ export function Tabs({ tabs, value, onChange }) {
                 {t.count}
               </span>
             )}
-            {active && <span className="absolute bottom-0 left-2 right-2 h-0.5 rounded-t-sm bg-brand-600" />}
+            {active && <span className="tab-line" />}
           </button>
         )
       })}

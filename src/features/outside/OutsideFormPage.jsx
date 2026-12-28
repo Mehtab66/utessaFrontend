@@ -140,7 +140,7 @@ export default function OutsideFormPage() {
   )
   return (
     <Frame wide practice={practice}>
-      <h1 className="m-0 mb-4 text-[24px] tracking-[-0.02em] text-ink-950" style={{ fontWeight: 500 }}>Refer a patient</h1>
+      <h1 className="page-title m-0 mb-4">Refer a patient</h1>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Box title="Patient">
           <div className="grid gap-3 sm:grid-cols-2">

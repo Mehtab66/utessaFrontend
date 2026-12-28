@@ -1,6 +1,8 @@
 import { createElement } from 'react'
 import { US_STATES } from '../../shared/usStates'
 import { ProviderLookUp } from './officialChecks'
+import InviteBox from './InviteBox'
+import { team } from '../team/teamApi'
 
 /** Wireframe-aligned staff / provider registration sections */
 
@@ -119,7 +121,8 @@ export function staffFromRow(r) {
     if (r[key] !== undefined && r[key] !== null) d[key] = r[key]
   }
   d.provider = Boolean(r.provider)
-  d.createLogin = Boolean(r.createLogin)
+  d._recordId = r.id // lets the invite box find this person's login or invite
+  d.createLogin = false // means "send an invite now"; InviteBox shows who is already invited
   d.credentials = r.credentials || []
   if (d.provider) {
     d.category = 'Provider'
@@ -128,7 +131,22 @@ export function staffFromRow(r) {
   return d
 }
 
-export function staffSections({ providerMode = false } = {}) {
+/**
+ * Emails the invite when "Invite to Utessa" was ticked, linked to the saved record.
+ * The record is already saved, so a problem with the invite is a message, never a failed save.
+ */
+export async function inviteAfterSave(values, saved) {
+  if (!values.createLogin) return null
+  try {
+    await team.invite({ email: saved.email, fullName: `${saved.firstName} ${saved.lastName}`.trim(), role: saved.accessRole || 'MEMBER', staffMemberId: saved.id })
+    return { text: `Saved. An invite was sent to ${saved.email}. The link works for 7 days. You can resend it on the Team page.` }
+  } catch (e) {
+    return { error: true, text: `The record was saved, but the invite was not sent: ${e.message}` }
+  }
+}
+
+/** canInvite: only people who manage the team see the invite box. */
+export function staffSections({ providerMode = false, canInvite = false } = {}) {
   const jobFields = providerMode
     ? [
         {
@@ -164,7 +182,7 @@ export function staffSections({ providerMode = false } = {}) {
             { value: 'INACTIVE', label: 'Inactive' },
           ],
         },
-        { name: 'createLogin', label: 'Invite to Utessa', type: 'checkbox', hint: 'Send a provider login invite' },
+        { name: 'createLogin', type: 'panel', render: (form) => createElement(InviteBox, form) },
       ]
     : [
         {
@@ -244,7 +262,7 @@ export function staffSections({ providerMode = false } = {}) {
             { value: 'MEMBER', label: 'Team member' },
           ],
         },
-        { name: 'createLogin', label: 'Create a login', type: 'checkbox', hint: 'Invite this person to Utessa' },
+        { name: 'createLogin', type: 'panel', render: (form) => createElement(InviteBox, form) },
       ]
 
   const sections = [
@@ -420,7 +438,7 @@ export function staffSections({ providerMode = false } = {}) {
     },
   ]
 
-  return sections
+  return canInvite ? sections : sections.map((s) => ({ ...s, fields: s.fields.filter((f) => f.name !== 'createLogin') }))
 }
 
 export function toStaffPayload(values, { forceProvider = false } = {}) {
@@ -440,7 +458,7 @@ export function toStaffPayload(values, { forceProvider = false } = {}) {
   if (!Array.isArray(body.credentials)) body.credentials = []
 
   for (const key of Object.keys(body)) {
-    if (key.startsWith('_h_')) delete body[key]
+    if (key.startsWith('_')) delete body[key]
   }
 
   if (forceProvider) {

@@ -172,6 +172,7 @@ export function ProviderLookUp({ values, setFields }) {
   return (
     <NpiFill
       values={values} setFields={setFields} npi={values.npi} parts={PROVIDER_PARTS} read={read} showName each
+      where="Work phone is lower on this page. Provider type, specialty, taxonomy code and license are on the next step."
       refused={(r) => `This NPI belongs to a company (${r.name}). Enter the provider’s own NPI.`}
       note="Check the details: the registry can be out of date, and it does not prove that the license is valid. Add the license expiry date, the DEA number and the home address yourself."
     >
@@ -181,8 +182,9 @@ export function ProviderLookUp({ values, setFields }) {
 }
 
 /** Fills empty answers of a form from the NPI registry. Answers that are already there stay until the person presses Replace. */
-function NpiFill({ values, setFields, npi: typed, parts, read, refused, note, showName, each, children }) {
+function NpiFill({ values, setFields, npi: typed, parts, read, refused, note, where, showName, each, children }) {
   const [found, setFound] = useState(null)
+  const [filled, setFilled] = useState([]) // what the last look up wrote into empty answers
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const npi = String(typed || '').replace(/\D/g, '')
@@ -205,7 +207,9 @@ function NpiFill({ values, setFields, npi: typed, parts, read, refused, note, sh
         setError(refused(r))
         return
       }
-      fill(compareParts(parts, read(r), latest.current.values).filter((x) => !x.mine))
+      const empty = compareParts(parts, read(r), latest.current.values).filter((x) => !x.mine)
+      fill(empty)
+      setFilled(empty)
       setFound(r)
     } catch (e) {
       if (!changed()) setError(e.status === 404 ? 'The registry does not know this NPI. Check the number.' : e.message)
@@ -226,6 +230,13 @@ function NpiFill({ values, setFields, npi: typed, parts, read, refused, note, sh
         <div className="mt-3 grid justify-items-start gap-2" role="status">
           <Pill tone={found.status === 'Active' ? 'green' : 'red'}>{found.status === 'Active' ? 'NPI is active' : 'NPI is not active'}</Pill>
           {showName && <p className="m-0 font-semibold text-ink-950">{found.name}</p>}
+          {filled.length > 0 && (
+            <div>
+              <p className="m-0 font-semibold text-ink-950">Filled in for you:</p>
+              {filled.map((f) => <p key={f.label} className="m-0 text-mist-700"><b className="font-semibold text-ink-950">{f.label}:</b> {f.theirs}</p>)}
+              {where && <p className="m-0 mt-1 text-mist-700">{where}</p>}
+            </div>
+          )}
           <p className="m-0 text-mist-700">{note}</p>
           {different.length > 0 && (
             <>

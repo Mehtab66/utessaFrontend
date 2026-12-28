@@ -6,7 +6,7 @@ export function PageHeader({ title, subtitle, right }) {
     <div className="mb-6 rounded-[5px] border border-mist-200 bg-white p-5">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div className="max-w-3xl">
-          <h1 className="m-0 text-[clamp(28px,3vw,36px)] font-bold tracking-[-0.03em] text-brand-950">{title}</h1>
+          <h1 className="page-title m-0">{title}</h1>
           {subtitle && <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-mist-500">{subtitle}</p>}
         </div>
         {right && <div className="shrink-0">{right}</div>}

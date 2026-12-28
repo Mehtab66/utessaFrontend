@@ -193,7 +193,7 @@ export function AddColumnButton({ catalog, tabs, keys, onToggle }) {
                 role="tab"
                 aria-selected={tab === t.key && !needle}
                 onClick={() => { setTab(t.key); setQ('') }}
-                className={`relative flex-1 px-2 pb-2.5 pt-3 text-[13px] ${tab === t.key && !needle ? 'font-semibold text-ink-950 after:absolute after:inset-x-2.5 after:-bottom-px after:h-0.5 after:bg-brand-600' : 'font-medium text-mist-600 hover:text-ink-950'}`}
+                className={`relative flex-1 px-2 pb-2.5 pt-3 text-[13px] ${tab === t.key && !needle ? 'font-semibold text-ink-950 after:absolute after:inset-x-2.5 after:-bottom-px after:border-b-[3px] after:border-brand-600' : 'font-medium text-mist-600 hover:text-ink-950'}`}
               >
                 {t.label}
               </button>

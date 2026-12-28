@@ -383,15 +383,12 @@ export default function InsuranceCredentialingPage() {
               </tbody>
             </table>
           </div>
-          <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-mist-200 px-3 py-2 text-[12px] text-mist-600">
-            <span>✓ approved · … in process · ! payer asked for information · ✕ denied or terminated · a number means several enrollments · + start an enrollment</span>
-            {fPayer === 'ALL' && hiddenPayers.length > 0 && (
-              <span>
-                {hiddenPayers.length} hidden: {hiddenPayers.map((p) => p.shortName).join(', ')} ·{' '}
-                <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setView('payers')}>Manage in Payers</button>
-              </span>
-            )}
-          </div>
+          {fPayer === 'ALL' && hiddenPayers.length > 0 && (
+            <div className="border-t border-mist-200 px-3 py-2 text-[12px] text-mist-600">
+              {hiddenPayers.length} hidden: {hiddenPayers.map((p) => p.shortName).join(', ')} ·{' '}
+              <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setView('payers')}>Manage in Payers</button>
+            </div>
+          )}
         </div>
       )}
       {view === 'list' && <DataTable columns={listColumns} actions={enrollActions} tableKey="payers" columnInfo={ENROLL_COLUMN_INFO} defaultColumns={waiting?.on ? ENROLL_DEFAULT_COLUMNS.toSpliced(3, 0, 'waitingVisits', 'firstVisit') : ENROLL_DEFAULT_COLUMNS} columnTabs={ENROLL_COLUMN_TABS} rows={list} loading={loading} empty={rows.length ? 'No enrollments match this search or these filters.' : 'No enrollments yet. Start one with “Start enrollment”.'} />}
