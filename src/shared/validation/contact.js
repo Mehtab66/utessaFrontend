@@ -103,6 +103,22 @@ export function mrnError(value, { required = false, label = 'MRN' } = {}) {
   return ''
 }
 
+export function taxIdError(value, { required = false, label = 'Tax ID' } = {}) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return required ? `${label} is required.` : ''
+  const digits = raw.replace(/[-\s]/g, '')
+  if (!/^\d{9}$/.test(digits)) return `${label} must be 9 digits.`
+  return ''
+}
+
+export function ipError(value, { required = false, label = 'IP address' } = {}) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return required ? `${label} is required.` : ''
+  const parts = raw.split('.')
+  if (parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) <= 255)) return ''
+  return `Enter a valid ${label.toLowerCase()}, such as 192.168.1.10.`
+}
+
 export function websiteError(value, { required = false, label = 'Website' } = {}) {
   const raw = String(value ?? '').trim()
   if (!raw) return required ? `${label} is required.` : ''
@@ -196,7 +212,9 @@ export function formFieldError(field, raw, values) {
   if (field.type === 'tel' || field.phone) {
     return phoneError(value, { label, allowExtension: /work phone/i.test(label) })
   }
-  if (field.zip || field.name === 'zip') return zipError(value, { label })
+  if (field.zip || field.name === 'zip' || /zip$/i.test(field.name || '')) return zipError(value, { label })
+  if (field.taxId || field.name === 'taxId') return taxIdError(value, { label })
+  if (field.ip || field.name === 'itIp') return ipError(value, { label })
   if (field.name === 'dateOfBirth') return dateOfBirthError(value, { label })
   if (field.state || field.name === 'state') return stateError(value, { label })
   if (field.npi || field.name === 'npi') return npiError(value, { label })

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  dateOfBirthError, emailError, fteError, hoursError, joiningDateError, payError, phoneError, zipError,
+  dateOfBirthError, emailError, fteError, hoursError, ipError, joiningDateError, payError, phoneError, taxIdError, zipError,
 } from './contact.js'
 
 describe('zipError', () => {
@@ -35,6 +35,25 @@ describe('emailError', () => {
 describe('dateOfBirthError', () => {
   it('rejects a future date', () => {
     assert.equal(dateOfBirthError('2031-01-01'), 'Date of birth cannot be in the future.')
+  })
+})
+
+describe('taxIdError', () => {
+  it('accepts 9 digits with an optional dash', () => {
+    assert.equal(taxIdError('123456789'), '')
+    assert.equal(taxIdError('12-3456789'), '')
+  })
+  it('rejects letters', () => {
+    assert.match(taxIdError('abcdefghi'), /9 digits/)
+  })
+})
+
+describe('ipError', () => {
+  it('rejects an impossible address', () => {
+    assert.match(ipError('999.999.999.999'), /valid ip address/)
+  })
+  it('accepts a normal IPv4 address', () => {
+    assert.equal(ipError('192.168.1.10'), '')
   })
 })
 
