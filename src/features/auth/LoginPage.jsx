@@ -5,6 +5,9 @@ import { useAuth } from '../../shared/auth/AuthContext'
 import { IDLE_NOTICE, wasIdleSignOut } from '../../shared/auth/idle'
 import { Wordmark } from '../../shared/ui/Logo'
 
+const PASSWORD_MIN = 8
+const PASSWORD_MAX = 64
+
 export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -62,6 +65,7 @@ export default function LoginPage() {
     setError('')
     if (!email.trim()) return setError('Enter your work email.')
     if (!password) return setError('Enter your password.')
+    if (password.length < PASSWORD_MIN) return setError('Password must be at least 8 characters.')
 
     setSubmitting(true)
     try {
@@ -180,12 +184,14 @@ export default function LoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => {
-                    setPassword(e.target.value)
+                    setPassword(e.target.value.slice(0, PASSWORD_MAX))
                     if (error) setError('')
                   }}
                   autoComplete="current-password"
                   placeholder="Enter your password"
                   className="auth-with-toggle"
+                  maxLength={PASSWORD_MAX}
+                  minLength={PASSWORD_MIN}
                 />
                 <button
                   type="button"
