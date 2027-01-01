@@ -38,6 +38,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [rememberMe, setRememberMe] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   // Two-step sign-in: the ticket from a right password, and the code typed next
@@ -67,7 +68,7 @@ export default function LoginPage() {
     if (!code.trim()) return setError(useBackup ? 'Enter one of your backup codes.' : 'Enter the 6-digit code from your app.')
     setSubmitting(true)
     try {
-      const res = await api('/api/v1/auth/login/two-step', { method: 'POST', body: { ticket, code } })
+      const res = await api('/api/v1/auth/login/two-step', { method: 'POST', body: { ticket, code, rememberMe } })
       finish(res.user)
     } catch (err) {
       setError(err.message)
@@ -88,7 +89,7 @@ export default function LoginPage() {
 
     setSubmitting(true)
     try {
-      const res = await api('/api/v1/auth/login', { method: 'POST', body: { email, password } })
+      const res = await api('/api/v1/auth/login', { method: 'POST', body: { email, password, rememberMe } })
       if (res.twoStepRequired) {
         setTicket(res.ticket)
         setCode('')
@@ -248,7 +249,7 @@ export default function LoginPage() {
 
           <div className="auth-row-between mt-5">
             <label className="auth-checkbox-row">
-              <input type="checkbox" />
+              <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
               <span>Remember me</span>
             </label>
             <Link to="/forgot-password" className="auth-link muted-link">
