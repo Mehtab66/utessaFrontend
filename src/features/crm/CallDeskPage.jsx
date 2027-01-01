@@ -14,6 +14,7 @@ import {
 import Select from '../../shared/ui/Select'
 import { LogoMark } from '../../shared/ui/LogoLoader'
 import { useRingCentralPhone } from './RingCentralPhone'
+import { normalizePersonName, personNameError } from '../../shared/validation/personName'
 
 const LINES = [
   { value: 'MAIN', label: 'Main line' },
@@ -807,6 +808,8 @@ function ExistingCaller({ match, number, direction, line, elapsed, linkedNote, e
 /* ─── New number ───────────────────────────────────────────────────────── */
 function NewCaller({ number, line, callNotes, setCallNotes, elapsed, timer, onLinked, onCreated, onLeadSaved, onOther, onDone }) {
   const [q, setQ] = useState({ first: '', last: '', dob: '' })
+  const [firstError, setFirstError] = useState('')
+  const [lastError, setLastError] = useState('')
   const [searching, setSearching] = useState(false)
   const [searchErr, setSearchErr] = useState('')
   const [found, setFound] = useState(null)
@@ -824,14 +827,21 @@ function NewCaller({ number, line, callNotes, setCallNotes, elapsed, timer, onLi
   const today = new Date().toISOString().slice(0, 10)
 
   async function search() {
-    if (!q.first.trim() || !q.last.trim() || !q.dob) {
-      setSearchErr('Enter first name, last name and date of birth.')
+    const firstName = normalizePersonName(q.first)
+    const lastName = normalizePersonName(q.last)
+    const firstMessage = personNameError(firstName, { required: true, label: 'First name' })
+    const lastMessage = personNameError(lastName, { required: true, label: 'Last name' })
+    setFirstError(firstMessage)
+    setLastError(lastMessage)
+    setQ((prev) => ({ ...prev, first: firstName, last: lastName }))
+    if (firstMessage || lastMessage || !q.dob) {
+      setSearchErr(firstMessage || lastMessage || 'Enter first name, last name and date of birth.')
       return
     }
     setSearching(true)
     setSearchErr('')
     try {
-      setFound(await crm.matchIdentity({ firstName: q.first.trim(), lastName: q.last.trim(), dateOfBirth: q.dob }))
+      setFound(await crm.matchIdentity({ firstName, lastName, dateOfBirth: q.dob }))
     } catch (err) {
       setSearchErr(err.message)
     } finally {
@@ -849,13 +859,20 @@ function NewCaller({ number, line, callNotes, setCallNotes, elapsed, timer, onLi
   }
 
   async function saveLead() {
-    if (!q.first.trim() || !q.last.trim()) return setLeadErr('Enter the caller’s first and last name.')
+    const firstName = normalizePersonName(q.first)
+    const lastName = normalizePersonName(q.last)
+    const firstMessage = personNameError(firstName, { required: true, label: 'First name' })
+    const lastMessage = personNameError(lastName, { required: false, label: 'Last name' })
+    setFirstError(firstMessage)
+    setLastError(lastMessage)
+    setQ((prev) => ({ ...prev, first: firstName, last: lastName }))
+    if (firstMessage || lastMessage) return setLeadErr(firstMessage || lastMessage)
     if (!leadWhy) return setLeadErr('Choose why they called.')
     setSaving(true)
     setLeadErr('')
     try {
       const res = await crm.intake({
-        mode: 'LEAD', phone: number, firstName: q.first.trim(), lastName: q.last.trim(), dateOfBirth: q.dob || null,
+        mode: 'LEAD', phone: number, firstName: normalizePersonName(q.first), lastName: normalizePersonName(q.last) || null, dateOfBirth: q.dob || null,
         leadReason: leadWhy, followUpOn: leadFu || null, callNotes: callNotes || null, durationSeconds: elapsed || null, phoneLine: line,
       })
       setLeadSaved(res)
@@ -890,8 +907,8 @@ function NewCaller({ number, line, callNotes, setCallNotes, elapsed, timer, onLi
         <div className="space-y-4">
           <Card title="1 · Is this an existing patient on another phone?" subtitle="Ask for their name and date of birth.">
             <div className="grid gap-3 sm:grid-cols-3">
-              <label className="text-[12px] font-bold text-mist-800">First name *<input className={input} value={q.first} onChange={(e) => setQ({ ...q, first: e.target.value })} /></label>
-              <label className="text-[12px] font-bold text-mist-800">Last name *<input className={input} value={q.last} onChange={(e) => setQ({ ...q, last: e.target.value })} /></label>
+              <label className="text-[12px] font-bold text-mist-800">First name *<input className={input} value={q.first} autoComplete="given-name" onChange={(e) => { setQ({ ...q, first: e.target.value }); setFirstError('') }} onBlur={() => { const value = normalizePersonName(q.first); setQ((prev) => ({ ...prev, first: value })); setFirstError(personNameError(value, { required: true, label: 'First name' })) }} />{firstError && <span className="mt-1 block text-[12px] font-semibold text-warn" role="alert">{firstError}</span>}</label>
+              <label className="text-[12px] font-bold text-mist-800">Last name<input className={input} value={q.last} autoComplete="family-name" onChange={(e) => { setQ({ ...q, last: e.target.value }); setLastError('') }} onBlur={() => { const value = normalizePersonName(q.last); setQ((prev) => ({ ...prev, last: value })); setLastError(personNameError(value, { required: false, label: 'Last name' })) }} />{lastError && <span className="mt-1 block text-[12px] font-semibold text-warn" role="alert">{lastError}</span>}</label>
               <label className="text-[12px] font-bold text-mist-800">Date of birth *<input className={input} type="date" max={today} value={q.dob} onChange={(e) => setQ({ ...q, dob: e.target.value })} /></label>
             </div>
             {searchErr && <p role="alert" className="m-0 mt-2 text-[13px] font-semibold text-warn">{searchErr}</p>}

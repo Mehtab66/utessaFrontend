@@ -17,8 +17,8 @@ const patientSections = (isEdit, isNewLead = false) => [
   {
     title: 'Patient / caller',
     fields: [
-      { name: 'firstName', label: 'First name *', required: true, lettersOnly: true },
-      { name: 'lastName', label: 'Last name *', required: true },
+      { name: 'firstName', label: 'First name *', required: true, personName: true, autoComplete: 'given-name' },
+      { name: 'lastName', label: 'Last name', personName: true, autoComplete: 'family-name', hint: 'Leave blank if this person has a single legal name.' },
       { name: 'phone', label: 'Mobile phone *', type: 'tel', required: true, placeholder: '(555) 555-0100' },
       { name: 'altPhone', label: 'Alternate phone', type: 'tel' },
       { name: 'email', label: 'Email', type: 'email' },
@@ -327,7 +327,7 @@ export function useCrmEditors({ onSaved, toast } = {}) {
       <FormModal
         open={kind === 'patient'}
         title={isEdit ? `Edit ${state?.row?.fullName}` : state?.initial?.lifecycleStage === 'PATIENT' ? 'Add patient' : 'New patient lead'}
-        subtitle="First name, last name, and mobile phone are required."
+        subtitle="First name and mobile phone are required. Last name can be left blank for a single legal name."
         sections={patientSections(isEdit, !isEdit && state?.initial?.lifecycleStage !== 'PATIENT')}
         initial={state?.initial}
         onClose={close}

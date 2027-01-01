@@ -4,6 +4,7 @@ import { Alert, Button, Field, Loading, formatPhone } from '../crm/ui'
 import { outside } from './outsideApi'
 import { FILES, MAX_MB, tooLarge } from './outsideFiles'
 import { Box, CodeInput, Frame, Submit } from './outsideShared'
+import { normalizePersonName, personNameError } from '../../shared/validation/personName'
 
 const MAX_FILES = 5
 const EMPTY = {
@@ -22,6 +23,10 @@ function problemOf(values, files) {
   const empty = Object.keys(REQUIRED).filter((k) => !values[k].trim())
   const npi = values.referringProviderNpi.replace(/\D/g, '')
   if (empty.length) return `Please complete: ${empty.map((k) => REQUIRED[k]).join(', ')}.`
+  const firstMessage = personNameError(values.patientFirstName, { required: true, label: 'First name' })
+  const lastMessage = personNameError(values.patientLastName, { required: true, label: 'Last name' })
+  if (firstMessage) return firstMessage
+  if (lastMessage) return lastMessage
   if (npi && npi.length !== 10) return 'An NPI has 10 digits.'
   if (files.length > MAX_FILES) return `You can add up to ${MAX_FILES} files.`
   if (tooLarge(files)) return tooLarge(files)
@@ -87,7 +92,12 @@ export default function OutsideFormPage() {
     const problem = problemOf(values, files)
     if (problem) { setError(problem); return }
     act(async () => {
-      setResult(await outside.sendForm(slug, ticket, { ...values, referringProviderNpi: values.referringProviderNpi.replace(/\D/g, '') }, files))
+      setResult(await outside.sendForm(slug, ticket, {
+        ...values,
+        patientFirstName: normalizePersonName(values.patientFirstName),
+        patientLastName: normalizePersonName(values.patientLastName),
+        referringProviderNpi: values.referringProviderNpi.replace(/\D/g, ''),
+      }, files))
       // The next patient often comes from the same office
       setValues((v) => ({ ...EMPTY, ...Object.fromEntries(OFFICE.map((k) => [k, v[k]])) }))
       setFiles([])
@@ -144,8 +154,8 @@ export default function OutsideFormPage() {
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Box title="Patient">
           <div className="grid gap-3 sm:grid-cols-2">
-            {field('patientFirstName', 'First name')}
-            {field('patientLastName', 'Last name')}
+            {field('patientFirstName', 'First name', { personName: true, autoComplete: 'given-name' })}
+            {field('patientLastName', 'Last name', { personName: true, autoComplete: 'family-name' })}
             {field('patientDateOfBirth', 'Date of birth', { type: 'date' })}
             {field('patientPhone', 'Phone', { type: 'tel' })}
             {field('insurancePayer', 'Insurance')}

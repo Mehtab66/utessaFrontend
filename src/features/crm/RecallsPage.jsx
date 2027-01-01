@@ -8,6 +8,7 @@ import {
   Alert, Button, Card, DataTable, EnumPill, Field, FilterSelect, Kpi, Loading, Modal, PageHeader, Pill, SearchInput,
   Toolbar, dayOf, fmtDate, fmtDateTime, fmtRelative, useAsync, useDebounced, useToast, AppLink,
 } from './ui'
+import { normalizePersonName, personNameError } from '../../shared/validation/personName'
 import Select from '../../shared/ui/Select'
 
 /** Small icon and one-line description for each column in the + list. */
@@ -439,8 +440,8 @@ function ImportModal({ open, onClose, onDone }) {
   const mapped = useMemo(() => data.map((r, i) => {
     const get = (k) => (map[k] === undefined || map[k] === '' ? '' : (r[map[k]] || '').trim())
     const row = {
-      firstName: get('firstName'),
-      lastName: get('lastName'),
+      firstName: normalizePersonName(get('firstName')),
+      lastName: normalizePersonName(get('lastName')),
       dateOfBirth: toIsoDate(get('dateOfBirth')),
       phone: get('phone'),
       missedAt: toInstant(get('missedAt')),
@@ -450,7 +451,10 @@ function ImportModal({ open, onClose, onDone }) {
       mrn: get('mrn') || null,
     }
     const problems = []
-    if (!row.firstName || !row.lastName) problems.push('Name missing')
+    const firstProblem = personNameError(row.firstName, { required: true, label: 'First name' })
+    const lastProblem = personNameError(row.lastName, { required: true, label: 'Last name' })
+    if (firstProblem) problems.push(firstProblem)
+    if (lastProblem) problems.push(lastProblem)
     if (!row.missedAt) problems.push('Visit date unreadable')
     if (!row.dateOfBirth && row.phone.replace(/\D/g, '').length < 10) problems.push('Needs DOB or phone')
     const warn = row.status && !/no.?show|cancel|missed/i.test(row.status) ? 'Status isn’t no-show/cancelled' : null

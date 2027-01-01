@@ -4,6 +4,7 @@ import Select from '../../shared/ui/Select'
 import { LEAD_SOURCES, LEAD_STATUSES, PRIORITIES, crm } from './crmApi'
 import { downloadCsv, readSpreadsheet, toIsoDate } from './spreadsheet'
 import { Button, Kpi, Modal, Pill, fmtDate } from './ui'
+import { normalizePersonName, personNameError } from '../../shared/validation/personName'
 
 /*
  * Import patient leads from a CSV or Excel (.xlsx) file:
@@ -98,17 +99,17 @@ export default function LeadImportModal({ open, onClose, onDone }) {
 
   const mapped = useMemo(() => data.map((r, i) => {
     const get = (k) => (map[k] === undefined || map[k] === '' ? '' : String(r[map[k]] ?? '').trim())
-    let firstName = get('firstName')
-    let lastName = get('lastName')
+    let firstName = normalizePersonName(get('firstName'))
+    let lastName = normalizePersonName(get('lastName'))
     if (!firstName && get('fullName')) {
       const full = get('fullName')
       if (full.includes(',')) {
         const [last, first] = full.split(',', 2)
-        firstName = first.trim(); lastName = lastName || last.trim()
+        firstName = normalizePersonName(first); lastName = lastName || normalizePersonName(last)
       } else {
         const parts = full.split(/\s+/)
-        firstName = parts.shift() || ''
-        lastName = lastName || parts.join(' ')
+        firstName = normalizePersonName(parts.shift() || '')
+        lastName = lastName || normalizePersonName(parts.join(' '))
       }
     }
     const email = get('email')
@@ -137,10 +138,11 @@ export default function LeadImportModal({ open, onClose, onDone }) {
     Object.keys(row).forEach((k) => { if (row[k] === '') row[k] = null })
 
     const problems = []
-    if (!row.firstName || !row.lastName) problems.push('Name missing')
-    if (row.firstName && !/^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/.test(row.firstName.trim())) problems.push('First name can only contain letters')
+    const firstProblem = personNameError(row.firstName, { required: true, label: 'First name' })
+    const lastProblem = personNameError(row.lastName, { required: false, label: 'Last name' })
+    if (firstProblem) problems.push(firstProblem)
+    if (lastProblem) problems.push(lastProblem)
     if (email && !EMAIL.test(email)) problems.push('Email not valid')
-    if (row.firstName && row.firstName.length > 100) problems.push('Name too long')
     const warns = []
     if (dobText && !dateOfBirth) warns.push('DOB unreadable — left empty')
     if (statusText && !leadStatus) warns.push(`Status “${statusText}” → New`)

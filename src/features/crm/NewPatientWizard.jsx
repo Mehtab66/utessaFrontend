@@ -3,6 +3,7 @@ import Icon from '../../shared/ui/Icon'
 import BillingCheck from './BillingCheck'
 import { COMMON_PAYERS, LANGUAGES, POLICY_HOLDERS, crm } from './crmApi'
 import { Button, Field, Loading, Modal, dayOf, fmtDate, fmtDateTime, useCrmRefs } from './ui'
+import { normalizePersonName, personNameError } from '../../shared/validation/personName'
 
 const STEPS = ['Patient', 'Insurance', 'Appointment', 'Review']
 const VISIT_TYPES = [
@@ -55,12 +56,18 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
   const [step, setStep] = useState(0)
   const [f, setF] = useState(() => blank(initial, number))
   const [error, setError] = useState('')
+  const [firstError, setFirstError] = useState('')
+  const [lastError, setLastError] = useState('')
   const [saving, setSaving] = useState(false)
   const [providers, setProviders] = useState([])
   const [payers, setPayers] = useState(COMMON_PAYERS)
   const [openings, setOpenings] = useState(null)
   const { partners } = useCrmRefs()
-  const set = (k) => (v) => setF((prev) => ({ ...prev, [k]: v }))
+  const set = (k) => (v) => {
+    setF((prev) => ({ ...prev, [k]: v }))
+    if (k === 'firstName') setFirstError('')
+    if (k === 'lastName') setLastError('')
+  }
   const [type, duration] = f.visit.split('|')
   // "Other" is only a way to type the name
   const payer = f.insurancePayer === 'Other' ? f.otherPayer.trim() : f.insurancePayer
@@ -69,6 +76,8 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
     if (!open) return
     setStep(0)
     setError('')
+    setFirstError('')
+    setLastError('')
     setF(blank(initial, number))
     crm.providers().then(setProviders).catch(() => setProviders([]))
     crm.payerNames().then((own) => setPayers(own.length ? [...own.filter((n) => n !== 'Other'), 'Other'] : COMMON_PAYERS)).catch(() => setPayers(COMMON_PAYERS))
@@ -89,7 +98,13 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
 
   function validate(i) {
     if (i === 0) {
-      if (!f.firstName.trim() || !f.lastName.trim()) return 'Enter first and last name.'
+      const firstName = normalizePersonName(f.firstName)
+      const lastName = normalizePersonName(f.lastName)
+      const firstMessage = personNameError(firstName, { required: true, label: 'First name' })
+      const lastMessage = personNameError(lastName, { required: false, label: 'Last name' })
+      setFirstError(firstMessage)
+      setLastError(lastMessage)
+      if (firstMessage || lastMessage) return firstMessage || lastMessage
       if (!f.dateOfBirth) return 'Date of birth is required.'
       if (f.phone.replace(/\D/g, '').length < 10) return 'Enter a 10-digit mobile number.'
     }
@@ -114,7 +129,7 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
     setError('')
     try {
       const res = await crm.intake({
-        mode: 'BOOK', phone: f.phone, firstName: f.firstName.trim(), lastName: f.lastName.trim(), dateOfBirth: f.dateOfBirth,
+        mode: 'BOOK', phone: f.phone, firstName: normalizePersonName(f.firstName), lastName: normalizePersonName(f.lastName) || null, dateOfBirth: f.dateOfBirth,
         gender: f.gender || null, preferredLanguage: f.preferredLanguage || null, email: f.email || null,
         street: f.street || null, city: f.city || null, state: f.state || null, zip: f.zip || null,
         referredBy: f.referredBy || null, referralPartnerId: f.referralPartnerId || null,
@@ -181,8 +196,8 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
 
       {step === 0 && (
         <div className="grid gap-3 sm:grid-cols-6">
-          <div className="sm:col-span-3"><Field field={{ name: 'fn', label: 'First name *' }} value={f.firstName} onChange={set('firstName')} /></div>
-          <div className="sm:col-span-3"><Field field={{ name: 'ln', label: 'Last name *' }} value={f.lastName} onChange={set('lastName')} /></div>
+          <div className="sm:col-span-3"><Field field={{ name: 'fn', label: 'First name *', personName: true, autoComplete: 'given-name' }} value={f.firstName} error={firstError} onChange={set('firstName')} onBlur={(next) => { const value = normalizePersonName(next); setF((prev) => ({ ...prev, firstName: value })); setFirstError(personNameError(value, { required: true, label: 'First name' })) }} /></div>
+          <div className="sm:col-span-3"><Field field={{ name: 'ln', label: 'Last name', personName: true, autoComplete: 'family-name', hint: 'Leave blank if this person has a single legal name.' }} value={f.lastName} error={lastError} onChange={set('lastName')} onBlur={(next) => { const value = normalizePersonName(next); setF((prev) => ({ ...prev, lastName: value })); setLastError(personNameError(value, { required: false, label: 'Last name' })) }} /></div>
           <div className="sm:col-span-2"><Field field={{ name: 'dob', label: 'Date of birth *', type: 'date', max: new Date().toISOString().slice(0, 10) }} value={f.dateOfBirth} onChange={set('dateOfBirth')} /></div>
           <div className="sm:col-span-2"><Field field={{ name: 'sex', label: 'Sex at birth', type: 'select', options: ['Female', 'Male', 'Unknown'], emptyLabel: 'Choose…' }} value={f.gender} onChange={set('gender')} /></div>
           <div className="sm:col-span-2"><Field field={{ name: 'lang', label: 'Preferred language', type: 'select', options: LANGUAGES, noEmpty: true }} value={f.preferredLanguage} onChange={set('preferredLanguage')} /></div>

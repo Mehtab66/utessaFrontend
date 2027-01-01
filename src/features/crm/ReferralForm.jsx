@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { PRIORITIES, crm } from './crmApi'
 import { DOC_FILES, isOut } from './referralShared'
 import { Alert, Button, Field, SidePanel, formatPhone, nullify, useCrmRefs, useDebounced } from './ui'
+import { normalizePersonName, personNameError } from '../../shared/validation/personName'
 
 const today = () => {
   const d = new Date()
@@ -113,7 +114,13 @@ function Form({ id, row, defaults, out, busy, setBusy, onSaved, inline = false, 
 
   function problem() {
     if (values.mode === 'existing' && !values.patientId) return 'Choose the patient.'
-    if (values.mode === 'new' && (!values.patientFirstName.trim() || !values.patientPhone.trim())) return 'Enter the patient’s first name and phone.'
+    if (values.mode === 'new') {
+      const firstMessage = personNameError(values.patientFirstName, { required: true, label: 'First name' })
+      const lastMessage = personNameError(values.patientLastName, { required: false, label: 'Last name' })
+      if (firstMessage) return firstMessage
+      if (lastMessage) return lastMessage
+      if (!values.patientPhone.trim()) return 'Enter the patient’s phone.'
+    }
     const noOffice = !values.referralPartnerId && !values.officeName.trim()
     if (noOffice && out) return 'Choose the specialist’s office.'
     if (noOffice && !values.referringProviderName.trim()) return 'Enter the referring office or doctor.'
@@ -137,7 +144,12 @@ function Form({ id, row, defaults, out, busy, setBusy, onSaved, inline = false, 
     if (wrong) return
     setBusy(action)
     const { mode, filled, ...rest } = values
-    const body = nullify({ ...rest, direction: out ? 'OUTBOUND' : 'INBOUND' })
+    const body = nullify({
+      ...rest,
+      direction: out ? 'OUTBOUND' : 'INBOUND',
+      patientFirstName: mode === 'new' ? normalizePersonName(values.patientFirstName) : rest.patientFirstName,
+      patientLastName: mode === 'new' ? normalizePersonName(values.patientLastName) : rest.patientLastName,
+    })
     if (mode === 'new') body.patientId = null
     else body.patientFirstName = null
     if (body.referralPartnerId) body.officeName = null
@@ -184,8 +196,8 @@ function Form({ id, row, defaults, out, busy, setBusy, onSaved, inline = false, 
             field('patientId', 'Patient *', { type: 'patient', span: 2 })
           ) : (
             <>
-              {field('patientFirstName', 'First name *')}
-              {field('patientLastName', 'Last name')}
+              {field('patientFirstName', 'First name *', { personName: true, autoComplete: 'given-name' })}
+              {field('patientLastName', 'Last name', { personName: true, autoComplete: 'family-name', hint: 'Leave blank if this person has a single legal name.' })}
               {field('patientPhone', 'Phone *', { type: 'tel' })}
               {field('patientDateOfBirth', 'Date of birth', { type: 'date' })}
               {field('patientEmail', 'Email', { type: 'email', span: 2 })}
