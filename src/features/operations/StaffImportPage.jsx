@@ -5,6 +5,7 @@ import Icon from '../../shared/ui/Icon'
 import { downloadCsv, readSpreadsheet, toIsoDate } from '../crm/spreadsheet'
 import { US_STATES } from '../../shared/usStates'
 import { ops } from './opsApi'
+import { normalizePersonName, personNameError } from '../../shared/validation/personName'
 import { staffDefaults, toStaffPayload } from './staffFormConfig'
 
 /* Column headers we recognise (lower-case, spaces and punctuation removed) → staff field. */
@@ -102,8 +103,12 @@ export default function StaffImportPage({ provider = false }) {
           const twin = onFile.find((p) => `${p.firstName} ${p.lastName}`.toLowerCase() === `${v.firstName} ${v.lastName}`.toLowerCase())
           if (provider && !problems.length && twin) note = 'Someone with this name is already here'
           else if (provider && !v.npi) note = 'No NPI: duplicates can’t be checked'
-          if (!v.firstName) problems.push('Missing first name')
-          if (!v.lastName) problems.push('Missing last name')
+          v.firstName = normalizePersonName(v.firstName)
+          v.lastName = normalizePersonName(v.lastName)
+          const firstProblem = personNameError(v.firstName, { required: true, label: 'First name' })
+          const lastProblem = personNameError(v.lastName, { required: true, label: 'Last name' })
+          if (firstProblem) problems.push(firstProblem)
+          if (lastProblem) problems.push(lastProblem)
           return { id: idx, ...v, problems, note }
         })
       setRows(out)
