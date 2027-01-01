@@ -43,11 +43,18 @@ function FromReferral() {
   return referral && <SignupForm referral={referral} />
 }
 
+function splitPersonName(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean)
+  return { firstName: parts[0] || '', lastName: parts.slice(1).join(' ') }
+}
+
 function SignupForm({ referral }) {
   const navigate = useNavigate()
   const { setSessionUser } = useAuth()
+  const referredName = splitPersonName(referral?.personName)
   const [form, setForm] = useState({
-    fullName: referral?.personName || '',
+    firstName: referredName.firstName,
+    lastName: referredName.lastName,
     email: referral?.account.email || '',
     password: '',
     organizationName: referral?.officeName || '',
@@ -62,8 +69,10 @@ function SignupForm({ referral }) {
   const [passwordFocused, setPasswordFocused] = useState(false)
   const [passwordInfoOpen, setPasswordInfoOpen] = useState(false)
   const [fieldFocus, setFieldFocus] = useState({
-    fullName: false,
+    firstName: false,
+    lastName: false,
     email: false,
+    phone: false,
     organizationName: false,
     teamSizeBand: false,
   })
@@ -80,8 +89,10 @@ function SignupForm({ referral }) {
   }, [form.password])
 
   const fieldValidation = useMemo(() => ({
-    fullName: !form.fullName.trim() ? 'Please enter your full name.' : '',
+    firstName: !form.firstName.trim() ? 'Please enter your first name.' : '',
+    lastName: !form.lastName.trim() ? 'Please enter your last name.' : '',
     email: !form.email.trim() ? 'Please enter your work email.' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ? 'Please enter a valid work email.' : '',
+    phone: !form.phone.trim() ? 'Please enter your phone number.' : '',
     organizationName: !form.organizationName.trim() ? 'Please enter your practice name.' : '',
     teamSizeBand: !form.teamSizeBand ? 'Please select your team size.' : '',
   }), [form])
@@ -131,22 +142,25 @@ function SignupForm({ referral }) {
   async function onSubmit(e) {
     e.preventDefault()
     setError('')
-    if (!form.fullName.trim()) return setError('Add your full name.')
+    if (!form.firstName.trim()) return setError('Add your first name.')
+    if (!form.lastName.trim()) return setError('Add your last name.')
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return setError('Enter a valid work email.')
+    if (!form.phone.trim()) return setError('Enter your phone number.')
     const passwordMessage = passwordErrorMessage()
     if (passwordMessage) return setError(passwordMessage)
     if (!form.organizationName.trim()) return setError('Add your practice name.')
     if (!form.teamSizeBand) return setError('Choose your team size.')
     if (!form.termsAccepted) return setError('Accept the terms and BAA to create your account.')
 
+    const fullName = `${form.firstName.trim()} ${form.lastName.trim()}`
     setSubmitting(true)
     if (referral) {
       try {
         await outside.createAccount(savedSession.get(), {
           practiceName: form.organizationName.trim(),
-          fullName: form.fullName.trim(),
+          fullName,
           password: form.password,
-          phone: form.phone.trim() || null,
+          phone: form.phone.trim(),
           teamSizeBand: Number(form.teamSizeBand),
           termsAccepted: form.termsAccepted,
         })
@@ -168,8 +182,14 @@ function SignupForm({ referral }) {
       const res = await api('/api/v1/auth/signup', {
         method: 'POST',
         body: {
-          ...form,
+          fullName,
+          email: form.email,
+          password: form.password,
+          organizationName: form.organizationName,
           teamSizeBand: Number(form.teamSizeBand),
+          phone: form.phone,
+          termsAccepted: form.termsAccepted,
+          newsOptIn: form.newsOptIn,
         },
       })
       navigate('/verify', { state: { email: res.email, requiresDemo: res.requiresDemo } })
@@ -182,8 +202,10 @@ function SignupForm({ referral }) {
 
   const isFormValid = useMemo(() => {
     return (
-      form.fullName.trim() &&
+      form.firstName.trim() &&
+      form.lastName.trim() &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) &&
+      form.phone.trim() &&
       passwordValid &&
       form.organizationName.trim() &&
       form.teamSizeBand &&
@@ -229,23 +251,43 @@ function SignupForm({ referral }) {
 
           <div className="auth-grid-2">
             <div className="auth-field">
-              <label htmlFor="fullName">Full name</label>
+              <label htmlFor="firstName">First name</label>
               <div className="auth-icon-field">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" strokeWidth="1.7"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/></svg>
                 <input
-                  id="fullName"
+                  id="firstName"
                   type="text"
-                  value={form.fullName}
-                  onChange={(e) => update('fullName', e.target.value)}
-                  onFocus={() => setFieldFocus((v) => ({ ...v, fullName: true }))}
-                  onBlur={() => setFieldFocus((v) => ({ ...v, fullName: false }))}
-                  autoComplete="name"
-                  placeholder="Enter your full name"
+                  value={form.firstName}
+                  onChange={(e) => update('firstName', e.target.value)}
+                  onFocus={() => setFieldFocus((v) => ({ ...v, firstName: true }))}
+                  onBlur={() => setFieldFocus((v) => ({ ...v, firstName: false }))}
+                  autoComplete="given-name"
+                  placeholder="Enter your first name"
                 />
               </div>
-              <div className="auth-field-status">{requiredFieldHint('fullName') || ''}</div>
+              <div className="auth-field-status">{requiredFieldHint('firstName') || ''}</div>
             </div>
 
+            <div className="auth-field">
+              <label htmlFor="lastName">Last name</label>
+              <div className="auth-icon-field">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" strokeWidth="1.7"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/></svg>
+                <input
+                  id="lastName"
+                  type="text"
+                  value={form.lastName}
+                  onChange={(e) => update('lastName', e.target.value)}
+                  onFocus={() => setFieldFocus((v) => ({ ...v, lastName: true }))}
+                  onBlur={() => setFieldFocus((v) => ({ ...v, lastName: false }))}
+                  autoComplete="family-name"
+                  placeholder="Enter your last name"
+                />
+              </div>
+              <div className="auth-field-status">{requiredFieldHint('lastName') || ''}</div>
+            </div>
+          </div>
+
+          <div className="auth-grid-2">
             <div className="auth-field">
               <label htmlFor="email">Work email</label>
               <div className="auth-icon-field">
@@ -263,6 +305,34 @@ function SignupForm({ referral }) {
                 />
               </div>
               <div className="auth-field-status" style={referral ? { color: '#424A73' } : undefined}>{referral ? 'The referral was sent here.' : requiredFieldHint('email') || ''}</div>
+            </div>
+
+            <div className="auth-field">
+              <label htmlFor="phone">Phone</label>
+              <div className="auth-icon-field">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h3l1.5 4.5-2 1.5a11 11 0 0 0 5.5 5.5l1.5-2 4.5 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/></svg>
+                <input
+                  id="phone"
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={form.phone}
+                  onChange={(e) => update('phone', e.target.value.replace(/\D/g, ''))}
+                  onFocus={() => setFieldFocus((v) => ({ ...v, phone: true }))}
+                  onBlur={() => setFieldFocus((v) => ({ ...v, phone: false }))}
+                  onPaste={(e) => {
+                    e.preventDefault()
+                    const pasted = (e.clipboardData.getData('text') || '').replace(/\D/g, '')
+                    const input = e.target
+                    const start = input.selectionStart ?? form.phone.length
+                    const end = input.selectionEnd ?? form.phone.length
+                    update('phone', `${form.phone.slice(0, start)}${pasted}${form.phone.slice(end)}`.replace(/\D/g, ''))
+                  }}
+                  autoComplete="tel"
+                  placeholder="Enter your phone number"
+                />
+              </div>
+              <div className="auth-field-status">{requiredFieldHint('phone') || ''}</div>
             </div>
           </div>
 
@@ -302,32 +372,6 @@ function SignupForm({ referral }) {
                 <button type="button" className="auth-show-toggle" onClick={() => setShowPassword((v) => !v)}>{showPassword ? 'Hide' : 'Show'}</button>
               </div>
               <div className="auth-field-status">{(passwordFieldValidation && (passwordFocused || form.password)) ? passwordFieldValidation : ''}</div>
-            </div>
-
-            <div className="auth-field">
-              <label htmlFor="phone">Phone <span className="auth-optional">(optional)</span></label>
-              <div className="auth-icon-field">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h3l1.5 4.5-2 1.5a11 11 0 0 0 5.5 5.5l1.5-2 4.5 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/></svg>
-                <input
-                  id="phone"
-                  type="tel"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  value={form.phone}
-                  onChange={(e) => update('phone', e.target.value.replace(/\D/g, ''))}
-                  onPaste={(e) => {
-                    e.preventDefault()
-                    const pasted = (e.clipboardData.getData('text') || '').replace(/\D/g, '')
-                    const input = e.target
-                    const start = input.selectionStart ?? form.phone.length
-                    const end = input.selectionEnd ?? form.phone.length
-                    update('phone', `${form.phone.slice(0, start)}${pasted}${form.phone.slice(end)}`.replace(/\D/g, ''))
-                  }}
-                  autoComplete="tel"
-                  placeholder="Enter your phone number"
-                />
-              </div>
-              <div className="auth-field-status" />
             </div>
           </div>
 
