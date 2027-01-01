@@ -888,7 +888,7 @@ export default function AppShell() {
             <button
               type="button"
               onClick={() => { setProfileOpen(o => !o); setNotifOpen(false); setCreateOpen(false) }}
-              className={`flex items-center rounded-full p-1 transition hover:bg-mist-50 ${profileOpen ? 'bg-mist-50' : ''}`}
+              className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-2.5 transition hover:bg-brand-50 hover:ring-2 hover:ring-brand-200 ${profileOpen ? 'bg-brand-50 ring-2 ring-brand-200' : ''}`}
               aria-label="Profile"
               title={user.fullName}
             >
@@ -899,6 +899,10 @@ export default function AppShell() {
                   {initials}
                 </span>
               )}
+              <span className="hidden min-w-0 text-left sm:block">
+                <span className="block max-w-[140px] truncate text-[13px] font-semibold text-ink-950">{user.fullName}</span>
+                <span className="block max-w-[140px] truncate text-[11px] text-mist-500">{user.roleName || roleLabel(user.role)}</span>
+              </span>
             </button>
 
             {profileOpen && (
