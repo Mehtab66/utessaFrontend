@@ -22,7 +22,7 @@ export function personNameError(value, { required = true, label = 'Name' } = {})
   }
   const name = normalizePersonName(raw)
   if (!name) return required ? `${label} is required.` : ''
-  if (name.length > PERSON_NAME_MAX) return `${label} must be ${PERSON_NAME_MAX} characters or fewer.`
+  if (name.length > PERSON_NAME_MAX) return `${label} can be at most ${PERSON_NAME_MAX} characters.`
   if (!/^\p{L}/u.test(name)) return `${label} must start with a letter.`
   if (TRAILING_HYPHEN_OR_APOSTROPHE.test(name)) return `${label} cannot end with a hyphen or apostrophe.`
   if (!ALLOWED.test(name)) {

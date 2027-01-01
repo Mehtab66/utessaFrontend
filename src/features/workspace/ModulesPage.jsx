@@ -87,9 +87,7 @@ export default function ModulesPage() {
                     <p className="m-0 mt-1 text-[13.5px] text-mist-600">{m.tagline}</p>
                     {blocked && (
                       <p className="m-0 mt-2 text-[12.5px] font-semibold text-sun-700">
-                        {m.id === 'pm'
-                          ? "It's turned on, but your paid plan doesn't include it, and Projects can't be added to a plan yet. It stays hidden from the sidebar until then."
-                          : "It's turned on, but your paid plan doesn't include it, so it stays hidden from the sidebar. Add it to your plan in Billing."}
+                        It's turned on, but your paid plan doesn't include it, so it stays hidden from the sidebar. Add it to your plan in Billing.
                       </p>
                     )}
                   </div>
@@ -103,7 +101,7 @@ export default function ModulesPage() {
                   ))}
                 </ul>
                 <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-mist-100 pt-4">
-                  {blocked && m.id !== 'pm' && <Button variant="secondary" size="sm" onClick={() => navigate('/app/billing')}>Open Billing</Button>}
+                  {blocked && <Button variant="secondary" size="sm" onClick={() => navigate('/app/billing')}>Open Billing</Button>}
                   {on && !blocked && isModulePaused(m.id) && <Button variant="secondary" size="sm" disabled>Coming soon</Button>}
                   {on && !blocked && !isModulePaused(m.id) && <Button variant="secondary" size="sm" onClick={() => navigate(m.home)}>Open {m.name} <Icon name="arrowRight" className="h-3.5 w-3.5" /></Button>}
                   {canManage && (on ? (

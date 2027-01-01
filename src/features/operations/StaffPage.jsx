@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { api } from '../../shared/api/client'
 import { useAuth } from '../../shared/auth/AuthContext'
-import { canManageTeam } from '../../shared/security/roles'
+import { canManageTeam, roleLabel } from '../../shared/security/roles'
 import { ResourceWorkspace, useResourceList } from '../../shared/ui/ResourceWorkspace'
 import { dateCol, dueCol, peopleStatusCol, textCol } from './opsShared'
 import { PEOPLE_STATUS, inviteAfterSave, staffDefaults, staffFromRow, staffSections, toStaffPayload } from './staffFormConfig'
@@ -35,7 +35,7 @@ const COLUMNS = [
   textCol('fte', 'FTE', 'Full-time equivalent', { type: 'number' }),
   textCol('hoursPerWeek', 'Hours / week', 'Scheduled hours per week', { type: 'number' }),
   dateCol('startDate', 'Joining date', 'First day at the practice'),
-  textCol('accessRole', 'Access', 'Access role on the staff record', { type: 'status' }),
+  textCol('accessRole', 'Access', 'Access role on the staff record', { type: 'status', csv: (r) => roleLabel(r.accessRole), render: (r) => roleLabel(r.accessRole) }),
   peopleStatusCol(),
   textCol('email', 'Work email', 'Work email address', { type: 'email', tab: 'more' }),
   textCol('mobilePhone', 'Mobile phone', 'Mobile number', { type: 'phone', tab: 'more', nowrap: true }),
@@ -52,7 +52,7 @@ export default function StaffPage() {
   return (
     <ResourceWorkspace
       title="Staff"
-      subtitle="Complete staff registration from the wireframe — identity, address, job, pay, access, credentials and separation."
+      subtitle="Staff records with identity, address, job, pay, access, credentials and separation."
       addLabel="+ Add staff"
       tableKey="staff"
       columns={COLUMNS}

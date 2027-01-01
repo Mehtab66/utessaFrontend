@@ -45,7 +45,7 @@ describe('personNameError', () => {
   })
 
   it('rejects names longer than 50 characters', () => {
-    assert.equal(personNameError('A'.repeat(51), { label: 'First name' }), 'First name must be 50 characters or fewer.')
+    assert.equal(personNameError('A'.repeat(51), { label: 'First name' }), 'First name can be at most 50 characters.')
     assert.equal(personNameError('A'.repeat(50), { label: 'First name' }), '')
   })
 

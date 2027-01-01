@@ -3,8 +3,11 @@ import { US_STATES } from '../../shared/usStates'
 import { ProviderLookUp } from './officialChecks'
 import InviteBox from './InviteBox'
 import { team } from '../team/teamApi'
+import {
+  dateOfBirthError, emailError, expiryDateError, fteError, hoursError, joiningDateError, payError, phoneError, zipError,
+} from '../../shared/validation/contact'
 
-/** Wireframe-aligned staff / provider registration sections */
+/** Staff / provider registration sections */
 
 /** Non-provider staff designations */
 export const STAFF_DESIGNATIONS = [
@@ -160,7 +163,7 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
         { name: 'department', label: 'Department / clinic *', required: true },
         { name: 'location', label: 'Primary location *', required: true },
         { name: 'managerName', label: 'Reports to' },
-        { name: 'startDate', label: 'Credentialing / start date *', type: 'date', required: true },
+        { name: 'startDate', label: 'Credentialing / start date *', type: 'date', required: true, validate: (v) => joiningDateError(v, { required: true, label: 'Start date' }) },
         {
           name: 'employmentType',
           label: 'Employment type *',
@@ -168,8 +171,8 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
           required: true,
           options: ['Full-time', 'Part-time', 'PRN / per diem', 'Contract', 'Locum'].map((v) => ({ value: v, label: v })),
         },
-        { name: 'fte', label: 'FTE' },
-        { name: 'hoursPerWeek', label: 'Scheduled hours / week' },
+        { name: 'fte', label: 'FTE', validate: (v) => fteError(v) },
+        { name: 'hoursPerWeek', label: 'Scheduled hours / week', validate: (v) => hoursError(v) },
         {
           name: 'status',
           label: 'Status *',
@@ -196,7 +199,7 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
         { name: 'department', label: 'Department *', required: true },
         { name: 'location', label: 'Primary location *', required: true },
         { name: 'managerName', label: 'Reports to' },
-        { name: 'startDate', label: 'Joining date *', type: 'date', required: true },
+        { name: 'startDate', label: 'Joining date *', type: 'date', required: true, validate: (v) => joiningDateError(v, { required: true, label: 'Joining date' }) },
         {
           name: 'employmentType',
           label: 'Employment type *',
@@ -204,8 +207,8 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
           required: true,
           options: ['Full-time', 'Part-time', 'PRN / per diem', 'Contract', 'Temporary'].map((v) => ({ value: v, label: v })),
         },
-        { name: 'fte', label: 'FTE' },
-        { name: 'hoursPerWeek', label: 'Scheduled hours / week' },
+        { name: 'fte', label: 'FTE', validate: (v) => fteError(v) },
+        { name: 'hoursPerWeek', label: 'Scheduled hours / week', validate: (v) => hoursError(v) },
         {
           name: 'shift',
           label: 'Shift',
@@ -279,7 +282,7 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
         { name: 'middleName', label: 'Middle name' },
         { name: 'lastName', label: 'Last name *', required: true, personName: true, autoComplete: 'family-name' },
         { name: 'preferredName', label: 'Preferred name' },
-        { name: 'dateOfBirth', label: 'Date of birth', type: 'date' },
+        { name: 'dateOfBirth', label: 'Date of birth', type: 'date', validate: (v) => dateOfBirthError(v) },
         { name: 'languages', label: 'Languages spoken', placeholder: 'English, Spanish…' },
         { name: '_h_address', type: 'heading', label: 'Address and contact' },
         { name: 'street', label: 'Street address *', span2: true, required: true },
@@ -292,16 +295,16 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
           required: true,
           options: [{ value: '', label: '—' }, ...[...US_STATES, 'Other'].map((s) => ({ value: s, label: s }))],
         },
-        { name: 'zip', label: 'ZIP *', required: true },
-        { name: 'homePhone', label: 'Home phone', type: 'tel' },
-        { name: 'mobilePhone', label: 'Mobile phone *', type: 'tel', required: true },
-        { name: 'workPhone', label: 'Work phone / ext.', type: 'tel' },
-        { name: 'personalEmail', label: 'Personal email', type: 'email' },
-        { name: 'email', label: 'Work email *', type: 'email', required: true },
+        { name: 'zip', label: 'ZIP *', required: true, zip: true, validate: (v) => zipError(v, { required: true, label: 'ZIP' }) },
+        { name: 'homePhone', label: 'Home phone', type: 'tel', validate: (v) => phoneError(v, { label: 'Home phone' }) },
+        { name: 'mobilePhone', label: 'Mobile phone *', type: 'tel', required: true, validate: (v) => phoneError(v, { required: true, label: 'Mobile phone' }) },
+        { name: 'workPhone', label: 'Work phone / ext.', type: 'tel', validate: (v) => phoneError(v, { label: 'Work phone', allowExtension: true }) },
+        { name: 'personalEmail', label: 'Personal email', type: 'email', validate: (v) => emailError(v, { label: 'Personal email' }) },
+        { name: 'email', label: 'Work email *', type: 'email', required: true, validate: (v) => emailError(v, { required: true, label: 'Work email' }) },
         { name: '_h_emergency', type: 'heading', label: 'Emergency contact' },
         { name: 'emergencyName', label: 'Name' },
         { name: 'emergencyRelationship', label: 'Relationship' },
-        { name: 'emergencyPhone', label: 'Phone', type: 'tel' },
+        { name: 'emergencyPhone', label: 'Phone', type: 'tel', validate: (v) => phoneError(v, { label: 'Emergency phone' }) },
       ],
     },
     {
@@ -329,7 +332,7 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
               ],
             },
             { name: 'boardName', label: 'Certifying board' },
-            { name: 'boardExpiresOn', label: 'Board certification expires', type: 'date' },
+            { name: 'boardExpiresOn', label: 'Board certification expires', type: 'date', validate: (v) => expiryDateError(v, { label: 'Board certification expiry' }) },
             {
               name: 'populationFocus',
               label: 'Population focus *',
@@ -346,7 +349,7 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
             { name: 'caqhId', label: 'CAQH ID' },
             { name: 'taxonomyCode', label: 'Taxonomy code' },
             { name: 'deaNumber', label: 'DEA number' },
-            { name: 'deaExpiresOn', label: 'DEA expires', type: 'date' },
+            { name: 'deaExpiresOn', label: 'DEA expires', type: 'date', validate: (v) => expiryDateError(v, { label: 'DEA expiry' }) },
             {
               name: 'licenseType',
               label: 'Primary license type',
@@ -362,7 +365,7 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
             },
             { name: 'licenseNumber', label: 'Primary license number' },
             { name: 'licenseState', label: 'Primary license state', type: 'select', options: [{ value: '', label: '—' }, ...US_STATES.map((s) => ({ value: s, label: s }))] },
-            { name: 'licenseExpiresOn', label: 'Primary license expires', type: 'date' },
+            { name: 'licenseExpiresOn', label: 'Primary license expires', type: 'date', validate: (v) => expiryDateError(v, { label: 'License expiry' }) },
           ]
         : [
             { name: '_h_job', type: 'heading', label: 'Job and employment' },
@@ -371,7 +374,7 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
             { name: 'licenseType', label: 'License type', placeholder: 'e.g. RN, LPN, CMA' },
             { name: 'licenseNumber', label: 'License number' },
             { name: 'licenseState', label: 'License state', type: 'select', options: [{ value: '', label: '—' }, ...US_STATES.map((s) => ({ value: s, label: s }))] },
-            { name: 'licenseExpiresOn', label: 'License expires', type: 'date' },
+            { name: 'licenseExpiresOn', label: 'License expires', type: 'date', validate: (v) => expiryDateError(v, { label: 'License expiry' }) },
           ],
     },
     {
@@ -386,7 +389,7 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
           required: true,
           options: ['Hourly', 'Salary', 'Contract', 'Stipend'].map((v) => ({ value: v, label: v })),
         },
-        { name: 'payRate', label: 'Base pay / rate' },
+        { name: 'payRate', label: 'Base pay / rate', validate: (v) => payError(v) },
         {
           name: 'payFrequency',
           label: 'Pay frequency',

@@ -5,6 +5,7 @@ import Icon from './Icon'
 import { ActionMenu, Button, ConfirmModal, Field as FormField, Modal, toneCell } from '../../features/crm/ui'
 import { AddColumnButton, useTableColumns } from './TableColumns'
 import { fullNameError, normalizePersonName, personNameError } from '../validation/personName'
+import { formFieldError } from '../validation/contact'
 
 export function ResourceWorkspace({
   title,
@@ -197,12 +198,12 @@ export function ResourceWorkspace({
     setOpen(true)
   }
 
-  function validateStep() {
+  function validateFields(fields) {
     const nextErrors = {}
     const missing = []
     const normalized = { ...values }
-    ;(current.fields || []).forEach((field) => {
-      if (field.type === 'checkbox' || field.type === 'heading') return
+    ;(fields || []).forEach((field) => {
+      if (field.type === 'checkbox' || field.type === 'heading' || field.type === 'panel') return
       const raw = values[field.name]
       const empty = raw === undefined || raw === null || String(raw).trim() === ''
       if (field.personName || field.personFullName) {
@@ -215,7 +216,13 @@ export function ResourceWorkspace({
         if (message) nextErrors[field.name] = message
         return
       }
-      if (field.required && empty) missing.push(field)
+      if (field.required && empty) {
+        missing.push(field)
+        nextErrors[field.name] = `Please complete ${field.label.replace(' *', '').toLowerCase()}`
+        return
+      }
+      const format = formFieldError(field, raw)
+      if (format) nextErrors[field.name] = format
     })
     setValues(normalized)
     setFieldErrors(nextErrors)
@@ -231,6 +238,10 @@ export function ResourceWorkspace({
     return true
   }
 
+  function validateStep() {
+    return validateFields(current.fields || [])
+  }
+
   function goNext(e) {
     e.preventDefault()
     if (!validateStep()) return
@@ -244,7 +255,23 @@ export function ResourceWorkspace({
 
   async function submit(e) {
     e.preventDefault()
-    if (!validateStep()) return
+    const allFields = sections.flatMap((section) => section.fields || [])
+    if (!validateFields(allFields)) {
+      const firstBad = sections.findIndex((section) => (section.fields || []).some((field) => {
+        const raw = values[field.name]
+        const empty = raw === undefined || raw === null || String(raw).trim() === ''
+        if (field.required && empty) return true
+        if (field.personName || field.personFullName) {
+          const label = field.label.replace(' *', '')
+          return Boolean(field.personFullName
+            ? fullNameError(raw, { required: Boolean(field.required), label })
+            : personNameError(raw, { required: Boolean(field.required), label }))
+        }
+        return Boolean(formFieldError(field, raw))
+      }))
+      if (firstBad >= 0) setStep(firstBad)
+      return
+    }
     const payload = { ...values }
     sections.flatMap((section) => section.fields || []).forEach((field) => {
       if (field.personName || field.personFullName) payload[field.name] = normalizePersonName(payload[field.name])

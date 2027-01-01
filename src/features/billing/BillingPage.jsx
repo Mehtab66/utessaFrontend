@@ -17,7 +17,7 @@ const STATE_TEXT = {
 
 /** /app/billing — plan, payment status, invoices; also where Stripe Checkout returns to. */
 export default function BillingPage() {
-  const { user } = useAuth()
+  const { user, refresh } = useAuth()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const canManage = ['OWNER', 'ADMIN'].includes(String(user?.role || '').toUpperCase())
@@ -57,23 +57,41 @@ export default function BillingPage() {
       billing.confirmCardUpdate(sessionId)
         .then((r) => {
           const c = r.card
-          setNotice(c ? `Your new card ending in ${c.last4} will be used for the next payment.` : 'Your new card is saved.')
+          setNotice(c ? `Your card ending in ${c.last4} is saved.` : 'Your new card is saved.')
           setParams({}, { replace: true })
           setCardKey((k) => k + 1)
         })
-        .catch((err) => setError(err.message))
+        .catch((err) => {
+          setNotice('')
+          setError(err.message || 'The new card could not be saved. No payment was taken for this card update.')
+          setParams({}, { replace: true })
+        })
     } else if (status === 'cancelled') {
       setNotice('Checkout was cancelled — nothing was charged.')
+      setPlansOpen(true)
       setParams({}, { replace: true })
     } else if (status === 'success' && sessionId) {
       setNotice('Confirming your subscription with Stripe…')
-      billing.checkoutStatus(sessionId)
+      const timeout = new Promise((_, reject) => {
+        window.setTimeout(() => reject(new Error('Stripe did not confirm this checkout in time. If you were charged, refresh this page. If you were not charged, choose a plan and try again.')), 15000)
+      })
+      Promise.race([billing.checkoutStatus(sessionId), timeout])
         .then((r) => {
-          setNotice(r.status === 'complete' ? 'Your subscription is set up. Thank you!' : 'Checkout is not completed yet.')
+          setNotice(r.status === 'complete'
+            ? 'Your subscription is set up. Thank you!'
+            : 'Checkout is not completed yet. No payment has been confirmed.')
           setParams({}, { replace: true })
           load()
+          refresh?.()
         })
-        .catch((err) => setError(err.message))
+        .catch((err) => {
+          setNotice('')
+          setError(err.message || 'This checkout could not be confirmed. If you were charged, refresh this page. If you were not charged, nothing was taken.')
+          setParams({}, { replace: true })
+        })
+    } else if (params.get('plans') === '1') {
+      setPlansOpen(true)
+      setParams({}, { replace: true })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -170,25 +188,29 @@ export default function BillingPage() {
         </Card>
       )}
 
-      {canManage && invoices.length > 0 && (
-        <Card title="Invoices" bodyClassName="p-0">
-          <table className="w-full border-collapse text-left text-[13px]">
-            <thead><tr className="text-[12px] text-mist-600">{['Date', 'Number', 'Amount', 'Status', ''].map((h) => <th key={h} className="border-b border-mist-200 px-4 py-2 font-semibold">{h}</th>)}</tr></thead>
-            <tbody>
-              {invoices.map((inv, idx) => (
-                <tr key={idx}>
-                  <td className="border-b border-mist-100 px-4 py-2">{formatDate(inv.createdAt)}</td>
-                  <td className="border-b border-mist-100 px-4 py-2 font-mono">{inv.number || '—'}</td>
-                  <td className="border-b border-mist-100 px-4 py-2 font-mono">{formatMoney(inv.amountDue.amount, inv.amountDue.currency)}</td>
-                  <td className="border-b border-mist-100 px-4 py-2"><Pill tone={inv.status === 'paid' ? 'green' : inv.status === 'open' ? 'amber' : 'gray'}>{inv.status}</Pill></td>
-                  <td className="border-b border-mist-100 px-4 py-2 text-right">
-                    {inv.status === 'open' && inv.hostedInvoiceUrl && <a href={inv.hostedInvoiceUrl} target="_blank" rel="noreferrer" className="mr-3 font-semibold text-brand-700">Pay</a>}
-                    {inv.invoicePdfUrl && <a href={inv.invoicePdfUrl} target="_blank" rel="noreferrer" className="font-semibold text-brand-700">PDF</a>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {canManage && live && (
+        <Card title="Invoices" bodyClassName={invoices.length ? 'p-0' : undefined}>
+          {invoices.length === 0 ? (
+            <p className="m-0 text-[13px] text-mist-600">No invoices yet. Paid invoices appear here with the date, number, amount, status and PDF.</p>
+          ) : (
+            <table className="w-full border-collapse text-left text-[13px]">
+              <thead><tr className="text-[12px] text-mist-600">{['Date', 'Number', 'Amount', 'Status', ''].map((h) => <th key={h} className="border-b border-mist-200 px-4 py-2 font-semibold">{h}</th>)}</tr></thead>
+              <tbody>
+                {invoices.map((inv, idx) => (
+                  <tr key={idx}>
+                    <td className="border-b border-mist-100 px-4 py-2">{formatDate(inv.createdAt)}</td>
+                    <td className="border-b border-mist-100 px-4 py-2 font-mono">{inv.number || '—'}</td>
+                    <td className="border-b border-mist-100 px-4 py-2 font-mono">{formatMoney((inv.status === 'paid' ? inv.amountPaid : inv.amountDue).amount, (inv.amountPaid || inv.amountDue).currency)}</td>
+                    <td className="border-b border-mist-100 px-4 py-2"><Pill tone={inv.status === 'paid' ? 'green' : inv.status === 'open' ? 'amber' : 'gray'}>{inv.status}</Pill></td>
+                    <td className="border-b border-mist-100 px-4 py-2 text-right">
+                      {inv.status === 'open' && inv.hostedInvoiceUrl && <a href={inv.hostedInvoiceUrl} target="_blank" rel="noreferrer" className="mr-3 font-semibold text-brand-700">Pay</a>}
+                      {inv.invoicePdfUrl && <a href={inv.invoicePdfUrl} target="_blank" rel="noreferrer" className="font-semibold text-brand-700">PDF</a>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </Card>
       )}
 

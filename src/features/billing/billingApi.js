@@ -36,11 +36,19 @@ export const billing = {
   changeCycle: (body, key) => api(`${BASE}/change-billing-cycle`, { method: 'POST', body, headers: withKey(key) }),
   cancelScheduledChange: (key) => api(`${BASE}/scheduled-change/cancel`, { method: 'POST', headers: withKey(key) }),
   cancel: (mode, key) => api(`${BASE}/cancel`, { method: 'POST', body: { mode }, headers: withKey(key) }),
-  /** The saved card: { card: { brand, last4, expMonth, expYear } | null } */
+  /** The saved card: { card: { brand, last4, expMonth, expYear, id, name, defaultCard } | null } */
   paymentMethod: () => api(`${BASE}/payment-method`),
-  /** Stripe page to enter a new card → { sessionId, url } */
-  startCardUpdate: (key) => api(`${BASE}/payment-method/setup`, { method: 'POST', headers: withKey(key) }),
+  /** Every saved card (masked). */
+  paymentMethods: () => api(`${BASE}/payment-methods`),
+  /** Stripe page to enter a new card → { sessionId, url }. Pass replacePaymentMethodId to replace that card. */
+  startCardUpdate: (key, replacePaymentMethodId) => api(`${BASE}/payment-method/setup`, {
+    method: 'POST',
+    headers: withKey(key),
+    body: replacePaymentMethodId ? { replacePaymentMethodId } : undefined,
+  }),
   confirmCardUpdate: (sessionId) => api(`${BASE}/payment-method/confirm`, { method: 'POST', body: { sessionId } }),
+  makeDefaultCard: (id, key) => api(`${BASE}/payment-methods/${encodeURIComponent(id)}/default`, { method: 'POST', headers: withKey(key) }),
+  removeCard: (id, key) => api(`${BASE}/payment-methods/${encodeURIComponent(id)}`, { method: 'DELETE', headers: withKey(key) }),
   reactivate: (key) => api(`${BASE}/reactivate`, { method: 'POST', headers: withKey(key) }),
 }
 

@@ -141,7 +141,8 @@ export default function TeamAccessPage() {
   const invites = data?.invites || []
   const seats = data?.seats
   const seatsLeft = seats ? Math.max(0, seats.max - seats.used - seats.reserved) : null
-  const enabledServices = user?.enabledServices
+  // Same module list as Billing: the plan or trial, not only the modules currently switched on.
+  const enabledServices = Array.isArray(user?.entitledModules) ? user.entitledModules : user?.enabledServices
   const totalModules = useMemo(() => enabledModuleIds(enabledServices).length, [enabledServices])
 
   // One list: people with access, then open invites
@@ -825,6 +826,12 @@ function InviteModal({ open, seatsLeft, trial, records, onClose, onSent, onParti
 
   const after = Math.max(0, seatsLeft - (filled.length || 1))
   const hint = seatsLeft == null ? null
+    : seatsLeft === 0
+      ? (
+        <span className="font-semibold text-danger-600">
+          No seats left — add a seat in <Link to="/app/billing" className="underline">Billing</Link>
+        </span>
+      )
     : left < 0
       ? (
         <span className="font-semibold text-danger-600">
@@ -848,7 +855,7 @@ function InviteModal({ open, seatsLeft, trial, records, onClose, onSent, onParti
         <>
           {error && <p className="m-0 mr-auto text-[13px] font-semibold text-danger-600" role="alert">{error}</p>}
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button onClick={send} disabled={busy || mode !== 'rows' || !filled.length || (left != null && left < 0)}>
+          <Button onClick={send} disabled={busy || mode !== 'rows' || !filled.length || seatsLeft === 0 || (left != null && left < 0)}>
             {busy ? 'Sending…' : filled.length > 1 ? `Send ${filled.length} invites` : 'Send invite'}
           </Button>
         </>

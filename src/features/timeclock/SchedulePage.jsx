@@ -315,7 +315,7 @@ function WeekView({ settings, onRole }) {
         onSaved={(msg) => { setEditing(null); showToast(msg); load() }}
       />
       {openShift && (canEdit
-        ? <OpenShiftPanel state={openShift} tz={tz} onClose={() => setOpenShift(null)} onSaved={(msg) => { setOpenShift(null); showToast(msg); load() }} />
+        ? <OpenShiftPanel state={openShift} tz={tz} ownerTracksTime={Boolean(settings.ownerTracksTime)} onClose={() => setOpenShift(null)} onSaved={(msg) => { setOpenShift(null); showToast(msg); load() }} />
         : <PickUpModal shift={openShift.shift} tz={tz} onClose={() => setOpenShift(null)} onDone={(msg) => { setOpenShift(null); showToast(msg); load() }} />)}
       {offering && <OfferModal shift={offering} tz={tz} onClose={() => setOffering(null)} onDone={(msg) => { setOffering(null); showToast(msg); load() }} />}
       <ConfirmModal
@@ -545,7 +545,7 @@ function ShiftModal({ state, people, tz, onClose, onSaved }) {
 }
 
 /** Manager: change an open shift, or give it to someone (best people first, with each person's issues). */
-function OpenShiftPanel({ state, tz, onClose, onSaved }) {
+function OpenShiftPanel({ state, tz, ownerTracksTime, onClose, onSaved }) {
   const o = state.shift
   const [form, setForm] = useState(() => {
     const s = zonedParts(o?.startsAt, tz)
@@ -561,9 +561,9 @@ function OpenShiftPanel({ state, tz, onClose, onSaved }) {
   const filled = o?.status === 'FILLED'
 
   useEffect(() => {
-    tc.policies().then((d) => setRoles(d.roles || [])).catch(() => setRoles([]))
+    tc.policies().then((d) => setRoles((d.roles || []).filter((r) => ownerTracksTime || String(r.key).toUpperCase() !== 'OWNER'))).catch(() => setRoles([]))
     if (o && !filled) tc.openShiftCandidates(o.id).then((d) => { setCandidates(d.candidates); setPick(d.candidates.find((c) => !c.problems.length)?.userId || '') }).catch((e) => setError(e.message))
-  }, [o, filled])
+  }, [o, filled, ownerTracksTime])
 
   const set = (k) => (ev) => setForm((f) => ({ ...f, [k]: ev.target.value }))
   const overnight = form.end <= form.start

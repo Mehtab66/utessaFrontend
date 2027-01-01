@@ -72,7 +72,7 @@ export default function VendorsPage() {
   return (
     <ResourceWorkspace
       title="Vendors"
-      subtitle="Wireframe vendor record — PHI flag, contract terms, cost, BAA and account details."
+      subtitle="Vendor records with PHI flags, contract terms, cost, BAA and account details."
       addLabel="+ Add vendor"
       tableKey="vendors"
       columns={COLUMNS}

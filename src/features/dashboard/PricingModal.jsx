@@ -13,6 +13,24 @@ import { looked } from '../workspace/suggestions'
 
 const ORDER = ['crm', 'ops', 'mkt', 'tc', 'pm']
 const MAX_SEATS = 10000
+const DRAFT_KEY = 'utessa:plan-draft'
+
+function readDraft() {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+function writeDraft(draft) {
+  try {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
 
 export default function PricingModal({ isOpen, onClose, canManage = true, suggested = null }) {
   const [pricing, setPricing] = useState(null)
@@ -28,6 +46,7 @@ export default function PricingModal({ isOpen, onClose, canManage = true, sugges
   const [error, setError] = useState('')
   const [preview, setPreview] = useState(null)
   const [done, setDone] = useState(null)
+  const [draftReady, setDraftReady] = useState(false)
   // One key per user action; reused if the same action is retried.
   const keyRef = useRef({ action: null, key: null })
 
@@ -67,13 +86,17 @@ export default function PricingModal({ isOpen, onClose, canManage = true, sugges
   }, [])
 
   useEffect(() => {
-    if (!isOpen) return
+    if (!isOpen) {
+      setDraftReady(false)
+      return
+    }
     let alive = true
     setBusy(false)
     setError('')
     setPreview(null)
     setDone(null)
     setLoadError('')
+    setDraftReady(false)
     ;(async () => {
       try {
         const [p, e] = await Promise.all([billing.pricing(), billing.entitlements()])
@@ -99,10 +122,19 @@ export default function PricingModal({ isOpen, onClose, canManage = true, sugges
           setSeatCount(plan.seats)
           setInterval(plan.interval)
         } else {
-          setModules(['crm'])
-          setSeatCount(Math.max(e?.members ?? 0, 0))
-          setInterval('MONTHLY')
+          const draft = readDraft()
+          const members = Math.max(e?.members ?? 0, 0)
+          if (draft?.modules?.length) {
+            setModules(draft.modules)
+            setSeatCount(Math.max(members, Number(draft.seats) || 0))
+            setInterval(draft.interval === 'YEARLY' ? 'YEARLY' : 'MONTHLY')
+          } else {
+            setModules((prev) => (prev.length ? prev : ['crm']))
+            setSeatCount(Math.max(members, seats))
+            setInterval((prev) => (prev === 'YEARLY' ? 'YEARLY' : 'MONTHLY'))
+          }
         }
+        setDraftReady(true)
       } catch (err) {
         if (alive) setLoadError(err.message || 'Could not load plans.')
       }
@@ -113,6 +145,13 @@ export default function PricingModal({ isOpen, onClose, canManage = true, sugges
   }, [isOpen, canManage, suggested])
 
   const hasSubscription = !!(sub && LIVE_STATUSES.includes(sub.status) && sub.items?.length)
+
+  // Persist the current selection only after the saved draft (or live plan) has been applied.
+  // Writing on open would replace Yearly with the default Monthly before restore finishes.
+  useEffect(() => {
+    if (!isOpen || !draftReady || hasSubscription) return
+    writeDraft({ modules, seats, interval })
+  }, [isOpen, draftReady, hasSubscription, modules, seats, interval])
   const members = ent?.members ?? 0
   const yearly = interval === 'YEARLY'
   const currency = pricing?.currency || 'usd'
@@ -120,6 +159,7 @@ export default function PricingModal({ isOpen, onClose, canManage = true, sugges
   const quote = useMemo(() => {
     if (!pricing) return null
     const sold = ORDER.filter((k) => modules.includes(k) && pricing.modules.some((m) => m.key === k))
+    if (sold.length === 0) return { lines: [], total: 0, saving: 0 }
     const lines = sold.map((k) => {
       const p = pricing.modules.find((m) => m.key === k)
       const price = yearly ? p.yearly : p.monthly
@@ -149,6 +189,7 @@ export default function PricingModal({ isOpen, onClose, canManage = true, sugges
   async function startCheckout() {
     setBusy(true)
     setError('')
+    writeDraft({ modules, seats, interval })
     try {
       const res = await billing.startCheckout(change, keyFor(`checkout:${JSON.stringify(change)}`))
       window.location.assign(res.checkoutUrl)

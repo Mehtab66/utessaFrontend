@@ -135,7 +135,7 @@ export default function ProvidersPage() {
       rows={rows}
       loading={loading}
       error={error}
-      empty="No providers yet. Register clinicians with the full wireframe fields."
+      empty="No providers yet. Register clinicians with personal, contact, specialty, license and pay details."
       exportName="providers"
       searchPlaceholder="Search provider, specialty, NPI, license…"
       statusField={PEOPLE_STATUS}

@@ -14,6 +14,7 @@ const MODULE_OPTIONS = [
 export default function PracticeSetupPage() {
   const { user, setSessionUser } = useAuth()
   const [enabled, setEnabled] = useState([])
+  const [practiceName, setPracticeName] = useState(user?.organizationName || '')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -27,6 +28,7 @@ export default function PracticeSetupPage() {
         const org = await api('/api/v1/org')
         if (!active) return
         setEnabled(Array.isArray(org.enabledServices) ? org.enabledServices : [])
+        if (org.name) setPracticeName(org.name)
       } catch (err) {
         if (active) setError(err.message || 'Could not load practice modules.')
       } finally {
@@ -78,8 +80,9 @@ export default function PracticeSetupPage() {
       <div>
         <p className="text-[12px] font-semibold text-mist-500">Practice settings</p>
         <h1 className="mt-2 text-[clamp(30px,3vw,40px)] font-extrabold tracking-[-0.02em] text-ink-950">
-          Modules and sidebar access
+          {practiceName || 'Modules and sidebar access'}
         </h1>
+        {practiceName && <p className="mt-1 text-[15px] text-mist-700">Modules and sidebar access</p>}
       </div>
 
       <div className="rounded-[5px] border border-mist-200 bg-white p-5">

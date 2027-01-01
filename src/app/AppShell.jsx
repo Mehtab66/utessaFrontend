@@ -180,6 +180,7 @@ export default function AppShell() {
      just one module's pages the first time someone opens that module. */
   const [signupTour, setSignupTour] = useState(() => Boolean(location.state?.firstDashboard))
   const [tour, setTour] = useState(null)
+  const tourReturnTo = useRef('')
   // Tours this person has seen: from the server (user.toursSeen), updated right away when one closes.
   const [toursSeen, setToursSeen] = useState(() => new Set(user?.toursSeen || []))
   // Only ever grows, so merge: a profile refresh can't bring back a tour whose save is still on its way.
@@ -543,15 +544,19 @@ export default function AppShell() {
   const openingReferral = location.pathname.startsWith('/app/crm/referrals/shared/')
   useEffect(() => {
     if (!user?.userId || user?.superAdmin || !user?.onboardingDone || loaderBusy || tour || openingReferral) return
-    if (signupTour) { setSignupTour(false); setTour({ scope: 'full', modules: tourIds }); return }
+    if (signupTour) { setSignupTour(false); tourReturnTo.current = `${location.pathname}${location.search}`; setTour({ scope: 'full', modules: tourIds }); return }
     // A tour left half-way (browser closed) picks up where it stopped.
     const saved = savedTourProgress(tourProgressKey)
     const savedMods = (saved?.modules || []).filter((m) => tourIds.includes(m))
     if (savedMods.length && !(saved.scope === 'full' ? toursSeen.has('welcome') : savedMods.every((m) => toursSeen.has(m)))) {
+      tourReturnTo.current = `${location.pathname}${location.search}`
       setTour({ scope: saved.scope, modules: saved.modules }); return
     }
-    if (tourModule && !toursSeen.has(tourModule)) setTour({ scope: 'module', modules: [tourModule] })
-  }, [user?.userId, user?.superAdmin, user?.onboardingDone, loaderBusy, tour, openingReferral, signupTour, tourModule, toursSeen, tourIds, tourProgressKey])
+    if (tourModule && !toursSeen.has(tourModule)) {
+      tourReturnTo.current = `${location.pathname}${location.search}`
+      setTour({ scope: 'module', modules: [tourModule] })
+    }
+  }, [user?.userId, user?.superAdmin, user?.onboardingDone, loaderBusy, tour, openingReferral, signupTour, tourModule, toursSeen, tourIds, tourProgressKey, location.pathname, location.search])
   const markToursSeen = useCallback((ids) => {
     setToursSeen((prev) => new Set([...prev, ...ids]))
     saveToursSeen(ids).catch(() => { /* not saved: the tour may show once more, that's fine */ })
@@ -561,6 +566,7 @@ export default function AppShell() {
     if (tour) markToursSeen(tour.scope === 'full' ? ['welcome', ...tour.modules] : tour.modules)
     setTour(null)
     if (to) navigate(to)
+    else if (tourReturnTo.current) navigate(tourReturnTo.current)
   }, [tour, markToursSeen, navigate])
   // The pages each module's tour walks through: the sidebar pages this role can open.
   const tourPages = useMemo(() => Object.fromEntries(enabledIds.map((id) => [
@@ -719,15 +725,20 @@ export default function AppShell() {
       ══════════════════════════════════════════════════════════════════ */}
       {/* Three columns: brand · search (centred in the bar) · actions. The side columns share the
           leftover width equally, so the search sits in the true middle whenever there is room. */}
-      <header className="relative z-30 grid h-[68px] min-w-0 flex-1 grid-cols-[1fr_minmax(0,480px)_1fr] items-center gap-4 rounded-2xl border border-mist-200 bg-white pl-4 pr-2 shadow-[var(--shadow-card)]">
+      <header className="relative z-30 grid h-[68px] min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-2xl border border-mist-200 bg-white pl-4 pr-2 shadow-[var(--shadow-card)]">
 
         <div className="flex min-w-0 items-center gap-3 justify-self-start">
           <Link to="/app" className="flex shrink-0 items-center no-underline" aria-label="Utessa home">
             <Wordmark large className="h-11" />
           </Link>
-          <span aria-hidden="true" className="h-7 w-px shrink-0 bg-mist-200" />
-          <AssistantButton open={assistantOpen} onClick={() => setAssistantOpen(o => !o)} />
-          <UpNext events={summary?.upcomingEvents} onOpen={() => navigate('/app/calendar')} />
+          {user?.organizationName && (
+            <span className="hidden max-w-[160px] truncate text-[13px] font-semibold text-navy lg:inline" title={user.organizationName}>
+              {user.organizationName}
+            </span>
+          )}
+          <span aria-hidden="true" className="hidden h-7 w-px shrink-0 bg-mist-200 md:block" />
+          <span className="hidden md:inline-flex"><AssistantButton open={assistantOpen} onClick={() => setAssistantOpen(o => !o)} /></span>
+          <span className="hidden xl:inline-flex"><UpNext events={summary?.upcomingEvents} onOpen={() => navigate('/app/calendar')} /></span>
         </div>
 
         {/* Global search (patients, leads, opportunities, partners) */}
@@ -736,7 +747,7 @@ export default function AppShell() {
         </div>
 
         {/* Right: icon actions + avatar */}
-        <div className="flex items-center gap-2.5 whitespace-nowrap justify-self-end">
+        <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap justify-self-end">
           {/* Quick create */}
           <div className="relative" ref={createRef}>
             <button
@@ -917,7 +928,7 @@ export default function AppShell() {
                     canBilling && { label: 'Billing', icon: 'creditCard', to: '/app/billing' },
                     perms.has('settings') && { label: 'Automations', icon: 'refresh', to: '/app/automations' },
                     perms.has('setup') && { label: 'Settings', icon: 'settings', to: '/app/setup' },
-                    { label: 'Take the tour', icon: 'sparkles', action: () => setTour({ scope: 'full', modules: tourIds }) },
+                    { label: 'Take the tour', icon: 'sparkles', action: () => { tourReturnTo.current = `${location.pathname}${location.search}`; setTour({ scope: 'full', modules: tourIds }) } },
                   ].filter(Boolean).map(item => (
                     <li key={item.label} className="px-1.5">
                       <button type="button" role="menuitem" onClick={() => { setProfileOpen(false); if (item.action) item.action(); else navigate(item.to) }} className="menu-item">

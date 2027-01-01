@@ -9,7 +9,8 @@ import { canOpen, canOpenPath } from '../../shared/security/roles'
 import Select from '../../shared/ui/Select'
 import LogoLoader from '../../shared/ui/LogoLoader'
 import { AddColumnButton, ColumnMenu, useColumnPicker } from '../../shared/ui/TableColumns'
-import { fullNameError, normalizePersonName, personNameError } from '../../shared/validation/personName'
+import { fullNameError, normalizePersonName, personNameError, PERSON_NAME_MAX } from '../../shared/validation/personName'
+import { formFieldError } from '../../shared/validation/contact'
 
 /* ═══════════════════════════════════════════════════════════════════════
    Formatting
@@ -1056,7 +1057,10 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
       }
       if (f.required && empty) {
         nextErrors[f.name] = `Please complete ${f.label.replace(' *', '').toLowerCase()}`
+        return
       }
+      const format = formFieldError(f, raw)
+      if (format) nextErrors[f.name] = format
     })
     if (Object.keys(nextErrors).length) {
       setFieldErrors(nextErrors)
@@ -1183,7 +1187,7 @@ export function Field({ field, value, values, onChange, onBlur, setFields, team 
         min={field.min}
         max={field.max}
         autoComplete={field.autoComplete}
-        maxLength={field.maxLength}
+        maxLength={field.maxLength || (field.personName || field.personFullName ? PERSON_NAME_MAX : undefined)}
         onChange={(e) => onChange(e.target.value)}
         onBlur={(e) => {
           if (field.personName || field.personFullName) {

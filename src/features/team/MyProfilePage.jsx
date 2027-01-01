@@ -124,8 +124,8 @@ export default function MyProfilePage() {
           ? <Pill tone={STATUS_TONE[r.status] || 'gray'} dot>{STATUS_LABEL[r.status] || r.status}</Pill>
           : <Pill tone="gray" dot>{roleName}</Pill>}
         meta={(linked
-          ? [r.jobTitle, r.department, roleName, r.startDate && `Since ${fmtDate(r.startDate)}`]
-          : [account.email, `${roleName} role`]).filter(Boolean).join(' · ')}
+          ? [user?.organizationName, r.jobTitle, r.department, roleName, r.startDate && `Since ${fmtDate(r.startDate)}`]
+          : [user?.organizationName, account.email, `${roleName} role`]).filter(Boolean).join(' · ')}
         aside={<input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={pickPhoto} />}
       />
       <Alert>{error || photoError}</Alert>
