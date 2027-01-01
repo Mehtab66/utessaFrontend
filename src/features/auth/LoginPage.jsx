@@ -257,6 +257,18 @@ export default function LoginPage() {
           </div>
 
           {error && <div className="auth-error" role="alert">{error}</div>}
+          {error === 'Please verify your email address before signing in.' && (
+            <p className="auth-form-foot">
+              <button
+                type="button"
+                className="auth-link"
+                style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}
+                onClick={() => navigate('/verify', { state: { email } })}
+              >
+                Enter verification code
+              </button>
+            </p>
+          )}
 
           <button
             type="submit"
