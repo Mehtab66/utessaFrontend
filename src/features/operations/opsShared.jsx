@@ -198,6 +198,16 @@ export function useFileViewer() {
   return { open, node, error }
 }
 
+const ALLOWED_UPLOAD = /\.(pdf|png|jpe?g|gif|webp|tiff?|docx?|xlsx?|pptx?|txt|csv|rtf|odt|ods|odp)$/i
+
+export function uploadFileError(file) {
+  if (!file) return 'Choose a file.'
+  if (!file.size) return 'This file is empty.'
+  if (file.size > 10 * 1024 * 1024) return `${file.name} is larger than 10 MB.`
+  if (!ALLOWED_UPLOAD.test(file.name || '')) return 'Upload a PDF, image, or office file.'
+  return ''
+}
+
 /**
  * Upload dialog: a file picker plus any extra fields (same field config as FormModal).
  * onSubmit(file, values) must return a promise.
@@ -227,9 +237,9 @@ export function UploadModal({ open, title, subtitle, fields = [], initial = {}, 
       setError(`Please complete: ${missing.map((f) => f.label.replace(' *', '')).join(', ')}`)
       return
     }
-    const big = files.find((f) => f.size > 10 * 1024 * 1024)
-    if (big) {
-      setError(`${big.name} is larger than 10 MB.`)
+    const bad = files.map(uploadFileError).find(Boolean)
+    if (bad) {
+      setError(bad)
       return
     }
     setSaving(true)
@@ -266,6 +276,7 @@ export function UploadModal({ open, title, subtitle, fields = [], initial = {}, 
             ref={inputRef}
             type="file"
             multiple={multiple}
+            accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.tif,.tiff,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp"
             onChange={(e) => setFiles([...(e.target.files || [])])}
             className="mt-1 block w-full rounded-lg border border-mist-300 bg-white px-3 py-2 text-sm text-navy file:mr-3 file:rounded-md file:border-0 file:bg-mist-100 file:px-3 file:py-1 file:text-[12.5px] file:font-semibold file:text-ink-950"
           />
