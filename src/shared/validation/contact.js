@@ -55,6 +55,78 @@ export function dateOfBirthError(value, { label = 'Date of birth' } = {}) {
   if (!d) return `${label} is not a valid date.`
   if (d > today()) return `${label} cannot be in the future.`
   if (d.getFullYear() < 1900) return `${label} must be in 1900 or later.`
+  const oldest = today()
+  oldest.setFullYear(oldest.getFullYear() - 120)
+  if (d < oldest) return `${label} cannot be more than 120 years ago.`
+  return ''
+}
+
+const STATES = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '))
+
+export function stateError(value, { required = false, label = 'State' } = {}) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return required ? `${label} is required.` : ''
+  if (!STATES.has(raw.toUpperCase())) return 'Choose a state from the list.'
+  return ''
+}
+
+export function npiError(value, { required = false, label = 'NPI' } = {}) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return required ? `${label} is required.` : ''
+  if (!/^\d{10}$/.test(raw)) return `${label} must be 10 digits.`
+  return ''
+}
+
+export function deaError(value, { required = false, label = 'DEA number' } = {}) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return required ? `${label} is required.` : ''
+  if (!/^[A-Za-z]{2}\d{7}$/.test(raw)) return `${label} must be 2 letters followed by 7 digits.`
+  return ''
+}
+
+export function icd10Error(value, { required = false, label = 'Diagnosis (ICD-10)' } = {}) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return required ? `${label} is required.` : ''
+  for (const part of raw.split(/[,;\s]+/).filter(Boolean)) {
+    if (!/^[A-TV-Z][0-9][0-9A-Z](\.[0-9A-Z]{1,4})?$/i.test(part)) {
+      return `${label} must be a valid ICD-10 code, such as M54.5.`
+    }
+  }
+  return ''
+}
+
+export function mrnError(value, { required = false, label = 'MRN' } = {}) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return required ? `${label} is required.` : ''
+  if (raw.length > 100) return 'MRN can be at most 100 characters.'
+  if (!/^[A-Za-z0-9-]+$/.test(raw)) return 'MRN can only contain letters, digits and dashes.'
+  return ''
+}
+
+export function websiteError(value, { required = false, label = 'Website' } = {}) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return required ? `${label} is required.` : ''
+  if (!/^(https?:\/\/)?([A-Za-z0-9-]+\.)+[A-Za-z]{2,}(\/.*)?$/.test(raw)) {
+    return 'Enter a valid website, such as https://example.com.'
+  }
+  return ''
+}
+
+export function notPastDateError(value, { label = 'Date' } = {}) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return ''
+  const d = parseDay(raw)
+  if (!d) return `${label} is not a valid date.`
+  if (d < today()) return `${label} cannot be in the past.`
+  return ''
+}
+
+export function notFutureDateError(value, { label = 'Date' } = {}) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return ''
+  const d = parseDay(raw)
+  if (!d) return `${label} is not a valid date.`
+  if (d > today()) return `${label} cannot be in the future.`
   return ''
 }
 
@@ -113,21 +185,36 @@ export function payError(value, { label = 'Base pay / rate' } = {}) {
 }
 
 /** Format error for a form field, or '' when the value is acceptable. Required-empty is left to the caller. */
-export function formFieldError(field, raw) {
+export function formFieldError(field, raw, values) {
   if (!field || field.type === 'checkbox' || field.type === 'heading' || field.type === 'panel') return ''
   const value = raw == null ? '' : String(raw)
   const empty = value.trim() === ''
   const label = String(field.label || field.name || 'This field').replace(' *', '')
   if (empty) return ''
-  if (typeof field.validate === 'function') return field.validate(raw) || ''
+  if (typeof field.validate === 'function') return field.validate(raw, values) || ''
   if (field.type === 'email') return emailError(value, { label })
   if (field.type === 'tel' || field.phone) {
     return phoneError(value, { label, allowExtension: /work phone/i.test(label) })
   }
   if (field.zip || field.name === 'zip') return zipError(value, { label })
   if (field.name === 'dateOfBirth') return dateOfBirthError(value, { label })
+  if (field.state || field.name === 'state') return stateError(value, { label })
+  if (field.npi || field.name === 'npi') return npiError(value, { label })
+  if (field.dea || field.name === 'deaNumber') return deaError(value, { label })
+  if (field.mrn || field.name === 'mrn') return mrnError(value, { label })
+  if (field.website || field.name === 'website') return websiteError(value, { label })
   if (field.maxLength && value.length > field.maxLength) {
     return `${label} can be at most ${field.maxLength} characters.`
+  }
+  if (field.type === 'number') {
+    const n = Number(value)
+    if (!Number.isFinite(n)) return `${label} must be a number.`
+    if (field.min != null && n < Number(field.min)) {
+      return field.minMessage || `${label} must be at least ${field.min}.`
+    }
+    if (field.max != null && n > Number(field.max)) {
+      return field.maxMessage || `${label} cannot be more than ${field.max}.`
+    }
   }
   return ''
 }

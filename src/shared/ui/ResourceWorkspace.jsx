@@ -221,7 +221,7 @@ export function ResourceWorkspace({
         nextErrors[field.name] = `Please complete ${field.label.replace(' *', '').toLowerCase()}`
         return
       }
-      const format = formFieldError(field, raw)
+      const format = formFieldError(field, raw, values)
       if (format) nextErrors[field.name] = format
     })
     setValues(normalized)
@@ -267,7 +267,7 @@ export function ResourceWorkspace({
             ? fullNameError(raw, { required: Boolean(field.required), label })
             : personNameError(raw, { required: Boolean(field.required), label }))
         }
-        return Boolean(formFieldError(field, raw))
+        return Boolean(formFieldError(field, raw, values))
       }))
       if (firstBad >= 0) setStep(firstBad)
       return
@@ -479,7 +479,7 @@ export function ResourceWorkspace({
           </>
         }
       >
-        <form ref={formRef} onSubmit={stepped && !isLast ? goNext : submit}>
+        <form ref={formRef} noValidate onSubmit={stepped && !isLast ? goNext : submit}>
           {stepped && (
             <ol className="m-0 mb-5 flex list-none flex-wrap gap-x-6 gap-y-2 border-b border-mist-200 p-0 pb-4">
               {sections.map((section, i) => (
