@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Alert, AppLink, Button, DataTable, Modal, PageHeader, Pill, SearchInput, Tabs, useToast } from '../crm/ui'
+import { Alert, AppLink, Button, ConfirmModal, DataTable, Modal, PageHeader, Pill, SearchInput, Tabs, useToast } from '../crm/ui'
 import TimeOffCalendar from './TimeOffCalendar'
 import { earnText } from './TimeOffPoliciesPage'
 import Icon from '../../shared/ui/Icon'
@@ -21,6 +21,7 @@ export default function TimeOffPage() {
   const [error, setError] = useState('')
   const [asking, setAsking] = useState(false)
   const [deciding, setDeciding] = useState(null) // { request, approve }
+  const [cancelling, setCancelling] = useState(null)
   const [q, setQ] = useState('')
   const [toast, showToast] = useToast()
   const manager = Boolean(settings?.manager)
@@ -103,7 +104,7 @@ export default function TimeOffPage() {
         <span className="flex justify-end gap-1.5">
           {r.canDecide && <Button size="sm" onClick={() => setDeciding({ request: r, approve: true })}>Approve</Button>}
           {r.canDecide && <Button size="sm" variant="danger" onClick={() => setDeciding({ request: r, approve: false })}>Deny</Button>}
-          {r.canCancel && <Button size="sm" variant="secondary" onClick={() => cancel(r)}>Cancel</Button>}
+          {r.canCancel && <Button size="sm" variant="secondary" onClick={() => setCancelling(r)}>Cancel request</Button>}
         </span>
       ),
     },
@@ -202,6 +203,17 @@ export default function TimeOffPage() {
         onClose={() => setDeciding(null)}
         onDone={(msg) => { setDeciding(null); showToast(msg); load() }}
       />
+      <ConfirmModal
+        open={Boolean(cancelling)}
+        title="Cancel this time off request?"
+        message="The request will be marked cancelled. You can send a new request later if you still need the time off."
+        confirmLabel="Cancel request"
+        onClose={() => setCancelling(null)}
+        onConfirm={async () => {
+          await cancel(cancelling)
+          setCancelling(null)
+        }}
+      />
     </div>
   )
 }
@@ -221,9 +233,11 @@ function MyBalances({ balance }) {
           </div>
           <div className="mt-1 font-mono text-[28px] font-semibold leading-tight tracking-[-0.03em] text-ink-950">{balance.tracked ? `${hrs(b.available)}h` : 'Unlimited'}</div>
           <p className="m-0 mt-1 text-[12.5px] text-mist-600">
-            {hrs(b.earned)}h earned · {hrs(b.used)}h used{Number(b.pending) > 0 ? ` · ${hrs(b.pending)}h pending` : ''}
-            {b.method && b.method !== 'NONE' ? ` · ${earnText(b.method, b.rate)}` : ''}
-            {b.capHours ? ` (up to ${hrs(b.capHours)}h)` : ''}
+            {balance.tracked
+              ? <>{hrs(b.earned)}h earned · {hrs(b.used)}h used{Number(b.pending) > 0 ? ` · ${hrs(b.pending)}h pending` : ''}</>
+              : (Number(b.pending) > 0 ? `${hrs(b.pending)}h pending` : 'Time off is not limited to a balance.')}
+            {balance.tracked && b.method && b.method !== 'NONE' ? ` · ${earnText(b.method, b.rate)}` : ''}
+            {balance.tracked && b.capHours ? ` (up to ${hrs(b.capHours)}h)` : ''}
           </p>
           {b.usableFrom && <p className="m-0 mt-1 text-[12.5px] font-semibold text-sun-700">Can be used from {fmtDay(b.usableFrom, { month: 'short', day: 'numeric', year: 'numeric' })}</p>}
           {b.carryover != null && <p className="m-0 mt-0.5 text-[12px] text-mist-500">{Number(b.carryover) === 0 ? 'Unused hours expire at the end of the year' : `Up to ${hrs(b.carryover)}h carries over to next year`}</p>}

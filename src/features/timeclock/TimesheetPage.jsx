@@ -261,7 +261,7 @@ function DecisionModal({ mode, sheet, onClose, onDone }) {
   if (!mode) return null
   const copy = {
     submit: { title: 'Submit timesheet for approval?', label: 'Submit', hint: 'You won’t be able to change this period after submitting unless it’s sent back.', notePh: 'Anything your manager should know (optional)' },
-    approve: { title: `Approve ${sheet.userName}'s timesheet?`, label: 'Approve', hint: 'Approved time is locked and ready for payroll.', notePh: 'Note (optional)' },
+    approve: { title: `Approve ${sheet.userName}'s timesheet?`, label: 'Approve', hint: sheet.status === 'OPEN' ? 'This timesheet has not been submitted yet. Approving it locks the time for payroll.' : 'Approved time is locked and ready for payroll.', notePh: 'Note (optional)' },
     reject: { title: sheet.status === 'APPROVED' ? 'Reopen this timesheet?' : `Send ${sheet.userName}'s timesheet back?`, label: sheet.status === 'APPROVED' ? 'Reopen' : 'Send back', hint: 'Tell them what needs fixing. They can then edit and resubmit.', notePh: 'What needs fixing' },
   }[mode]
   async function go() {
