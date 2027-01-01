@@ -61,8 +61,15 @@ export default function PricingModal({ isOpen, onClose, canManage = true, sugges
   }, [isOpen, onClose])
 
   useEffect(() => {
+    const resetBusy = () => setBusy(false)
+    window.addEventListener('pageshow', resetBusy)
+    return () => window.removeEventListener('pageshow', resetBusy)
+  }, [])
+
+  useEffect(() => {
     if (!isOpen) return
     let alive = true
+    setBusy(false)
     setError('')
     setPreview(null)
     setDone(null)
