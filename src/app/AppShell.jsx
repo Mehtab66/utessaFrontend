@@ -204,6 +204,7 @@ export default function AppShell() {
   const [recent, setRecent] = useState([])
 
   const [assistantOpen, setAssistantOpen] = useState(false)
+  const [railOpen, setRailOpen] = useState(false)
   const closeAssistant = useCallback(() => setAssistantOpen(false), [])
   const profileRef = useRef(null)
   const notifRef = useRef(null)
@@ -736,9 +737,18 @@ export default function AppShell() {
           leftover width equally, so the search sits in the true middle whenever there is room. */}
       <header className="relative z-30 grid h-[68px] min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-2xl border border-mist-200 bg-white pl-4 pr-2 shadow-[var(--shadow-card)]">
 
-        <div className="flex min-w-0 items-center gap-3 justify-self-start">
+        <div className="flex min-w-0 items-center gap-2 justify-self-start sm:gap-3">
+          <button
+            type="button"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-mist-700 hover:bg-mist-50 md:hidden"
+            aria-label={railOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={railOpen}
+            onClick={() => setRailOpen((o) => !o)}
+          >
+            <UiIcon name="list" className="h-5 w-5" />
+          </button>
           <Link to="/app" className="flex shrink-0 items-center no-underline" aria-label="Utessa home">
-            <Wordmark large className="h-11" />
+            <Wordmark large className="h-8 sm:h-11" />
           </Link>
           {user?.organizationName && (
             <span className="hidden max-w-[160px] truncate text-[13px] font-semibold text-navy lg:inline" title={user.organizationName}>
@@ -762,10 +772,10 @@ export default function AppShell() {
             <button
               type="button"
               onClick={() => { setCreateOpen(o => !o); setNotifOpen(false); setProfileOpen(false) }}
-              className="flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 text-[13.5px] font-semibold text-white shadow-[0_4px_12px_-4px_rgba(30,142,148,0.55)] transition hover:bg-brand-700"
+              className="flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-2.5 text-[13.5px] font-semibold text-white shadow-[0_4px_12px_-4px_rgba(30,142,148,0.55)] transition hover:bg-brand-700 sm:px-3.5"
             >
               <IconPlus className="h-4 w-4" />
-              New
+              <span className="hidden sm:inline">New</span>
             </button>
             {createOpen && (
               <div className="menu-surface absolute right-0 top-12 z-50 w-56" role="menu">
@@ -789,7 +799,7 @@ export default function AppShell() {
           {canBilling && <button
             type="button"
             onClick={() => setPricingOpen(true)}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-sun-400 bg-sun-400 px-3 text-[13.5px] font-semibold text-ink-950 transition hover:border-sun-300 hover:bg-sun-300"
+            className="hidden h-9 items-center gap-1.5 rounded-lg border border-sun-400 bg-sun-400 px-3 text-[13.5px] font-semibold text-ink-950 transition hover:border-sun-300 hover:bg-sun-300 sm:flex"
           >
             <IconDiamond className="h-4 w-4" />
             See plans
@@ -964,8 +974,11 @@ export default function AppShell() {
       </div>
 
       <div className="flex min-h-0 flex-1">
+      {railOpen && (
+        <button type="button" className="fixed inset-0 z-30 bg-ink-950/30 md:hidden" aria-label="Close menu" onClick={() => setRailOpen(false)} />
+      )}
       {/* ══ LEFT COLUMN: icon rail · module card ═════════════════════════ */}
-      <div className="flex shrink-0 flex-col">
+      <div className={`shrink-0 flex-col ${railOpen ? 'fixed inset-y-0 left-0 z-40 flex bg-white pt-[80px] shadow-lg md:static md:bg-transparent md:pt-0 md:shadow-none' : 'hidden md:flex'}`}>
         <div className="flex min-h-0 flex-1 pb-3 pt-3">
 
 
@@ -986,7 +999,7 @@ export default function AppShell() {
                   accent="#03767E"
                   active={!paused && activeSection === sec.id}
                   disabled={paused}
-                  onClick={() => { setActiveSection(sec.id); navigate(sec.to) }}
+                  onClick={() => { setActiveSection(sec.id); setRailOpen(false); navigate(sec.to) }}
                 >
                   {/* Every rail icon (Home and modules) uses one size, colour and stroke */}
                   <Icon className="h-[19px] w-[19px]" />
@@ -1007,7 +1020,7 @@ export default function AppShell() {
                 active={activeSection === tool.id}
                 badge={tool.id === 'my-work' ? myWorkBadge : 0}
                 badgeLate={summary?.overdue > 0}
-                onClick={() => navigate(tool.to)}
+                onClick={() => { setRailOpen(false); navigate(tool.to) }}
               />
             ))}
 
@@ -1063,7 +1076,7 @@ export default function AppShell() {
                         <button
                           key={tool.id}
                           type="button"
-                          onClick={() => navigate(tool.to)}
+                          onClick={() => { setRailOpen(false); navigate(tool.to) }}
                           className={`flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left transition hover:border-brand-200 hover:bg-mist-25 ${activeSection === tool.id ? 'border-brand-200 bg-mist-25' : 'border-mist-200'}`}
                         >
                           <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-brand-600/20 bg-white text-brand-700">

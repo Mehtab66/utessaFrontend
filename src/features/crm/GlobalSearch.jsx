@@ -91,7 +91,7 @@ export default function GlobalSearch({ enabled = true }) {
           if (e.key === 'Enter' && results[active]) go(results[active])
           if (e.key === 'Escape') setOpen(false)
         }}
-        placeholder={enabled ? 'Search patients, leads, phone, MRN, opportunities…' : 'Search…'}
+        placeholder={enabled ? 'Search patients, leads, opportunities, and partners' : 'Search…'}
         aria-label="Global search"
         className="h-10 w-full rounded-lg border border-mist-200 bg-mist-50 pl-10 pr-16 text-[13.5px] text-ink-950 placeholder-mist-500 outline-none transition hover:border-mist-300 focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-400/15"
       />
