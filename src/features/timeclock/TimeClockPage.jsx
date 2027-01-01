@@ -72,6 +72,9 @@ export default function TimeClockPage() {
   const todayDate = todayIn(tz)
 
   async function clockOut() {
+    if (state === 'BREAK' && !window.confirm('You are on a break. Clock out and end the break?')) {
+      return
+    }
     // Long shift with no meal break: ask first. The server checks too, in case the page is a minute old.
     if (status.mealCheckNeeded) {
       setMealAsk(true)

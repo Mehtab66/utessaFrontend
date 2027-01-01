@@ -7,6 +7,15 @@ import { AvailabilityTab, PatternsTab, ScheduleRulesTab, fmtTime } from './Sched
 
 const INPUT = 'mt-1 w-full rounded-[5px] border border-mist-300 bg-white px-3 py-2 text-sm font-normal text-navy outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15'
 
+function confirmLongShift(startsAt, endsAt, overnight) {
+  const hours = (new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 36e5
+  if (!overnight && hours <= 12) return true
+  const why = overnight
+    ? `This shift ends the next day and lasts ${hours.toFixed(1)} hours.`
+    : `This shift lasts ${hours.toFixed(1)} hours.`
+  return window.confirm(`${why} Post it anyway?`)
+}
+
 /** Monday-first (or the practice's workweek start) week containing a date. */
 function weekStartOf(date, weekStart) {
   const order = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']
@@ -458,6 +467,7 @@ function ShiftModal({ state, people, tz, onClose, onSaved }) {
     if (!form.date || !form.start || !form.end) return setError('Enter the date, start and end time.')
     const startsAt = zonedIso(form.date, form.start, tz)
     const endsAt = zonedIso(overnight ? addDays(form.date, 1) : form.date, form.end, tz)
+    if (!confirmLongShift(startsAt, endsAt, overnight)) return
     setBusy(true)
     setError('')
     try {
@@ -575,11 +585,13 @@ function OpenShiftPanel({ state, tz, ownerTracksTime, onClose, onSaved }) {
   })
 
   async function save() {
+    const payload = body()
+    if (!confirmLongShift(payload.startsAt, payload.endsAt, overnight)) return
     setBusy(true)
     setError('')
     try {
-      if (o) await tc.updateOpenShift(o.id, body())
-      else await tc.createOpenShift(body())
+      if (o) await tc.updateOpenShift(o.id, payload)
+      else await tc.createOpenShift(payload)
       onSaved(o ? 'Open shift updated' : 'Open shift posted. People who can work it were told.')
     } catch (e) {
       setError(e.message || 'Could not save.')
@@ -636,7 +648,7 @@ function OpenShiftPanel({ state, tz, ownerTracksTime, onClose, onSaved }) {
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-[13px] font-medium text-ink-900">Date<input type="date" className={INPUT} value={form.date} onChange={set('date')} /></label>
             <label className="text-[13px] font-medium text-ink-900">Starts<input type="time" className={INPUT} value={form.start} onChange={set('start')} /></label>
-            <label className="text-[13px] font-medium text-ink-900">Ends<input type="time" className={INPUT} value={form.end} onChange={set('end')} /></label>
+            <label className="text-[13px] font-medium text-ink-900">Ends<input type="time" className={INPUT} value={form.end} onChange={set('end')} />{overnight && <span className="mt-1 block text-[12px] text-mist-600">Ends the next day</span>}</label>
             <label className="text-[13px] font-medium text-ink-900 sm:col-span-3">Note<input className={INPUT} value={form.note} onChange={set('note')} maxLength={500} placeholder="Extra front desk cover" /></label>
           </div>
           {roles.length > 0 && (

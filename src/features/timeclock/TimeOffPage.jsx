@@ -218,9 +218,8 @@ function MyBalances({ balance }) {
         <div key={b.bank} className="rounded-[5px] border border-mist-200 bg-white px-5 py-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-mist-600">{b.label} available</span>
-            {!balance.tracked && <span className="text-[12px] text-mist-500">Not limited</span>}
           </div>
-          <div className="mt-1 font-mono text-[28px] font-semibold leading-tight tracking-[-0.03em] text-ink-950">{hrs(b.available)}h</div>
+          <div className="mt-1 font-mono text-[28px] font-semibold leading-tight tracking-[-0.03em] text-ink-950">{balance.tracked ? `${hrs(b.available)}h` : 'Unlimited'}</div>
           <p className="m-0 mt-1 text-[12.5px] text-mist-600">
             {hrs(b.earned)}h earned · {hrs(b.used)}h used{Number(b.pending) > 0 ? ` · ${hrs(b.pending)}h pending` : ''}
             {b.method && b.method !== 'NONE' ? ` · ${earnText(b.method, b.rate)}` : ''}
@@ -366,7 +365,7 @@ function RequestModal({ open, tz, balance, onClose, onSaved }) {
     e?.preventDefault()
     if (!form.startDate || !form.endDate) return setError('Choose the first and last day off.')
     if (form.endDate < form.startDate) return setError('The last day can’t be before the first day.')
-    if (!(Number(form.hours) > 0)) return setError('Enter how many hours you’ll be off.')
+    if (!(Number(form.hours) > 0)) return setError('Hours must be greater than 0.')
     setSaving(true)
     setError('')
     try {
@@ -405,7 +404,9 @@ function RequestModal({ open, tz, balance, onClose, onSaved }) {
             const left = Number(bank.available) - Number(bank.pending)
             return (
               <span className="mt-1 block text-[12px] text-mist-600">
-                {bank.label}: <b className="text-ink-950">{hrs(left)}h</b> available{Number(bank.pending) > 0 ? ' after pending requests' : ''}{balance.tracked ? '' : ' (not limited)'}
+                {balance.tracked
+                  ? <>{bank.label}: <b className="text-ink-950">{hrs(left)}h</b> available{Number(bank.pending) > 0 ? ' after pending requests' : ''}</>
+                  : <>{bank.label}: unlimited</>}
                 {bank.usableFrom && <b className="block text-sun-700">Can be used from {fmtDay(bank.usableFrom, { month: 'short', day: 'numeric', year: 'numeric' })}</b>}
               </span>
             )

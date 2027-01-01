@@ -81,6 +81,9 @@ export default function MyWorkPage() {
       dueDate: values.dueDate || null,
       assigneeUserId: values.assigneeUserId || null,
     }
+    if (!values.id && values.dueDate && values.dueDate < today) {
+      throw new Error('Due date cannot be in the past.')
+    }
     const saved = values.id ? await workspace.updateTask(values.id, body) : await workspace.createTask(body)
     setData((prev) => (values.id ? prev.map((t) => (t.id === saved.id ? saved : t)) : [saved, ...(prev || [])]))
     setEditing(null)
