@@ -93,15 +93,15 @@ export function InvoiceTable({ invoices, vendors, loading, showVendor = true, on
           { fields: [
             { name: 'vendorId', label: 'Vendor *', required: true, type: 'select', options: vendors.map((v) => ({ value: v.id, label: v.name })), show: () => !fixedVendorId && !form?.id, span: 2 },
             { name: 'number', label: 'Invoice # *', required: true },
-            { name: 'amount', label: 'Amount (USD)', type: 'number', step: '0.01' },
+            { name: 'amount', label: 'Amount (USD)', type: 'number', step: '0.01', min: 0.01, minMessage: 'Amount must be more than 0.' },
             { name: 'invoiceDate', label: 'Invoice date', type: 'date' },
-            { name: 'dueDate', label: 'Due date', type: 'date' },
+            { name: 'dueDate', label: 'Due date', type: 'date', validate: (v, values) => (v && values?.invoiceDate && v < values.invoiceDate ? 'Due date cannot be before the invoice date.' : '') },
             { name: 'description', label: 'Description', span: 2 },
             { name: 'status', label: 'Status', type: 'select', noEmpty: true, options: ['Unpaid', 'Paid', 'Disputed', 'Void'] },
           ] },
           { title: 'Payment', fields: [
             { name: 'paidOn', label: 'Paid on', type: 'date', show: (v) => v.status === 'Paid' },
-            { name: 'paidAmount', label: 'Amount paid', type: 'number', step: '0.01', show: (v) => v.status === 'Paid' },
+            { name: 'paidAmount', label: 'Amount paid', type: 'number', step: '0.01', min: 0, minMessage: 'Amount paid cannot be negative.', show: (v) => v.status === 'Paid' },
             { name: 'method', label: 'Method', type: 'select', options: ['ACH', 'Autopay', 'Check', 'Credit card', 'Wire'], show: (v) => v.status === 'Paid' },
             { name: 'reference', label: 'Payment reference', show: (v) => v.status === 'Paid' },
           ] },

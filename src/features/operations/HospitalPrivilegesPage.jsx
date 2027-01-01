@@ -326,7 +326,7 @@ export default function HospitalPrivilegesPage() {
           fields: [
             { name: 'name', label: 'Facility name *', required: true, span: 2 },
             { name: 'facilityType', label: 'Type', type: 'select', options: ['Hospital', 'Ambulatory surgery center', 'Imaging center', 'Skilled nursing facility', 'Other'] },
-            { name: 'cycleMonths', label: 'Reappointment cycle (months)', type: 'number' },
+            { name: 'cycleMonths', label: 'Reappointment cycle (months)', type: 'number', min: 1, max: 120, minMessage: 'Reappointment cycle must be at least 1 month.', maxMessage: 'Reappointment cycle cannot be more than 120 months.' },
             { name: 'contact', label: 'Medical staff office contact', span: 2 },
             { name: 'showInMatrix', label: 'Show in matrix', type: 'checkbox', span: 2, hint: 'Gives this facility a column in the matrix' },
           ],

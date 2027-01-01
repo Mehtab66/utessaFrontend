@@ -101,6 +101,10 @@ export function TrackerRowModal({ open, tab, tabs, onTab, row, people, fixedStaf
     if (!v.staffId) return setError('Pick a person.')
     const missing = tab.fields.filter((f) => f.required && f.type !== 'file' && !String(v[f.id] ?? '').trim())
     if (missing.length) return setError(`Please complete: ${missing.map((f) => f.label).join(', ')}`)
+    if (tab.code === 'cme') {
+      if (!(Number(v.credits) > 0)) return setError('Credits must be more than 0.')
+      if (v.done && v.done > new Date().toISOString().slice(0, 10)) return setError('Completed date cannot be in the future.')
+    }
     setSaving(true)
     setError('')
     try {
