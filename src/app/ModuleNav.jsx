@@ -194,7 +194,7 @@ export function SaveShortcutButton({ saved, onToggle, sectionLabel }) {
 /* ── Module header (top-left) ──────────────────────────────────────────── */
 /** One line under each module name. */
 const MODULE_DESC = {
-  crm: 'CRM and referrals in one place',
+  crm: 'Leads, patients, referrals and appointments',
   ops: 'Providers, staff and vendors',
   mkt: 'Campaigns, consent and outreach',
   tc: 'Hours, timesheets and payroll',

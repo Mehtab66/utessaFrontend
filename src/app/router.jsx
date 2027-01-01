@@ -3,6 +3,7 @@ import { AuthProvider } from '../shared/auth/AuthContext'
 import SignupPage from '../features/auth/SignupPage'
 import VerifyPage from '../features/auth/VerifyPage'
 import LoginPage from '../features/auth/LoginPage'
+import NotFoundPage from '../features/auth/NotFoundPage'
 import WelcomePage from '../features/onboarding/WelcomePage'
 import AppShell from './AppShell'
 import TwoStepGate from '../features/team/TwoStepGate'
@@ -294,8 +295,9 @@ export default function AppRouter() {
             <Route path="timeclock/attendance" element={<FeatureRoute permission="timeclock" ownTime element={<AttendancePage />} />} />
             <Route path="timeclock/attendance/team" element={<FeatureRoute permission="tcadmin" element={<TeamAttendancePage />} />} />
             <Route path="timeclock/time-off-policies" element={<FeatureRoute permission="tcadmin" element={<TimeOffPoliciesPage />} />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
-          <Route path="*" element={<Navigate to="/signup" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
         </PracticeSession>
         </PracticeAddressGate>

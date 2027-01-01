@@ -180,7 +180,6 @@ export default function AppShell() {
      just one module's pages the first time someone opens that module. */
   const [signupTour, setSignupTour] = useState(() => Boolean(location.state?.firstDashboard))
   const [tour, setTour] = useState(null)
-  const tourReturnTo = useRef('')
   // Tours this person has seen: from the server (user.toursSeen), updated right away when one closes.
   const [toursSeen, setToursSeen] = useState(() => new Set(user?.toursSeen || []))
   // Only ever grows, so merge: a profile refresh can't bring back a tour whose save is still on its way.
@@ -238,8 +237,20 @@ export default function AppShell() {
       if (toolsRef.current && !toolsRef.current.contains(e.target)) setToolsOpen(false)
       if (shortcutsRef.current && !shortcutsRef.current.contains(e.target)) setShortcutsOpen(false)
     }
+    function onKey(e) {
+      if (e.key !== 'Escape') return
+      setProfileOpen(false)
+      setNotifOpen(false)
+      setCreateOpen(false)
+      setToolsOpen(false)
+      setShortcutsOpen(false)
+    }
     document.addEventListener('mousedown', h)
-    return () => document.removeEventListener('mousedown', h)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', h)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [])
 
   /* Signup → dashboard: mark the loader as seen and clear the one-time navigation flag,
@@ -544,16 +555,15 @@ export default function AppShell() {
   const openingReferral = location.pathname.startsWith('/app/crm/referrals/shared/')
   useEffect(() => {
     if (!user?.userId || user?.superAdmin || !user?.onboardingDone || loaderBusy || tour || openingReferral) return
-    if (signupTour) { setSignupTour(false); tourReturnTo.current = `${location.pathname}${location.search}`; setTour({ scope: 'full', modules: tourIds }); return }
+    if (signupTour) { setSignupTour(false); setTour({ scope: 'full', modules: tourIds }); return }
     // A tour left half-way (browser closed) picks up where it stopped.
     const saved = savedTourProgress(tourProgressKey)
     const savedMods = (saved?.modules || []).filter((m) => tourIds.includes(m))
-    if (savedMods.length && !(saved.scope === 'full' ? toursSeen.has('welcome') : savedMods.every((m) => toursSeen.has(m)))) {
-      tourReturnTo.current = `${location.pathname}${location.search}`
+    const savedOnThisPage = saved?.scope === 'full' || (tourModule && savedMods.includes(tourModule))
+    if (savedMods.length && savedOnThisPage && !(saved.scope === 'full' ? toursSeen.has('welcome') : savedMods.every((m) => toursSeen.has(m)))) {
       setTour({ scope: saved.scope, modules: saved.modules }); return
     }
     if (tourModule && !toursSeen.has(tourModule)) {
-      tourReturnTo.current = `${location.pathname}${location.search}`
       setTour({ scope: 'module', modules: [tourModule] })
     }
   }, [user?.userId, user?.superAdmin, user?.onboardingDone, loaderBusy, tour, openingReferral, signupTour, tourModule, toursSeen, tourIds, tourProgressKey, location.pathname, location.search])
@@ -566,7 +576,6 @@ export default function AppShell() {
     if (tour) markToursSeen(tour.scope === 'full' ? ['welcome', ...tour.modules] : tour.modules)
     setTour(null)
     if (to) navigate(to)
-    else if (tourReturnTo.current) navigate(tourReturnTo.current)
   }, [tour, markToursSeen, navigate])
   // The pages each module's tour walks through: the sidebar pages this role can open.
   const tourPages = useMemo(() => Object.fromEntries(enabledIds.map((id) => [
@@ -928,7 +937,7 @@ export default function AppShell() {
                     canBilling && { label: 'Billing', icon: 'creditCard', to: '/app/billing' },
                     perms.has('settings') && { label: 'Automations', icon: 'refresh', to: '/app/automations' },
                     perms.has('setup') && { label: 'Settings', icon: 'settings', to: '/app/setup' },
-                    { label: 'Take the tour', icon: 'sparkles', action: () => { tourReturnTo.current = `${location.pathname}${location.search}`; setTour({ scope: 'full', modules: tourIds }) } },
+                    { label: 'Take the tour', icon: 'sparkles', action: () => { setTour({ scope: 'full', modules: tourIds }) } },
                   ].filter(Boolean).map(item => (
                     <li key={item.label} className="px-1.5">
                       <button type="button" role="menuitem" onClick={() => { setProfileOpen(false); if (item.action) item.action(); else navigate(item.to) }} className="menu-item">

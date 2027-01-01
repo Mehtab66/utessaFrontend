@@ -484,19 +484,11 @@ function Promo({ title, text, cta, to }) {
   )
 }
 
-/* Small decorative calendar mock for the empty "Coming up" state */
+/* Empty "Coming up" state: no sample events, only a prompt to add a real one. */
 function CalendarArt() {
   return (
-    <div className="relative hidden min-h-[180px] overflow-hidden bg-brand-50 md:block">
-      <div className="absolute right-0 top-5 w-[230px] rounded-l-xl bg-white p-3">
-        <p className="m-0 flex items-center gap-1.5 text-[11px] font-semibold text-mist-600"><Icon name="calendar" className="h-3.5 w-3.5" /> This week</p>
-        {[['Mon', 'Team huddle', '#03767E'], ['Wed', 'HIPAA training', '#5C57D0'], ['Fri', 'Provider meeting', '#0E6EE6']].map(([day, label, color]) => (
-          <div key={day} className="mt-2 flex items-center gap-2">
-            <span className="w-7 text-[10px] font-semibold text-mist-500">{day}</span>
-            <span className="flex-1 truncate rounded-md px-2 py-1 text-[10.5px] font-semibold" style={{ backgroundColor: `${color}1F`, color }}>{label}</span>
-          </div>
-        ))}
-      </div>
+    <div className="relative hidden min-h-[180px] overflow-hidden bg-brand-50 md:flex md:items-center md:justify-center">
+      <p className="m-0 px-6 text-center text-[13px] text-mist-600">No events in the next two weeks.</p>
     </div>
   )
 }

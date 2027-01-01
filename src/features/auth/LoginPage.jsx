@@ -4,6 +4,7 @@ import { api } from '../../shared/api/client'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { IDLE_NOTICE, wasIdleSignOut } from '../../shared/auth/idle'
 import { Wordmark } from '../../shared/ui/Logo'
+import { emailError } from '../../shared/validation/contact'
 
 const PASSWORD_MIN = 8
 const PASSWORD_MAX = 64
@@ -84,6 +85,7 @@ export default function LoginPage() {
     e.preventDefault()
     setError('')
     if (!email.trim()) return setError('Enter your work email.')
+    if (emailError(email)) return setError('Enter a valid email address.')
     if (!password) return setError('Enter your password.')
     if (password.length < PASSWORD_MIN) return setError('Password must be at least 8 characters.')
 
