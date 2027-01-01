@@ -70,8 +70,9 @@ export default function AutomationsPage() {
                       {(a.texts || a.people) && <button type="button" onClick={() => { setFailed(''); setEditing(a) }} className="font-semibold text-brand-700 hover:underline">{a.texts ? 'Change the wording' : 'Change people'}</button>}
                     </p>
                     {a.note && a.enabled && <p className="m-0 mt-1.5 text-[13px] font-semibold text-sun-700">{a.note}</p>}
+                    <p className="m-0 mt-1.5 text-[13px] text-mist-700">{a.lastRunOn ? `Last run ${a.lastRunOn}: ${a.lastRunMessages} message${a.lastRunMessages === 1 ? '' : 's'} sent.` : 'Not run yet.'}</p>
                   </div>
-                  <div className="self-start"><Toggle checked={a.enabled} onChange={() => flip(a)} label={a.enabled ? 'On' : 'Off'} /></div>
+                  <div className="self-start"><Toggle checked={a.enabled} onChange={() => flip(a)} label={a.label} /></div>
                 </li>
               ))}
             </ul>
@@ -109,7 +110,7 @@ function Suggestions({ onSaved }) {
           <p className="m-0 mt-1 text-[13px] text-mist-700">At most one email every 14 days about a module your practice does not have. Billing emails and work alerts are not affected.</p>
           <p className="m-0 mt-1.5 text-[13px] text-mist-700">Goes to: only you.</p>
         </div>
-        {data && <div className="self-start"><Toggle checked={data.on} onChange={flip} label={data.on ? 'On' : 'Off'} /></div>}
+        {data && <div className="self-start"><Toggle checked={data.on} onChange={flip} label="Module suggestions" /></div>}
       </div>
     </Card>
   )
@@ -162,6 +163,7 @@ function People({ a, error, onClose, onSave }) {
     >
       <div className="space-y-3 text-sm text-brand-950">
         <Alert>{error}</Alert>
+        {!standard && !picked.size && <p className="m-0 text-[13px] font-semibold text-warn">Choose at least one person.</p>}
         <label className="flex items-start gap-2"><input type="radio" name="who" className="mt-1" checked={standard} onChange={() => setStandard(true)} /><span>{a.defaultPeople}</span></label>
         <label className="flex items-start gap-2"><input type="radio" name="who" className="mt-1" checked={!standard} onChange={() => setStandard(false)} /><span>Only these people</span></label>
         {!standard && (

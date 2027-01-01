@@ -44,8 +44,9 @@ const MODULE_KPIS = {
   ops: [
     { key: 'providers', field: 'providerCount', label: 'Providers registered', to: '/app/providers', perm: 'creds' },
     { key: 'onboarding', field: 'staffOnboarding', label: 'Staff onboarding', to: '/app/staff', perm: 'staff' },
-    { key: 'licenses', field: 'expiringLicenses', label: 'Licenses ≤ 60 days', to: '/app/providers', perm: 'creds' },
-    { key: 'vendors', field: 'vendorsNeedingBaa', label: 'Vendors needing BAA', to: '/app/vendors', perm: 'vendors' },
+    { key: 'expiredLicenses', field: 'expiredLicenses', label: 'Expired licenses', to: '/app/providers?license=expired', perm: 'creds', danger: true },
+    { key: 'licenses', field: 'expiringLicenses', label: 'Licenses due in 60 days', to: '/app/providers?license=due60', perm: 'creds' },
+    { key: 'vendors', field: 'vendorsNeedingBaa', label: 'Vendors needing BAA', to: '/app/vendors?baa=open', perm: 'vendors' },
     { key: 'visitsWaiting', field: 'visitsWaitingApproval', label: 'Visits waiting for a payer approval', to: '/app/providers/payers?view=list', perm: 'creds' },
     { key: 'invItems', field: 'inventoryItems', label: 'Supplies tracked', to: '/app/inventory', perm: 'inventory' },
     { key: 'invLow', field: 'inventoryLowStock', label: 'Low on stock', to: '/app/inventory', perm: 'inventory', danger: true },

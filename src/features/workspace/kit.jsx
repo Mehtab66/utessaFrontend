@@ -42,7 +42,7 @@ export function SelectField({ label, value, onChange, options, className = '', e
 
 export function Toggle({ checked, onChange, label, hint }) {
   return (
-    <button type="button" onClick={() => onChange(!checked)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-mist-200 px-3 py-2.5 text-left transition hover:bg-mist-25">
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-mist-200 px-3 py-2.5 text-left transition hover:bg-mist-25">
       <span>
         <span className="block text-[13px] font-semibold text-navy">{label}</span>
         {hint && <span className="block text-[11.5px] text-mist-500">{hint}</span>}
