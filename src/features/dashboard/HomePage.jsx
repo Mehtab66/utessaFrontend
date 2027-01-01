@@ -163,7 +163,7 @@ export default function HomePage() {
   const firstName = (user?.fullName || '').split(/\s+/)[0]
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] pb-6">
+    <div className="w-full pb-6">
       {!user?.emailVerified && (
         <div className="mb-5 rounded-[5px] border border-danger-100 bg-danger-50 px-4 py-3 text-[13.5px] text-danger-700">
           <b>Verify your email</b> to unlock patient-information features for this practice.
