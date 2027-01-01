@@ -308,7 +308,24 @@ function SignupForm({ referral }) {
               <label htmlFor="phone">Phone <span className="auth-optional">(optional)</span></label>
               <div className="auth-icon-field">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h3l1.5 4.5-2 1.5a11 11 0 0 0 5.5 5.5l1.5-2 4.5 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/></svg>
-                <input id="phone" type="tel" value={form.phone} onChange={(e) => update('phone', e.target.value)} autoComplete="tel" placeholder="Enter your phone number" />
+                <input
+                  id="phone"
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={form.phone}
+                  onChange={(e) => update('phone', e.target.value.replace(/\D/g, ''))}
+                  onPaste={(e) => {
+                    e.preventDefault()
+                    const pasted = (e.clipboardData.getData('text') || '').replace(/\D/g, '')
+                    const input = e.target
+                    const start = input.selectionStart ?? form.phone.length
+                    const end = input.selectionEnd ?? form.phone.length
+                    update('phone', `${form.phone.slice(0, start)}${pasted}${form.phone.slice(end)}`.replace(/\D/g, ''))
+                  }}
+                  autoComplete="tel"
+                  placeholder="Enter your phone number"
+                />
               </div>
               <div className="auth-field-status" />
             </div>
