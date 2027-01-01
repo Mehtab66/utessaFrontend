@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../../shared/api/client'
 import { ResourceWorkspace, useResourceList } from '../../shared/ui/ResourceWorkspace'
 import { dateCol, dueCol, textCol } from './opsShared'
+import { notFutureDateError } from '../../shared/validation/contact'
 
 const BAA_TONE = {
   SIGNED: 'green',
@@ -171,7 +172,7 @@ const vendorForm = {
         { name: 'contactRole', label: 'Contact role' },
         { name: 'phone', label: 'Phone', type: 'tel' },
         { name: 'email', label: 'Email', type: 'email' },
-        { name: 'website', label: 'Website' },
+        { name: 'website', label: 'Website', website: true },
         { name: 'accountNumber', label: 'Account / customer number' },
       ],
     },
@@ -196,17 +197,17 @@ const vendorForm = {
             { value: 'NOT_REQUIRED', label: 'Not required' },
           ],
         },
-        { name: 'baaSignedOn', label: 'BAA signed', type: 'date' },
+        { name: 'baaSignedOn', label: 'BAA signed', type: 'date', validate: (v) => notFutureDateError(v, { label: 'BAA signed date' }) },
       ],
     },
     {
       title: '3 · Contract & cost',
       fields: [
         { name: 'contractStart', label: 'Contract start', type: 'date' },
-        { name: 'contractEnd', label: 'Contract end / renewal date', type: 'date' },
+        { name: 'contractEnd', label: 'Contract end / renewal date', type: 'date', validate: (v, values) => (v && values?.contractStart && v <= values.contractStart ? 'Contract end must be after contract start.' : '') },
         { name: 'autoRenews', label: 'Auto-renews?', type: 'checkbox', hint: 'Yes' },
-        { name: 'cancellationNoticeDays', label: 'Cancellation notice (days)', type: 'number' },
-        { name: 'monthlyCost', label: 'Monthly cost (USD)', type: 'number', step: '0.01' },
+        { name: 'cancellationNoticeDays', label: 'Cancellation notice (days)', type: 'number', min: 0, minMessage: 'Cancellation notice cannot be negative.' },
+        { name: 'monthlyCost', label: 'Monthly cost (USD)', type: 'number', step: '0.01', min: 0, minMessage: 'Monthly cost cannot be negative.' },
         { name: 'paymentTerms', label: 'Payment terms' },
         { name: 'active', label: 'Active vendor', type: 'checkbox', hint: 'Currently engaged' },
         { name: 'notes', label: 'Notes', type: 'textarea', full: true },

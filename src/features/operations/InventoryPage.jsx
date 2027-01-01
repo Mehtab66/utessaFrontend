@@ -6,6 +6,7 @@ import {
 import Icon from '../../shared/ui/Icon'
 import { ops } from './opsApi'
 import { DueCell, HistoryList, daysUntil, personName, personOptions, searchHit } from './opsShared'
+import { notPastDateError } from '../../shared/validation/contact'
 
 /** Small icon and one-line description for each column in the + list. */
 const SUPPLY_COLUMN_INFO = {
@@ -289,10 +290,10 @@ export default function InventoryPage() {
             { name: 'category', label: 'Category', type: 'select', options: CATEGORIES },
             { name: 'vendorName', label: 'Usual vendor' },
             { name: 'unit', label: 'Unit', placeholder: 'box, case, each' },
-            { name: 'price', label: 'Unit price (USD)', type: 'number', step: '0.01' },
+            { name: 'price', label: 'Unit price (USD)', type: 'number', step: '0.01', min: 0, minMessage: 'Unit price cannot be negative.' },
           ] },
           { title: 'Stock', fields: [
-            { name: 'qty', label: 'On hand', type: 'number' },
+            { name: 'qty', label: 'On hand', type: 'number', min: 0, minMessage: 'On hand cannot be negative.' },
             { name: 'location', label: 'Location' },
             { name: 'reorderLevel', label: 'Reorder at', type: 'number', hint: 'Flagged when stock falls to this level' },
             { name: 'parLevel', label: 'Par level', type: 'number', hint: 'How many you want on hand' },
@@ -303,6 +304,12 @@ export default function InventoryPage() {
         ]}
         onClose={() => setItemForm(null)}
         onSubmit={async (v) => {
+          if (v.reorderLevel !== '' && v.parLevel !== '' && Number(v.reorderLevel) > Number(v.parLevel)) {
+            throw new Error('Reorder at cannot be higher than par level.')
+          }
+          if (v.expiresOn && v.expiresOn < new Date().toISOString().slice(0, 10) && !window.confirm('This lot is already expired. Save it anyway?')) {
+            throw new Error('Lot expires cannot be in the past unless you confirm.')
+          }
           const body = { ...v, price: num(v.price), qty: num(v.qty) ?? 0, reorderLevel: num(v.reorderLevel), parLevel: num(v.parLevel), expiresOn: v.expiresOn || null }
           if (itemForm.id) await ops.items.update(itemForm.id, body)
           else await ops.items.create(body)
@@ -369,9 +376,9 @@ export default function InventoryPage() {
           fields: [
             { name: 'itemId', label: 'Item', type: 'select', emptyLabel: 'Something new (describe below)', options: items.map((i) => ({ value: i.id, label: `${i.name}${i.location ? ` · ${i.location}` : ''}` })), span: 2 },
             { name: 'name', label: 'What do you need? *', show: (v) => !v.itemId, span: 2 },
-            { name: 'qty', label: 'Quantity *', required: true, type: 'number', min: 1 },
+            { name: 'qty', label: 'Quantity *', required: true, type: 'number', min: 1, max: 10000, maxMessage: 'Quantity cannot be more than 10,000.' },
             { name: 'unit', label: 'Unit', show: (v) => !v.itemId },
-            { name: 'neededBy', label: 'Needed by', type: 'date' },
+            { name: 'neededBy', label: 'Needed by', type: 'date', validate: (v) => notPastDateError(v, { label: 'Needed by' }) },
             { name: 'priority', label: 'Priority', type: 'select', noEmpty: true, options: ['Routine', 'Urgent'] },
             { name: 'reason', label: 'Why / notes', type: 'textarea' },
           ],

@@ -4,8 +4,15 @@ import { ProviderLookUp } from './officialChecks'
 import InviteBox from './InviteBox'
 import { team } from '../team/teamApi'
 import {
-  dateOfBirthError, emailError, expiryDateError, fteError, hoursError, joiningDateError, payError, phoneError, zipError,
+  dateOfBirthError, emailError, expiryDateError, fteError, hoursError, joiningDateError, notPastDateError, payError, phoneError, zipError,
 } from '../../shared/validation/contact'
+
+function expiredCredentialError(value, label, expiredMessage) {
+  const format = expiryDateError(value, { label })
+  if (format) return format
+  const past = notPastDateError(value, { label })
+  return past ? expiredMessage : ''
+}
 
 /** Staff / provider registration sections */
 
@@ -274,7 +281,7 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
       hint: providerMode ? 'NPI, identity, home address, phones, and who to call in an emergency.' : 'Identity, home address, phones, and who to call in an emergency.',
       fields: [
         ...(providerMode ? [
-          { name: 'npi', label: 'NPI *', required: true, full: true },
+          { name: 'npi', label: 'NPI *', required: true, full: true, npi: true },
           { name: '_npi_check', type: 'panel', render: (form) => createElement(ProviderLookUp, form) },
         ] : []),
         { name: '_h_personal', type: 'heading', label: 'Personal details' },
@@ -348,8 +355,8 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
             { name: 'supervisorName', label: 'Collaborating / supervising provider' },
             { name: 'caqhId', label: 'CAQH ID' },
             { name: 'taxonomyCode', label: 'Taxonomy code' },
-            { name: 'deaNumber', label: 'DEA number' },
-            { name: 'deaExpiresOn', label: 'DEA expires', type: 'date', validate: (v) => expiryDateError(v, { label: 'DEA expiry' }) },
+            { name: 'deaNumber', label: 'DEA number', dea: true },
+            { name: 'deaExpiresOn', label: 'DEA expires', type: 'date', validate: (v) => expiredCredentialError(v, 'DEA expiry', 'DEA registration has expired.') },
             {
               name: 'licenseType',
               label: 'Primary license type',
@@ -365,7 +372,7 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
             },
             { name: 'licenseNumber', label: 'Primary license number' },
             { name: 'licenseState', label: 'Primary license state', type: 'select', options: [{ value: '', label: '—' }, ...US_STATES.map((s) => ({ value: s, label: s }))] },
-            { name: 'licenseExpiresOn', label: 'Primary license expires', type: 'date', validate: (v) => expiryDateError(v, { label: 'License expiry' }) },
+            { name: 'licenseExpiresOn', label: 'Primary license expires', type: 'date', validate: (v) => expiredCredentialError(v, 'License expiry', 'Primary license has expired.') },
           ]
         : [
             { name: '_h_job', type: 'heading', label: 'Job and employment' },
@@ -409,8 +416,8 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
           ],
         },
         { name: '_h_separation', type: 'heading', label: 'Separation (if ending)' },
-        { name: 'termDate', label: 'Termination / end date', type: 'date' },
-        { name: 'lastDayWorked', label: 'Last day worked', type: 'date' },
+        { name: 'termDate', label: 'Termination / end date', type: 'date', validate: (v, values) => (v && values?.startDate && v <= values.startDate ? 'Termination date must be after the start date.' : '') },
+        { name: 'lastDayWorked', label: 'Last day worked', type: 'date', validate: (v, values) => (v && values?.termDate && v > values.termDate ? 'Last day worked cannot be after the termination date.' : '') },
         {
           name: 'separationType',
           label: 'Separation type',
