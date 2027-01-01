@@ -4,6 +4,7 @@ import LogoLoader from './LogoLoader'
 import Icon from './Icon'
 import { ActionMenu, Button, ConfirmModal, Field as FormField, Modal, toneCell } from '../../features/crm/ui'
 import { AddColumnButton, useTableColumns } from './TableColumns'
+import { fullNameError, normalizePersonName, personNameError } from '../validation/personName'
 
 export function ResourceWorkspace({
   title,
@@ -123,6 +124,7 @@ export function ResourceWorkspace({
   }
   const [editing, setEditing] = useState(null)
   const [formError, setFormError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const [step, setStep] = useState(0)
   const [dirty, setDirty] = useState(false) // something was typed: ask before closing
@@ -144,6 +146,29 @@ export function ResourceWorkspace({
   function change(patch) {
     setDirty(true)
     setValues((prev) => ({ ...prev, ...patch }))
+    setFieldErrors((prev) => {
+      const names = Object.keys(patch)
+      if (!names.some((name) => prev[name])) return prev
+      const next = { ...prev }
+      names.forEach((name) => { delete next[name] })
+      return next
+    })
+  }
+
+  function blurName(field, next) {
+    if (!field.personName && !field.personFullName) return
+    const value = normalizePersonName(next)
+    setValues((prev) => ({ ...prev, [field.name]: value }))
+    const label = field.label.replace(' *', '')
+    const message = field.personFullName
+      ? fullNameError(value, { required: Boolean(field.required), label })
+      : personNameError(value, { required: Boolean(field.required), label })
+    setFieldErrors((prev) => {
+      const copy = { ...prev }
+      if (message) copy[field.name] = message
+      else delete copy[field.name]
+      return copy
+    })
   }
 
   function closeForm() {
@@ -157,6 +182,7 @@ export function ResourceWorkspace({
     setEditing(null)
     setValues(form.defaults())
     setFormError('')
+    setFieldErrors({})
     setStep(0)
     setOpen(true)
   }
@@ -166,19 +192,39 @@ export function ResourceWorkspace({
     setEditing(row)
     setValues(form.fromRow(row))
     setFormError('')
+    setFieldErrors({})
     setStep(0)
     setOpen(true)
   }
 
   function validateStep() {
-    const missing = (current.fields || []).filter((field) => {
-      if (!field.required) return false
-      if (field.type === 'checkbox' || field.type === 'heading') return false
-      const v = values[field.name]
-      return v === undefined || v === null || String(v).trim() === ''
+    const nextErrors = {}
+    const missing = []
+    const normalized = { ...values }
+    ;(current.fields || []).forEach((field) => {
+      if (field.type === 'checkbox' || field.type === 'heading') return
+      const raw = values[field.name]
+      const empty = raw === undefined || raw === null || String(raw).trim() === ''
+      if (field.personName || field.personFullName) {
+        const next = normalizePersonName(raw)
+        normalized[field.name] = next
+        const label = field.label.replace(' *', '')
+        const message = field.personFullName
+          ? fullNameError(raw, { required: Boolean(field.required), label })
+          : personNameError(raw, { required: Boolean(field.required), label })
+        if (message) nextErrors[field.name] = message
+        return
+      }
+      if (field.required && empty) missing.push(field)
     })
+    setValues(normalized)
+    setFieldErrors(nextErrors)
     if (missing.length) {
       setFormError(`Please complete: ${missing.map((f) => f.label.replace(' *', '')).join(', ')}`)
+      return false
+    }
+    if (Object.keys(nextErrors).length) {
+      setFormError('')
       return false
     }
     setFormError('')
@@ -199,11 +245,15 @@ export function ResourceWorkspace({
   async function submit(e) {
     e.preventDefault()
     if (!validateStep()) return
+    const payload = { ...values }
+    sections.flatMap((section) => section.fields || []).forEach((field) => {
+      if (field.personName || field.personFullName) payload[field.name] = normalizePersonName(payload[field.name])
+    })
     setSaving(true)
     setFormError('')
     setNotice(null)
     try {
-      const done = editing ? await onEdit(editing.id, values) : await onCreate(values)
+      const done = editing ? await onEdit(editing.id, payload) : await onCreate(payload)
       setNotice(done?.text ? done : null)
       setOpen(false)
       setSelected([])
@@ -433,6 +483,8 @@ export function ResourceWorkspace({
                 values={values}
                 setFields={change}
                 onChange={(next) => change({ [field.name]: next })}
+                onBlur={(next) => blurName(field, next)}
+                error={fieldErrors[field.name]}
               />
             ))}
           </div>

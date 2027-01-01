@@ -9,6 +9,7 @@ import { canOpen, canOpenPath } from '../../shared/security/roles'
 import Select from '../../shared/ui/Select'
 import LogoLoader from '../../shared/ui/LogoLoader'
 import { AddColumnButton, ColumnMenu, useColumnPicker } from '../../shared/ui/TableColumns'
+import { fullNameError, normalizePersonName, personNameError } from '../../shared/validation/personName'
 
 /* ═══════════════════════════════════════════════════════════════════════
    Formatting
@@ -1001,6 +1002,22 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
     })
   }
 
+  const blurName = (field, next) => {
+    if (!field.personName && !field.personFullName) return
+    const value = next ?? values[field.name]
+    setValues((prev) => ({ ...prev, [field.name]: field.personName || field.personFullName ? normalizePersonName(value) : value }))
+    const label = field.label.replace(' *', '')
+    const message = field.personFullName
+      ? fullNameError(value, { required: Boolean(field.required), label })
+      : personNameError(value, { required: Boolean(field.required), label })
+    setFieldErrors((prev) => {
+      const copy = { ...prev }
+      if (message) copy[field.name] = message
+      else delete copy[field.name]
+      return copy
+    })
+  }
+
   async function run(fn) {
     setSaving(true)
     setError('')
@@ -1019,15 +1036,26 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
       .flatMap((s) => s.fields)
       .filter((f) => !f.show || f.show(values))
     const nextErrors = {}
+    const normalized = { ...values }
     visible.forEach((f) => {
       const raw = values[f.name]
       const empty = raw === undefined || raw === null || String(raw).trim() === ''
-      if (f.required && empty) {
-        nextErrors[f.name] = `Please complete ${f.label.replace(' *', '').toLowerCase()}`
+      if (f.personName) {
+        const next = normalizePersonName(raw)
+        normalized[f.name] = next
+        const message = personNameError(raw, { required: Boolean(f.required), label: f.label.replace(' *', '') })
+        if (message) nextErrors[f.name] = message
         return
       }
-      if (f.lettersOnly && !empty && !/^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/.test(String(raw).trim())) {
-        nextErrors[f.name] = `${f.label.replace(' *', '')} can only contain letters.`
+      if (f.personFullName) {
+        const next = normalizePersonName(raw)
+        normalized[f.name] = next
+        const message = fullNameError(raw, { required: Boolean(f.required), label: f.label.replace(' *', '') })
+        if (message) nextErrors[f.name] = message
+        return
+      }
+      if (f.required && empty) {
+        nextErrors[f.name] = `Please complete ${f.label.replace(' *', '').toLowerCase()}`
       }
     })
     if (Object.keys(nextErrors).length) {
@@ -1035,6 +1063,7 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
       setError('')
       return
     }
+    setValues(normalized)
     setFieldErrors({})
     // Instant lock: a double-click or Enter + click must never save the same record twice.
     if (submitting.current) return
@@ -1042,7 +1071,7 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
     setSaving(true)
     setError('')
     try {
-      await onSubmit(values, setValues)
+      await onSubmit(normalized, setValues)
     } catch (err) {
       setError(err.message || 'Could not save.')
     } finally {
@@ -1077,7 +1106,7 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
               {section.hint && <p className="m-0 mb-2 text-[12.5px] text-mist-700">{section.hint}</p>}
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
                 {fields.map((field) => (
-                  <Field key={field.name} field={field} value={values[field.name]} values={values} error={fieldErrors[field.name]} onChange={(v) => set(field.name, v)} setFields={(patch) => setValues((prev) => ({ ...prev, ...patch }))} team={team} partners={partners} />
+                  <Field key={field.name} field={field} value={values[field.name]} values={values} error={fieldErrors[field.name]} onChange={(v) => set(field.name, v)} onBlur={(next) => blurName(field, next)} setFields={(patch) => setValues((prev) => ({ ...prev, ...patch }))} team={team} partners={partners} />
                 ))}
               </div>
             </section>
@@ -1091,7 +1120,7 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
 
 export const INPUT = 'mt-1 w-full rounded-lg border border-mist-300 bg-white px-3 py-2 text-sm font-normal text-navy outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15'
 
-export function Field({ field, value, values, onChange, setFields, team = [], partners = [], error }) {
+export function Field({ field, value, values, onChange, onBlur, setFields, team = [], partners = [], error }) {
   const span = field.span === 2 || field.type === 'textarea' ? 'sm:col-span-2' : ''
   if (field.type === 'heading') {
     return <p className="m-0 text-[12px] font-semibold text-mist-700 sm:col-span-2">{field.label}</p>
@@ -1153,7 +1182,18 @@ export function Field({ field, value, values, onChange, setFields, team = [], pa
         step={field.step}
         min={field.min}
         max={field.max}
-        onChange={(e) => onChange(field.lettersOnly ? e.target.value.replace(/[^A-Za-z '-]/g, '') : e.target.value)}
+        autoComplete={field.autoComplete}
+        maxLength={field.maxLength}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={(e) => {
+          if (field.personName || field.personFullName) {
+            const next = normalizePersonName(e.target.value)
+            if (next !== e.target.value) onChange(next)
+            onBlur?.(next)
+          } else {
+            onBlur?.(e.target.value)
+          }
+        }}
       />
     )
   }
