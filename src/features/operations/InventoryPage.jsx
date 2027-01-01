@@ -91,6 +91,7 @@ export default function InventoryPage() {
   const [secret, setSecret] = useState(null)
   const [logOf, setLogOf] = useState(null)
   const [confirm, setConfirm] = useState(null)
+  const [requestDetail, setRequestDetail] = useState(null)
   const [toast, showToast] = useToast()
 
   async function load() {
@@ -231,7 +232,11 @@ export default function InventoryPage() {
     { key: 'name', label: 'Item', locked: true, render: (r) => <span className="flex flex-col"><b className="font-semibold">{r.name}</b><span className="text-[12px] text-mist-500">{r.qty} {r.unit || ''}{r.sku ? ` · ${r.sku}` : ''}</span></span> },
     { key: 'requestedByName', label: 'Requested by', render: (r) => `${r.requestedByName || '—'}${r.mine ? ' (you)' : ''}` },
     { key: 'createdAt', label: 'Requested', render: (r) => fmtDate(r.createdAt) },
-    { key: 'neededBy', label: 'Needed by', render: (r) => fmtDate(r.neededBy) },
+    { key: 'neededBy', label: 'Needed by', render: (r) => {
+      if (!r.neededBy) return '—'
+      const overdue = ['Requested', 'Approved', 'Ordered'].includes(r.status) && daysUntil(r.neededBy) < 0
+      return <span className={overdue ? 'font-semibold text-danger-600' : ''}>{fmtDate(r.neededBy)}{overdue ? ' · Overdue' : ''}</span>
+    } },
     { key: 'priority', label: 'Priority', render: (r) => <Pill tone={r.priority === 'Urgent' ? 'red' : 'gray'}>{r.priority}</Pill> },
     { key: 'status', label: 'Status', render: (r) => <Pill tone={REQ_TONE[r.status]} dot>{r.status}</Pill> },
     { key: 'estimate', label: 'Estimate', render: (r) => (r.estimate != null ? `$${Number(r.estimate).toFixed(2)}` : '—') },
@@ -276,7 +281,7 @@ export default function InventoryPage() {
       </Toolbar>
       {tab === 'supplies' && <DataTable columns={itemColumns} actions={itemActions} tableKey="inventory-supplies" columnInfo={SUPPLY_COLUMN_INFO} defaultColumns={SUPPLY_DEFAULT_COLUMNS} columnTabs={[{ key: 'details', label: 'Supply details', caption: 'Stock, levels, price and vendor' }]} rows={shownItems} loading={loading} empty={items.length ? 'No supplies match this search or these filters.' : admin ?'No supplies yet. Add the items you stock, with reorder and par levels.' : 'No supplies have been added yet.'} />}
       {tab === 'equipment' && <DataTable columns={assetColumns} actions={assetActions} tableKey="inventory-equipment" columnInfo={EQUIPMENT_COLUMN_INFO} defaultColumns={EQUIPMENT_DEFAULT_COLUMNS} columnTabs={EQUIPMENT_COLUMN_TABS} rows={shownAssets} loading={loading} empty={assets.length ? 'No equipment matches this search or these filters.' : admin ?'No equipment yet. Add exam tables, EKG machines, computers and other devices.' : 'No equipment has been added yet.'} />}
-      {tab === 'requests' && <DataTable columns={requestColumns} actions={requestActions} tableKey="inventory-requests" columnInfo={REQUEST_COLUMN_INFO} defaultColumns={REQUEST_DEFAULT_COLUMNS} columnTabs={REQUEST_COLUMN_TABS} rows={shownReq} loading={loading} empty={requests.length ? 'No requests match this search or this filter.' : 'No requests here.'} />}
+      {tab === 'requests' && <DataTable columns={requestColumns} actions={requestActions} onRowClick={setRequestDetail} tableKey="inventory-requests" columnInfo={REQUEST_COLUMN_INFO} defaultColumns={REQUEST_DEFAULT_COLUMNS} columnTabs={REQUEST_COLUMN_TABS} rows={shownReq} loading={loading} empty={requests.length ? 'No requests match this search or this filter.' : 'No requests here.'} />}
 
       <FormModal
         open={Boolean(itemForm)}
@@ -338,15 +343,15 @@ export default function InventoryPage() {
           ] },
           { title: 'Purchase & maintenance', fields: [
             { name: 'purchasedOn', label: 'Purchased', type: 'date' },
-            { name: 'price', label: 'Price (USD)', type: 'number', step: '0.01' },
-            { name: 'warrantyEnds', label: 'Warranty ends', type: 'date' },
-            { name: 'pmMonths', label: 'Preventive maintenance every (months)', type: 'number' },
+            { name: 'price', label: 'Price (USD)', type: 'number', step: '0.01', min: 0, minMessage: 'Price cannot be negative.' },
+            { name: 'warrantyEnds', label: 'Warranty ends', type: 'date', validate: (v, values) => (v && values?.purchasedOn && v <= values.purchasedOn ? 'Warranty end date must be after the purchase date.' : '') },
+            { name: 'pmMonths', label: 'Preventive maintenance every (months)', type: 'number', min: 0, max: 120, minMessage: 'Preventive maintenance months cannot be negative.', maxMessage: 'Preventive maintenance months cannot be more than 120.' },
             { name: 'lastPmOn', label: 'Last maintenance', type: 'date' },
             { name: 'notes', label: 'Notes', type: 'textarea' },
           ] },
           { title: 'Device login', hint: 'Only inventory admins can see these. The password is stored encrypted and shown only on request.', fields: [
             { name: 'itHost', label: 'Hostname / extension', show: (v) => IT_TYPES.has(v.assetType) },
-            { name: 'itIp', label: 'IP address', show: (v) => IT_TYPES.has(v.assetType) },
+            { name: 'itIp', label: 'IP address', show: (v) => IT_TYPES.has(v.assetType), maxLength: 45 },
             { name: 'itUsername', label: 'Username', show: (v) => IT_TYPES.has(v.assetType) },
             { name: 'itPassword', label: 'Password', type: 'password', show: (v) => IT_TYPES.has(v.assetType), hint: assetForm?.hasPassword ? 'Leave empty to keep the saved password' : '' },
             { name: 'itOs', label: 'Operating system', show: (v) => IT_TYPES.has(v.assetType) },
@@ -471,6 +476,26 @@ export default function InventoryPage() {
           setConfirm(null)
         }}
       />
+      <Modal
+        open={Boolean(requestDetail)}
+        title={requestDetail?.name || 'Supply request'}
+        subtitle={requestDetail ? `${requestDetail.qty} ${requestDetail.unit || ''} · ${requestDetail.status}` : ''}
+        onClose={() => setRequestDetail(null)}
+        footer={<Button variant="secondary" onClick={() => setRequestDetail(null)}>Close</Button>}
+      >
+        {requestDetail && (
+          <div className="space-y-3 text-[13.5px] text-ink-900">
+            <p className="m-0"><b>Requested by</b> {requestDetail.requestedByName || '—'}{requestDetail.mine ? ' (you)' : ''}</p>
+            <p className="m-0"><b>Needed by</b> {requestDetail.neededBy ? fmtDate(requestDetail.neededBy) : '—'}{requestDetail.neededBy && ['Requested', 'Approved', 'Ordered'].includes(requestDetail.status) && daysUntil(requestDetail.neededBy) < 0 ? ' · Overdue' : ''}</p>
+            {requestDetail.reason && <p className="m-0"><b>Reason</b> {requestDetail.reason}</p>}
+            <div className="flex flex-wrap gap-2 pt-1">
+              {requestActions([requestDetail]).filter(Boolean).map((a) => (
+                <Button key={a.label} size="sm" variant={a.tone === 'danger' ? 'danger' : a.tone === 'primary' ? 'primary' : 'secondary'} onClick={() => { setRequestDetail(null); a.onClick() }}>{a.label}</Button>
+              ))}
+            </div>
+          </div>
+        )}
+      </Modal>
       {toast}
     </div>
   )
