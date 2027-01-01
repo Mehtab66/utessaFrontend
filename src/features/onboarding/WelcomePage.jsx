@@ -21,7 +21,7 @@ export default function WelcomePage() {
   const [selected, setSelected] = useState(['crm'])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  // Set while "Go to dashboard" / "Skip for now" finishes, so the already-onboarded redirect below
+  // Set while "Go to dashboard" finishes, so the already-onboarded redirect below
   // doesn't race our own navigation and drop the first-dashboard animation flag.
   const [finishing, setFinishing] = useState(false)
 
@@ -38,15 +38,13 @@ export default function WelcomePage() {
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   }
 
-  async function finish(skip) {
+  async function finish() {
     setSubmitting(true)
     setError('')
     try {
       const me = await api('/api/v1/onboarding/welcome', {
         method: 'PATCH',
-        body: skip
-          ? { orgType: null, ehrName: null, enabledServices: null }
-          : { orgType, ehrName, enabledServices: selected },
+        body: { orgType, ehrName, enabledServices: selected },
       })
       setFinishing(true)
       setSessionUser(me)
@@ -134,16 +132,8 @@ export default function WelcomePage() {
             <div className="welcome-actions">
               <button
                 type="button"
-                className="welcome-link-btn"
-                onClick={() => finish(true)}
-                disabled={submitting}
-              >
-                Skip for now
-              </button>
-              <button
-                type="button"
                 className="auth-primary-btn welcome-submit"
-                onClick={() => finish(false)}
+                onClick={() => finish()}
                 disabled={submitting || selected.length === 0}
               >
                 {submitting ? 'Opening dashboard…' : 'Go to dashboard'}
@@ -375,35 +365,10 @@ export default function WelcomePage() {
         .welcome-actions {
           display: flex;
           align-items: center;
-          justify-content: space-between;
+          justify-content: flex-end;
           gap: 16px;
           margin-top: 14px;
           width: 100%;
-        }
-        .welcome-link-btn {
-          margin: 0;
-          border: 0;
-          background: transparent;
-          color: #1B1F4B;
-          font-family: var(--font-sans);
-          font-size: 15px;
-          font-weight: 600;
-          line-height: 1.4;
-          padding: 8px 0;
-          cursor: pointer;
-          white-space: nowrap;
-          text-decoration: underline;
-          text-decoration-color: rgba(27, 31, 75, 0.3);
-          text-underline-offset: 4px;
-          transition: color 0.15s ease, text-decoration-color 0.15s ease;
-        }
-        .welcome-link-btn:hover {
-          color: #22265A;
-          text-decoration-color: #22265A;
-        }
-        .welcome-link-btn:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
         }
         .welcome-actions .welcome-submit,
         .auth-primary-btn.welcome-submit {
