@@ -354,11 +354,15 @@ export const AUTH_STYLES = `
           font-weight: 400;
           letter-spacing: 0;
         }
+        .auth-icon-field input.auth-with-toggle {
+          padding-right: 72px;
+        }
         .auth-show-toggle {
           position: absolute;
           right: 12px;
           top: 50%;
           transform: translateY(-50%);
+          z-index: 1;
           border: none;
           background: transparent;
           color: #424A73;
@@ -366,6 +370,9 @@ export const AUTH_STYLES = `
           font-size: 12.5px;
           font-weight: 400;
           letter-spacing: 0;
+          line-height: 1;
+          padding: 4px 2px;
+          white-space: nowrap;
           cursor: pointer;
         }
         .auth-row-between {
