@@ -977,6 +977,7 @@ export function Modal({ open, title, subtitle, onClose, children, footer, size =
 export function FormModal({ open, title, subtitle, sections, initial, onSubmit, onClose, submitLabel = 'Save', size = 'lg', extraFooter }) {
   const [values, setValues] = useState(initial || {})
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const submitting = useRef(false)
   const { team, partners } = useCrmRefs()
@@ -985,11 +986,20 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
     if (open) {
       setValues(initial || {})
       setError('')
+      setFieldErrors({})
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  const set = (name, v) => setValues((prev) => ({ ...prev, [name]: v }))
+  const set = (name, v) => {
+    setValues((prev) => ({ ...prev, [name]: v }))
+    setFieldErrors((prev) => {
+      if (!prev[name]) return prev
+      const next = { ...prev }
+      delete next[name]
+      return next
+    })
+  }
 
   async function run(fn) {
     setSaving(true)
@@ -1005,14 +1015,27 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
 
   async function submit(e) {
     e?.preventDefault()
-    const missing = sections
+    const visible = sections
       .flatMap((s) => s.fields)
-      .filter((f) => f.required && (!f.show || f.show(values)))
-      .filter((f) => values[f.name] === undefined || values[f.name] === null || String(values[f.name]).trim() === '')
-    if (missing.length) {
-      setError(`Please complete: ${missing.map((f) => f.label.replace(' *', '')).join(', ')}`)
+      .filter((f) => !f.show || f.show(values))
+    const nextErrors = {}
+    visible.forEach((f) => {
+      const raw = values[f.name]
+      const empty = raw === undefined || raw === null || String(raw).trim() === ''
+      if (f.required && empty) {
+        nextErrors[f.name] = `Please complete ${f.label.replace(' *', '').toLowerCase()}`
+        return
+      }
+      if (f.lettersOnly && !empty && !/^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/.test(String(raw).trim())) {
+        nextErrors[f.name] = `${f.label.replace(' *', '')} can only contain letters.`
+      }
+    })
+    if (Object.keys(nextErrors).length) {
+      setFieldErrors(nextErrors)
+      setError('')
       return
     }
+    setFieldErrors({})
     // Instant lock: a double-click or Enter + click must never save the same record twice.
     if (submitting.current) return
     submitting.current = true
@@ -1054,7 +1077,7 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
               {section.hint && <p className="m-0 mb-2 text-[12.5px] text-mist-700">{section.hint}</p>}
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
                 {fields.map((field) => (
-                  <Field key={field.name} field={field} value={values[field.name]} values={values} onChange={(v) => set(field.name, v)} setFields={(patch) => setValues((prev) => ({ ...prev, ...patch }))} team={team} partners={partners} />
+                  <Field key={field.name} field={field} value={values[field.name]} values={values} error={fieldErrors[field.name]} onChange={(v) => set(field.name, v)} setFields={(patch) => setValues((prev) => ({ ...prev, ...patch }))} team={team} partners={partners} />
                 ))}
               </div>
             </section>
@@ -1068,7 +1091,7 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
 
 export const INPUT = 'mt-1 w-full rounded-lg border border-mist-300 bg-white px-3 py-2 text-sm font-normal text-navy outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15'
 
-export function Field({ field, value, values, onChange, setFields, team = [], partners = [] }) {
+export function Field({ field, value, values, onChange, setFields, team = [], partners = [], error }) {
   const span = field.span === 2 || field.type === 'textarea' ? 'sm:col-span-2' : ''
   if (field.type === 'heading') {
     return <p className="m-0 text-[12px] font-semibold text-mist-700 sm:col-span-2">{field.label}</p>
@@ -1130,7 +1153,7 @@ export function Field({ field, value, values, onChange, setFields, team = [], pa
         step={field.step}
         min={field.min}
         max={field.max}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(field.lettersOnly ? e.target.value.replace(/[^A-Za-z '-]/g, '') : e.target.value)}
       />
     )
   }
@@ -1138,6 +1161,7 @@ export function Field({ field, value, values, onChange, setFields, team = [], pa
     <label className={`block text-[12.5px] font-semibold text-navy ${span}`}>
       {field.label}
       {control}
+      {error && <span className="mt-1 block text-[12px] font-semibold text-warn" role="alert">{error}</span>}
       {field.hint && <span className="mt-1 block text-[11.5px] font-normal text-mist-500">{field.hint}</span>}
     </label>
   )

@@ -137,7 +137,8 @@ export default function LeadImportModal({ open, onClose, onDone }) {
     Object.keys(row).forEach((k) => { if (row[k] === '') row[k] = null })
 
     const problems = []
-    if (!row.firstName) problems.push('No name')
+    if (!row.firstName || !row.lastName) problems.push('Name missing')
+    if (row.firstName && !/^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/.test(row.firstName.trim())) problems.push('First name can only contain letters')
     if (email && !EMAIL.test(email)) problems.push('Email not valid')
     if (row.firstName && row.firstName.length > 100) problems.push('Name too long')
     const warns = []
