@@ -20,6 +20,11 @@ const TYPE_ICON = {
 
 // Platform admin tables ("platform-…") have one set of columns for the whole platform
 const layoutUrl = (tableKey) => (tableKey.startsWith('platform-') ? `/api/v1/platform/table-layouts/${tableKey}` : `/api/v1/table-layouts/${tableKey}`)
+const LAYOUT_EVENT = 'utessa:table-layout'
+
+function publishLayout(tableKey, layout) {
+  window.dispatchEvent(new CustomEvent(LAYOUT_EVENT, { detail: { tableKey, layout } }))
+}
 
 /** Loads and saves the practice's columns for one table. */
 export function useTableColumns(tableKey, catalog, defaultKeys) {
@@ -27,10 +32,19 @@ export function useTableColumns(tableKey, catalog, defaultKeys) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!tableKey) return
+    if (!tableKey) return undefined
+    let alive = true
     api(layoutUrl(tableKey))
-      .then(setLayout)
-      .catch(() => setLayout({ columns: null, canEdit: false }))
+      .then((next) => { if (alive) setLayout(next) })
+      .catch(() => { if (alive) setLayout({ columns: null, canEdit: false }) })
+    const onLayout = (e) => {
+      if (e.detail?.tableKey === tableKey && e.detail.layout) setLayout(e.detail.layout)
+    }
+    window.addEventListener(LAYOUT_EVENT, onLayout)
+    return () => {
+      alive = false
+      window.removeEventListener(LAYOUT_EVENT, onLayout)
+    }
   }, [tableKey])
 
   const byKey = Object.fromEntries(catalog.map((c) => [c.key, c]))
@@ -44,12 +58,19 @@ export function useTableColumns(tableKey, catalog, defaultKeys) {
 
   async function send(method, body) {
     const before = layout
-    if (body) setLayout((l) => ({ ...(l || {}), columns: body.columns }))
+    if (body) {
+      const optimistic = { ...(layout || {}), columns: body.columns }
+      setLayout(optimistic)
+      publishLayout(tableKey, optimistic)
+    }
     setError('')
     try {
-      setLayout(await api(layoutUrl(tableKey), { method, body }))
+      const next = await api(layoutUrl(tableKey), { method, body })
+      setLayout(next)
+      publishLayout(tableKey, next)
     } catch (e) {
       setLayout(before)
+      if (before) publishLayout(tableKey, before)
       setError(e.message || 'Could not save the columns.')
       throw e
     }

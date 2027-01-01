@@ -4,9 +4,10 @@ import Icon from '../../shared/ui/Icon'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { permissionsFor } from '../../shared/security/roles'
-import { LEAD_SOURCES, LEAD_STATUSES, OPEN_LEAD_STATUSES, PRIORITIES, crm, labelOf } from './crmApi'
+import { LEAD_SOURCES, LEAD_STATUSES, OPEN_LEAD_STATUSES, PRIORITIES, crm, labelOf, notifyCrmCounts } from './crmApi'
 import { useCrmEditors } from './CrmEditors'
 import LeadImportModal from './LeadImportModal'
+import { useColumnPicker } from '../../shared/ui/TableColumns'
 import {
   Alert, Avatar, Button, ConfirmModal, DataTable, EnumPill, FilterSelect, FromReferral, PageHeader, Pill, PromptModal, SearchInput,
   Segmented, Toolbar, fmtDate, fmtRelative, formatPhone, useAsync, useCrmRefs, useDebounced, useToast,
@@ -71,7 +72,11 @@ export default function PatientListPage({ mode = 'LEAD' }) {
   const { data, loading, error, reload } = useAsync(() => crm.patients(params), [mode, status, priority, source, owner, followUp, debouncedQ])
   const rows = data || []
   // A new lead stays on the Patient leads list (it shows up at the top); other new records open their profile.
-  const editors = useCrmEditors({ toast, onSaved: (kind, res) => (kind === 'patient' && res?.id && !rows.some((r) => r.id === res.id) && !(isLead && res.lifecycleStage === 'LEAD') ? navigate(`/app/crm/patients/${res.id}`) : reload()) })
+  const editors = useCrmEditors({ toast, onSaved: (kind, res) => {
+    notifyCrmCounts()
+    if (kind === 'patient' && res?.id && !rows.some((r) => r.id === res.id) && !(isLead && res.lifecycleStage === 'LEAD')) navigate(`/app/crm/patients/${res.id}`)
+    else reload()
+  } })
 
   // "New → Patient lead" from the top bar lands here with ?new=1
   const location = useLocation()
@@ -96,13 +101,28 @@ export default function PatientListPage({ mode = 'LEAD' }) {
     toast(`${res.updated} record${res.updated === 1 ? '' : 's'} updated`)
     setSelected([])
     setBulk(null)
+    notifyCrmCounts()
     await reload()
   }
 
+  function csvValue(col, row) {
+    if (typeof col.csv === 'function') return col.csv(row)
+    if (col.key === 'fullName') return [row.fullName, row.phone ? formatPhone(row.phone) : row.email].filter(Boolean).join(' · ')
+    if (col.key === 'phone' || col.key === 'altPhone') return row[col.key] ? formatPhone(row[col.key]) : ''
+    if (['dateOfBirth', 'nextFollowUp', 'createdAt', 'convertedAt'].includes(col.key)) return row[col.key] ? fmtDate(row[col.key]) : ''
+    if (col.key === 'lastContactAt') return row.lastContactAt ? fmtRelative(row.lastContactAt) : 'Never'
+    if (col.key === 'updatedAt') return row.updatedAt ? fmtRelative(row.updatedAt) : ''
+    if (col.key === 'source') return [row.source, row.referral?.from ? `From referral: ${row.referral.from}` : ''].filter(Boolean).join(' · ')
+    const value = row[col.key]
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+    if (Array.isArray(value)) return value.join(', ')
+    return value ?? ''
+  }
+
   function exportCsv() {
-    const cols = ['fullName', 'phone', 'email', 'dateOfBirth', 'lifecycleStage', 'leadStatus', 'priority', 'source', 'interestedService', 'insurancePayer', 'ownerName', 'nextFollowUp', 'lastContactAt', 'mrn', 'createdAt']
+    const cols = visibleColumns
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-    const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n')
+    const csv = [cols.map((c) => esc(c.label)).join(','), ...rows.map((r) => cols.map((c) => esc(csvValue(c, r))).join(','))].join('\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
     const a = document.createElement('a')
     a.href = url
@@ -114,7 +134,7 @@ export default function PatientListPage({ mode = 'LEAD' }) {
   const columns = [
     {
       key: 'fullName',
-      label: isLead ? 'Lead' : 'Patient',
+      label: isLead ? 'Patient Name' : 'Patient',
       render: (r) => (
         <div className="flex items-center gap-2.5">
           <Avatar name={r.fullName} size="sm" tone={r.lifecycleStage === 'PATIENT' ? 'teal' : 'blue'} />
@@ -190,6 +210,10 @@ export default function PatientListPage({ mode = 'LEAD' }) {
     { key: 'details', label: isLead ? 'Lead details' : 'Patient details', caption: 'Status, source, owner and follow-up' },
     { key: 'contact', label: 'Contact & insurance', caption: 'Phone, address, language and insurance' },
   ]
+  const catalog = [...columns, ...moreColumns].map((c) => (PATIENT_COLUMN_INFO[c.key] && !c.desc ? { ...c, type: c.type || PATIENT_COLUMN_INFO[c.key][0], desc: PATIENT_COLUMN_INFO[c.key][1] } : c))
+  const picker = useColumnPicker({ tableKey: isLead ? 'patient-leads' : 'patients', catalog, defaultColumns })
+  const visibleColumns = picker.columns
+  const openRecord = (r) => navigate(isLead ? `/app/crm/leads/${r.id}` : `/app/crm/patients/${r.id}`)
 
   return (
     <div>
@@ -211,47 +235,50 @@ export default function PatientListPage({ mode = 'LEAD' }) {
       />
       <Alert>{error}</Alert>
 
-      <Toolbar
-        right={isLead && <Segmented value={view} onChange={setView} options={[{ value: 'table', label: 'Table' }, { value: 'board', label: 'Board' }]} />}
-      >
-        <SearchInput value={q} onChange={setQ} placeholder="Name, phone, email, MRN, payer…" />
-        {isLead && (
-          <FilterSelect
-            label="Status"
-            value={status}
-            onChange={setStatus}
-            allLabel="All statuses"
-            options={[{ value: 'OPEN', label: 'Open pipeline' }, ...LEAD_STATUSES]}
-          />
-        )}
-        <FilterSelect label="Priority" value={priority} onChange={setPriority} options={PRIORITIES} />
-        {isLead && <FilterSelect label="Source" value={source} onChange={setSource} options={LEAD_SOURCES.map((s) => ({ value: s, label: s }))} />}
-        <FilterSelect
-          label="Owner"
-          value={owner}
-          onChange={setOwner}
-          allLabel="Anyone"
-          options={[{ value: 'ME', label: 'Me' }, ...team.map((m) => ({ value: m.userId, label: m.fullName }))]}
-        />
-        <FilterSelect
-          label="Follow-up"
-          value={followUp}
-          onChange={setFollowUp}
-          allLabel="Any"
-          options={[{ value: 'overdue', label: 'Overdue' }, { value: 'today', label: 'Due today' }, { value: 'none', label: 'None scheduled' }]}
-        />
-      </Toolbar>
-
-      {selected.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[5px] border border-brand-100 bg-brand-50 px-3 py-2 text-[13px]">
-          <b className="text-navy">{selected.length} selected</b>
-          <Button size="sm" variant="secondary" onClick={() => setBulk('ASSIGN')}>Assign…</Button>
-          <Button size="sm" variant="secondary" onClick={() => setBulk('PRIORITY')}>Set priority…</Button>
-          {isLead && <Button size="sm" variant="secondary" onClick={() => setBulk('STATUS')}>Set status…</Button>}
-          {isAdmin && <Button size="sm" variant="danger" onClick={() => setConfirmDelete(true)}>Delete</Button>}
-          <Button size="sm" variant="ghost" onClick={() => setSelected([])}>Clear</Button>
+      <div className="relative">
+        <div className={selected.length > 0 ? 'invisible' : undefined} aria-hidden={selected.length > 0}>
+          <Toolbar
+            right={isLead && <Segmented value={view} onChange={setView} options={[{ value: 'table', label: 'Table' }, { value: 'board', label: 'Board' }]} />}
+          >
+            <SearchInput value={q} onChange={setQ} placeholder="Name, phone, email, MRN, payer…" />
+            {isLead && (
+              <FilterSelect
+                label="Status"
+                value={status}
+                onChange={setStatus}
+                allLabel="All statuses"
+                options={[{ value: 'OPEN', label: 'Open pipeline' }, ...LEAD_STATUSES]}
+              />
+            )}
+            <FilterSelect label="Priority" value={priority} onChange={setPriority} options={PRIORITIES} />
+            {isLead && <FilterSelect label="Source" value={source} onChange={setSource} options={LEAD_SOURCES.map((s) => ({ value: s, label: s }))} />}
+            <FilterSelect
+              label="Owner"
+              value={owner}
+              onChange={setOwner}
+              allLabel="Anyone"
+              options={[{ value: 'ME', label: 'Me' }, ...team.map((m) => ({ value: m.userId, label: m.fullName }))]}
+            />
+            <FilterSelect
+              label="Follow-up"
+              value={followUp}
+              onChange={setFollowUp}
+              allLabel="Any"
+              options={[{ value: 'overdue', label: 'Overdue' }, { value: 'today', label: 'Due today' }, { value: 'none', label: 'None scheduled' }]}
+            />
+          </Toolbar>
         </div>
-      )}
+        {selected.length > 0 && (
+          <div className="absolute inset-x-0 top-0 z-10 flex min-h-8 flex-wrap items-center gap-2 rounded-[5px] border border-brand-100 bg-brand-50 px-3 py-2 text-[13px]">
+            <b className="text-navy">{selected.length} selected</b>
+            <Button size="sm" variant="secondary" onClick={() => setBulk('ASSIGN')}>Assign…</Button>
+            <Button size="sm" variant="secondary" onClick={() => setBulk('PRIORITY')}>Set priority…</Button>
+            {isLead && <Button size="sm" variant="secondary" onClick={() => setBulk('STATUS')}>Set status…</Button>}
+            {isAdmin && <Button size="sm" variant="danger" onClick={() => setConfirmDelete(true)}>Delete</Button>}
+            <Button size="sm" variant="ghost" onClick={() => setSelected([])}>Clear</Button>
+          </div>
+        )}
+      </div>
 
       {view === 'table' || !isLead ? (
         <DataTable
@@ -265,14 +292,15 @@ export default function PatientListPage({ mode = 'LEAD' }) {
           selectable
           selected={selected}
           onSelect={setSelected}
-          onRowClick={(r) => navigate(`/app/crm/patients/${r.id}`)}
+          onRowClick={openRecord}
           empty={isLead ? 'No leads match these filters. Log a call or add a lead to start the pipeline.' : 'No patients yet. Convert a lead or add a patient.'}
         />
       ) : (
-        <LeadBoard rows={rows} counts={counts} onOpen={(r) => navigate(`/app/crm/patients/${r.id}`)} onMove={async (r, next) => {
+        <LeadBoard rows={rows} counts={counts} onOpen={openRecord} onMove={async (r, next) => {
           try {
             await crm.patientStatus(r.id, { leadStatus: next })
             toast(`${r.fullName} → ${labelOf(LEAD_STATUSES, next)}`)
+            notifyCrmCounts()
             reload()
           } catch (err) {
             toast(err.message, 'error')
@@ -295,7 +323,7 @@ export default function PatientListPage({ mode = 'LEAD' }) {
       <LeadImportModal
         open={importing}
         onClose={() => setImporting(false)}
-        onDone={(res) => { toast(`${res.created} lead${res.created === 1 ? '' : 's'} imported`); reload() }}
+        onDone={(res) => { toast(`${res.created} lead${res.created === 1 ? '' : 's'} imported`); notifyCrmCounts(); reload() }}
       />
       {toastNode}
     </div>

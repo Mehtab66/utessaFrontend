@@ -121,26 +121,31 @@ function useCrmCounts(enabled, pathname, withFaxes) {
   const [counts, setCounts] = useState({})
   const last = useRef(0)
   useEffect(() => {
-    if (!enabled) return
-    // Refresh at most every 20s while moving between CRM pages. The result is always applied
-    // (no cancel-on-cleanup), so React's dev double-run can't drop the only request.
-    if (Date.now() - last.current < 20000) return
-    last.current = Date.now()
-    crm.dashboard()
-      .then((d) => {
-        const k = d?.kpis || {}
-        setCounts((prev) => ({
-          ...prev,
-          'crm-leads': { n: k.openLeads },
-          'crm-referrals': { n: k.openReferrals },
-          'crm-appointments': { n: k.appointmentsToday, hint: 'today' },
-          'crm-tasks': k.tasksOverdue ? { n: k.tasksOverdue, danger: true, hint: 'overdue' } : { n: k.tasksDueToday, hint: 'due today' },
-        }))
-      })
-      .catch(() => { last.current = 0 })
-    if (withFaxes) {
-      crm.faxesWaiting().then((d) => setCounts((prev) => ({ ...prev, 'crm-faxes': { n: d.count, hint: 'new' } }))).catch(() => {})
+    if (!enabled) return undefined
+    const load = (force) => {
+      // Refresh at most every 20s while moving between CRM pages, unless a lead was converted or deleted.
+      if (!force && Date.now() - last.current < 20000) return
+      last.current = Date.now()
+      crm.dashboard()
+        .then((d) => {
+          const k = d?.kpis || {}
+          setCounts((prev) => ({
+            ...prev,
+            'crm-leads': { n: k.openLeads },
+            'crm-referrals': { n: k.openReferrals },
+            'crm-appointments': { n: k.appointmentsToday, hint: 'today' },
+            'crm-tasks': k.tasksOverdue ? { n: k.tasksOverdue, danger: true, hint: 'overdue' } : { n: k.tasksDueToday, hint: 'due today' },
+          }))
+        })
+        .catch(() => { last.current = 0 })
+      if (withFaxes) {
+        crm.faxesWaiting().then((d) => setCounts((prev) => ({ ...prev, 'crm-faxes': { n: d.count, hint: 'new' } }))).catch(() => {})
+      }
     }
+    load(false)
+    const onChange = () => load(true)
+    window.addEventListener('utessa:crm-counts', onChange)
+    return () => window.removeEventListener('utessa:crm-counts', onChange)
   }, [enabled, pathname, withFaxes])
   return counts
 }

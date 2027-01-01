@@ -6,7 +6,7 @@ import { useAuth } from '../../shared/auth/AuthContext'
 import { permissionsFor } from '../../shared/security/roles'
 import {
   APPT_STATUSES, CALL_OUTCOMES, LEAD_STATUSES, LIFECYCLES, OPP_STAGES, PRIORITIES, REFERRAL_STATUSES, TASK_TYPES,
-  crm, labelOf,
+  crm, labelOf, notifyCrmCounts,
 } from './crmApi'
 import { useCrmEditors } from './CrmEditors'
 import { InsuranceCard } from './InsuranceCard'
@@ -358,7 +358,9 @@ export default function PatientDetailPage() {
       <ConvertModal open={convertOpen} patient={p} onClose={() => setConvertOpen(false)} onDone={async () => {
         setConvertOpen(false)
         toast(`${p.fullName} is now a patient`)
+        notifyCrmCounts()
         await reloadAll()
+        navigate(`/app/crm/patients/${p.id}`, { replace: true })
       }} />
       <ConfirmModal
         open={confirmDelete}
@@ -367,6 +369,7 @@ export default function PatientDetailPage() {
         onClose={() => setConfirmDelete(false)}
         onConfirm={async () => {
           await crm.deletePatient(p.id)
+          notifyCrmCounts()
           navigate(isLead ? '/app/crm/leads' : '/app/crm/patients')
         }}
       />

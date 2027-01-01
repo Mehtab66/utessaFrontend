@@ -14,6 +14,11 @@ function qs(params = {}) {
 
 const BASE = '/api/v1/crm'
 
+/** Tell the CRM sidebar to refresh lead, referral, appointment and task counts. */
+export function notifyCrmCounts() {
+  window.dispatchEvent(new Event('utessa:crm-counts'))
+}
+
 /** Multipart upload (the JSON client can't send files). */
 async function upload(path, form) {
   const res = await fetch(`${API_ROOT}${path}`, {

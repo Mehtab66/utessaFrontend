@@ -222,8 +222,9 @@ export default function AppRouter() {
             <Route path="crm" element={<FeatureRoute permission="crmdash" element={<CrmDashboardPage />} />} />
             <Route path="crm/call-desk" element={<FeatureRoute permission="calls" element={<CallDeskPage />} />} />
             <Route path="crm/leads" element={<FeatureRoute permission="patients" element={<PatientListPage key="leads" mode="LEAD" />} />} />
+            <Route path="crm/leads/:id" element={<FeatureRoute permission="patients" element={<PatientDetailPage key="crm-lead" />} />} />
             <Route path="crm/patients" element={<FeatureRoute permission="patients" element={<PatientListPage key="patients" mode="PATIENT" />} />} />
-            <Route path="crm/patients/:id" element={<FeatureRoute permission="patients" element={<PatientDetailPage />} />} />
+            <Route path="crm/patients/:id" element={<FeatureRoute permission="patients" element={<PatientDetailPage key="crm-patient" />} />} />
             <Route path="crm/referrals" element={<FeatureRoute permission="referrals" element={<ReferralsPage />} />} />
             <Route path="crm/referrals/shared/:linkId" element={<FeatureRoute permission="referrals" element={<SharedReferralPage />} />} />
             <Route path="crm/referrals/:id" element={<FeatureRoute permission="referrals" element={<ReferralDetailPage />} />} />

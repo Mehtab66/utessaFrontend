@@ -523,7 +523,7 @@ export default function AppShell() {
   const crmPages = sections.find(sec => sec.title === 'Patient Access')?.items
   const crmItems = (crmPages ? [...crmPages, ...paidPages(user?.role, services)] : []).map(item => ({
     ...item,
-    end: item.to === '/app/crm' || !['/app/crm/patients', '/app/crm/opportunities', '/app/crm/referrals'].includes(item.to),
+    end: item.to === '/app/crm' || !['/app/crm/leads', '/app/crm/patients', '/app/crm/opportunities', '/app/crm/referrals'].includes(item.to),
   }))
   const subItems = activeSection === 'crm' ? crmItems : activeSubItems
   const activeMeta = MAIN_SECTIONS.find(s => s.id === activeSection)
