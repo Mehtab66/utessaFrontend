@@ -369,8 +369,8 @@ function LinkOwnRecord({ reload, showToast }) {
           category: 'Leadership',
         }}
         sections={[{ fields: [
-          { name: 'firstName', label: 'First name *', required: true },
-          { name: 'lastName', label: 'Last name *', required: true },
+          { name: 'firstName', label: 'First name *', required: true, personName: true },
+          { name: 'lastName', label: 'Last name *', required: true, personName: true },
           { name: 'jobTitle', label: 'Job title *', required: true, span: 2 },
           { name: 'category', label: 'Category *', type: 'select', required: true, span: 2, options: STAFF_CATEGORIES },
         ] }]}
@@ -448,7 +448,7 @@ function PersonalSection({ r, linked, account, reload, reloadAccount, showToast,
         title="Edit login account"
         initial={{ fullName: account.fullName || '', phone: account.phone || '', pronouns: account.pronouns || '' }}
         sections={[{ fields: [
-          { name: 'fullName', label: 'Name *', required: true, span: 2 },
+          { name: 'fullName', label: 'Name *', required: true, span: 2, personFullName: true },
           { name: 'phone', label: 'Phone', type: 'tel' },
           { name: 'pronouns', label: 'Pronouns', type: 'select', options: ['she/her', 'he/him', 'they/them', 'Prefer not to say'] },
         ] }]}

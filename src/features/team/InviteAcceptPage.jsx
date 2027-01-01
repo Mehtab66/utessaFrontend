@@ -5,6 +5,7 @@ import { roleLabel } from '../../shared/security/roles'
 import { Wordmark } from '../../shared/ui/Logo'
 import { AUTH_STYLES } from '../auth/LoginPage'
 import { invites } from './teamApi'
+import { composeFullName, normalizePersonName, personNameError, splitFullName } from '../../shared/validation/personName'
 
 /** Public page behind the emailed invite link: set a name and password, then land in the app. */
 export default function InviteAcceptPage() {
@@ -13,10 +14,13 @@ export default function InviteAcceptPage() {
   const { setSessionUser } = useAuth()
   const [invite, setInvite] = useState(null)
   const [loadError, setLoadError] = useState('')
-  const [fullName, setFullName] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
+  const [firstError, setFirstError] = useState('')
+  const [lastError, setLastError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -25,7 +29,9 @@ export default function InviteAcceptPage() {
       .then((inv) => {
         if (!alive) return
         setInvite(inv)
-        setFullName(inv.fullName || '')
+        const parts = splitFullName(inv.fullName || '')
+        setFirstName(parts.firstName)
+        setLastName(parts.lastName)
       })
       .catch((e) => alive && setLoadError(e.message))
     return () => { alive = false }
@@ -34,11 +40,19 @@ export default function InviteAcceptPage() {
   async function onSubmit(e) {
     e.preventDefault()
     setError('')
-    if (!fullName.trim()) return setError('Add your full name.')
+    const nextFirst = normalizePersonName(firstName)
+    const nextLast = normalizePersonName(lastName)
+    setFirstName(nextFirst)
+    setLastName(nextLast)
+    const firstMessage = personNameError(nextFirst, { required: true, label: 'First name' })
+    const lastMessage = personNameError(nextLast, { required: true, label: 'Last name' })
+    setFirstError(firstMessage)
+    setLastError(lastMessage)
+    if (firstMessage || lastMessage) return
     if (password.length < 8) return setError('Use a password of at least 8 characters.')
     setSubmitting(true)
     try {
-      const res = await invites.accept(token, { fullName: fullName.trim(), password })
+      const res = await invites.accept(token, { fullName: composeFullName(nextFirst, nextLast), firstName: nextFirst, lastName: nextLast, password })
       setSessionUser(res.user)
       navigate('/app', { replace: true, state: { bootDashboard: true } })
     } catch (err) {
@@ -88,21 +102,41 @@ export default function InviteAcceptPage() {
                 </div>
               </div>
               <div className="auth-field">
-                <label htmlFor="invite-name">Full name</label>
+                <label htmlFor="invite-first-name">First name</label>
                 <div className="auth-icon-field">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" strokeWidth="1.8" />
                     <path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
                   </svg>
                   <input
-                    id="invite-name"
-                    value={fullName}
-                    onChange={(e) => { setFullName(e.target.value); if (error) setError('') }}
-                    autoComplete="name"
+                    id="invite-first-name"
+                    value={firstName}
+                    onChange={(e) => { setFirstName(e.target.value); setFirstError(''); if (error) setError('') }}
+                    onBlur={() => { const next = normalizePersonName(firstName); setFirstName(next); setFirstError(personNameError(next, { required: true, label: 'First name' })) }}
+                    autoComplete="given-name"
                     autoFocus
-                    placeholder="Your full name"
+                    placeholder="Your first name"
                   />
                 </div>
+                {firstError && <p className="auth-field-status" role="alert">{firstError}</p>}
+              </div>
+              <div className="auth-field">
+                <label htmlFor="invite-last-name">Last name</label>
+                <div className="auth-icon-field">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                    <path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                  </svg>
+                  <input
+                    id="invite-last-name"
+                    value={lastName}
+                    onChange={(e) => { setLastName(e.target.value); setLastError(''); if (error) setError('') }}
+                    onBlur={() => { const next = normalizePersonName(lastName); setLastName(next); setLastError(personNameError(next, { required: true, label: 'Last name' })) }}
+                    autoComplete="family-name"
+                    placeholder="Your last name"
+                  />
+                </div>
+                {lastError && <p className="auth-field-status" role="alert">{lastError}</p>}
               </div>
               <div className="auth-field">
                 <label htmlFor="invite-password">Create password</label>

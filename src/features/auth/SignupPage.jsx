@@ -5,6 +5,7 @@ import { useAuth } from '../../shared/auth/AuthContext'
 import { inAppPath, outside, savedSession } from '../outside/outsideApi'
 import { formatPhone } from '../crm/ui'
 import { Wordmark } from '../../shared/ui/Logo'
+import { composeFullName, normalizePersonName, personNameError } from '../../shared/validation/personName'
 
 const SIZE_OPTIONS = [
   { value: 5, label: '1–10' },
@@ -76,6 +77,7 @@ function SignupForm({ referral }) {
     organizationName: false,
     teamSizeBand: false,
   })
+  const [fieldBlurred, setFieldBlurred] = useState({ firstName: false, lastName: false })
 
   const passwordRules = useMemo(() => {
     const value = form.password
@@ -89,8 +91,8 @@ function SignupForm({ referral }) {
   }, [form.password])
 
   const fieldValidation = useMemo(() => ({
-    firstName: !form.firstName.trim() ? 'Please enter your first name.' : '',
-    lastName: !form.lastName.trim() ? 'Please enter your last name.' : '',
+    firstName: personNameError(form.firstName, { required: true, label: 'First name' }),
+    lastName: personNameError(form.lastName, { required: true, label: 'Last name' }),
     email: !form.email.trim() ? 'Please enter your work email.' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ? 'Please enter a valid work email.' : '',
     phone: !form.phone.trim() ? 'Please enter your phone number.' : '',
     organizationName: !form.organizationName.trim() ? 'Please enter your practice name.' : '',
@@ -119,6 +121,9 @@ function SignupForm({ referral }) {
   const requiredFieldHint = (field) => {
     const value = fieldValidation[field]
     if (!value) return ''
+    if (field === 'firstName' || field === 'lastName') {
+      return fieldFocus[field] || fieldBlurred[field] || (typeof form[field] === 'string' ? form[field].trim() : form[field]) ? value : ''
+    }
     return fieldFocus[field] || (typeof form[field] === 'string' ? form[field].trim() : form[field]) ? value : ''
   }
 
@@ -139,11 +144,22 @@ function SignupForm({ referral }) {
     if (error) setError('')
   }
 
+  function blurName(field) {
+    setForm((prev) => ({ ...prev, [field]: normalizePersonName(prev[field]) }))
+    setFieldFocus((v) => ({ ...v, [field]: false }))
+    setFieldBlurred((v) => ({ ...v, [field]: true }))
+  }
+
   async function onSubmit(e) {
     e.preventDefault()
     setError('')
-    if (!form.firstName.trim()) return setError('Add your first name.')
-    if (!form.lastName.trim()) return setError('Add your last name.')
+    const firstName = normalizePersonName(form.firstName)
+    const lastName = normalizePersonName(form.lastName)
+    setForm((prev) => ({ ...prev, firstName, lastName }))
+    const firstError = personNameError(firstName, { required: true, label: 'First name' })
+    const lastError = personNameError(lastName, { required: true, label: 'Last name' })
+    if (firstError) return setError(firstError)
+    if (lastError) return setError(lastError)
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return setError('Enter a valid work email.')
     if (!form.phone.trim()) return setError('Enter your phone number.')
     const passwordMessage = passwordErrorMessage()
@@ -152,7 +168,7 @@ function SignupForm({ referral }) {
     if (!form.teamSizeBand) return setError('Choose your team size.')
     if (!form.termsAccepted) return setError('Accept the terms and BAA to create your account.')
 
-    const fullName = `${form.firstName.trim()} ${form.lastName.trim()}`
+    const fullName = composeFullName(firstName, lastName)
     setSubmitting(true)
     if (referral) {
       try {
@@ -183,6 +199,8 @@ function SignupForm({ referral }) {
         method: 'POST',
         body: {
           fullName,
+          firstName,
+          lastName,
           email: form.email,
           password: form.password,
           organizationName: form.organizationName,
@@ -202,8 +220,8 @@ function SignupForm({ referral }) {
 
   const isFormValid = useMemo(() => {
     return (
-      form.firstName.trim() &&
-      form.lastName.trim() &&
+      !personNameError(form.firstName, { required: true, label: 'First name' }) &&
+      !personNameError(form.lastName, { required: true, label: 'Last name' }) &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) &&
       form.phone.trim() &&
       passwordValid &&
@@ -260,7 +278,7 @@ function SignupForm({ referral }) {
                   value={form.firstName}
                   onChange={(e) => update('firstName', e.target.value)}
                   onFocus={() => setFieldFocus((v) => ({ ...v, firstName: true }))}
-                  onBlur={() => setFieldFocus((v) => ({ ...v, firstName: false }))}
+                  onBlur={() => blurName('firstName')}
                   autoComplete="given-name"
                   placeholder="Enter your first name"
                 />
@@ -278,7 +296,7 @@ function SignupForm({ referral }) {
                   value={form.lastName}
                   onChange={(e) => update('lastName', e.target.value)}
                   onFocus={() => setFieldFocus((v) => ({ ...v, lastName: true }))}
-                  onBlur={() => setFieldFocus((v) => ({ ...v, lastName: false }))}
+                  onBlur={() => blurName('lastName')}
                   autoComplete="family-name"
                   placeholder="Enter your last name"
                 />
