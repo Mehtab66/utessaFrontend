@@ -13,11 +13,28 @@ export default function VerifyPage() {
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [cooldown, setCooldown] = useState(0)
   const refs = useRef([])
 
   useEffect(() => {
     if (!email) navigate('/signup', { replace: true })
   }, [email, navigate])
+
+  useEffect(() => {
+    if (cooldown <= 0) return undefined
+    const timer = setTimeout(() => setCooldown((seconds) => seconds - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [cooldown])
+
+  function startCooldown(seconds = 60) {
+    setCooldown(Math.max(1, seconds))
+  }
+
+  function waitSecondsFrom(message) {
+    const match = String(message || '').match(/wait (\d+) seconds/i)
+    return match ? Number(match[1]) : 60
+  }
 
   function setDigit(index, value) {
     const clean = value.replace(/\D/g, '').slice(-1)
@@ -52,12 +69,19 @@ export default function VerifyPage() {
   }
 
   async function resend() {
+    if (resending || cooldown > 0) return
     setError('')
+    setInfo('')
+    setResending(true)
     try {
       await api('/api/v1/auth/resend-code', { method: 'POST', body: { email } })
-      setInfo('A new code was sent. Check the backend console in development.')
+      setInfo('A new verification code has been sent to your email address.')
+      startCooldown(60)
     } catch (err) {
       setError(err.message)
+      if (err.status === 429) startCooldown(waitSecondsFrom(err.message))
+    } finally {
+      setResending(false)
     }
   }
 
@@ -75,7 +99,7 @@ export default function VerifyPage() {
             We sent a 6-digit code to <b>{email}</b>. It expires in 10 minutes.
           </div>
 
-          {info && <p className="verify-info">{info}</p>}
+          {info && <p className="verify-info" role="status">{info}</p>}
 
           <div className="verify-code-row">
             {digits.map((d, i) => (
@@ -102,12 +126,18 @@ export default function VerifyPage() {
             {submitting ? 'Verifying…' : 'Verify'}
           </button>
 
-          <p className="verify-meta">
-            Didn&apos;t get it?{' '}
-            <button type="button" className="auth-link muted-link" onClick={resend}>Resend code</button>
-            {' · '}
+          <div className="verify-resend">
+            <p className="verify-meta">Didn&apos;t get the code?</p>
+            <button
+              type="button"
+              className="verify-resend-btn"
+              onClick={resend}
+              disabled={resending || cooldown > 0}
+            >
+              {resending ? 'Sending…' : cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+            </button>
             <Link to="/signup" className="auth-link muted-link">Change email</Link>
-          </p>
+          </div>
         </form>
       </main>
 
@@ -273,11 +303,39 @@ export default function VerifyPage() {
           margin-top: 0;
         }
         .verify-meta {
-          margin: 12px 0 0;
+          margin: 0;
           color: #1B1F4B;
-          font-size: 13px;
+          font-size: 14px;
           line-height: 1.5;
           text-align: center;
+          font-weight: 600;
+        }
+        .verify-resend {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 8px;
+          margin-top: 16px;
+        }
+        .verify-resend-btn {
+          min-width: 180px;
+          height: 42px;
+          padding: 0 18px;
+          border: 1.5px solid #1B1F4B;
+          border-radius: 5px;
+          background: #ffffff;
+          color: #1B1F4B;
+          font-family: var(--font-sans);
+          font-size: 14px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .verify-resend-btn:hover:not(:disabled) {
+          background: #F4F6FF;
+        }
+        .verify-resend-btn:disabled {
+          opacity: 0.65;
+          cursor: not-allowed;
         }
         .verify-meta .auth-link,
         .verify-meta .auth-link:visited,
