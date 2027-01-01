@@ -8,6 +8,25 @@ import { Wordmark } from '../../shared/ui/Logo'
 const PASSWORD_MIN = 8
 const PASSWORD_MAX = 64
 
+function withoutSpaces(value) {
+  return value.replace(/\s/g, '')
+}
+
+function blockSpaceKey(e) {
+  if (e.key === ' ' || e.code === 'Space' || e.key === 'Spacebar') e.preventDefault()
+}
+
+function blockSpaceInput(e) {
+  if (typeof e.data === 'string' && /\s/.test(e.data)) e.preventDefault()
+}
+
+function readWithoutSpaces(e, max) {
+  const next = withoutSpaces(e.target.value)
+  const clipped = max ? next.slice(0, max) : next
+  if (e.target.value !== clipped) e.target.value = clipped
+  return clipped
+}
+
 export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -161,8 +180,19 @@ export default function LoginPage() {
                   id="email"
                   type="email"
                   value={email}
+                  onKeyDown={blockSpaceKey}
+                  onBeforeInput={blockSpaceInput}
                   onChange={(e) => {
-                    setEmail(e.target.value)
+                    setEmail(readWithoutSpaces(e))
+                    if (error) setError('')
+                  }}
+                  onPaste={(e) => {
+                    e.preventDefault()
+                    const pasted = withoutSpaces(e.clipboardData.getData('text'))
+                    const input = e.target
+                    const start = input.selectionStart ?? email.length
+                    const end = input.selectionEnd ?? email.length
+                    setEmail(email.slice(0, start) + pasted + email.slice(end))
                     if (error) setError('')
                   }}
                   autoComplete="email"
@@ -183,8 +213,19 @@ export default function LoginPage() {
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
+                  onKeyDown={blockSpaceKey}
+                  onBeforeInput={blockSpaceInput}
                   onChange={(e) => {
-                    setPassword(e.target.value.slice(0, PASSWORD_MAX))
+                    setPassword(readWithoutSpaces(e, PASSWORD_MAX))
+                    if (error) setError('')
+                  }}
+                  onPaste={(e) => {
+                    e.preventDefault()
+                    const pasted = withoutSpaces(e.clipboardData.getData('text'))
+                    const input = e.target
+                    const start = input.selectionStart ?? password.length
+                    const end = input.selectionEnd ?? password.length
+                    setPassword((password.slice(0, start) + pasted + password.slice(end)).slice(0, PASSWORD_MAX))
                     if (error) setError('')
                   }}
                   autoComplete="current-password"
