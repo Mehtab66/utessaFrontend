@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Alert, Button, Card, DataTable, PageHeader, Pill, useToast } from '../crm/ui'
 import Icon from '../../shared/ui/Icon'
@@ -6,6 +6,7 @@ import { downloadCsv, readSpreadsheet, toIsoDate } from '../crm/spreadsheet'
 import { US_STATES } from '../../shared/usStates'
 import { ops } from './opsApi'
 import { normalizePersonName, personNameError } from '../../shared/validation/personName'
+import { dateOfBirthError, emailError, npiError, phoneError } from '../../shared/validation/contact'
 import { staffDefaults, toStaffPayload } from './staffFormConfig'
 
 /* Column headers we recognise (lower-case, spaces and punctuation removed) → staff field. */
@@ -35,13 +36,6 @@ const DATES = ['startDate', 'licenseExpiresOn', 'deaExpiresOn', 'dateOfBirth']
 const PROVIDER_ONLY = ['npi', 'specialty', 'caqhId', 'taxonomyCode', 'deaNumber', 'deaExpiresOn']
 const key = (h) => String(h || '').toLowerCase().replace(/[^a-z]/g, '')
 
-/** The last digit of an NPI is a check digit (Luhn, with 80840 in front). */
-function validNpi(npi) {
-  if (!/^[12]\d{9}$/.test(npi)) return false
-  const sum = [...npi].reverse().reduce((s, c, i) => { const d = Number(c) * (i % 2 ? 2 : 1); return s + (d > 9 ? d - 9 : d) }, 24)
-  return sum % 10 === 0
-}
-
 /* Not in the file: left empty, so the profile shows it as missing instead of a guess. */
 const BLANK = { boardStatus: '', populationFocus: '', designation: '', licenseType: '' }
 
@@ -61,6 +55,28 @@ export default function StaffImportPage({ provider = false }) {
   const [done, setDone] = useState(null)
   const [toast, showToast] = useToast()
 
+  useEffect(() => {
+    if (!busy) return undefined
+    const warn = (e) => {
+      e.preventDefault()
+      e.returnValue = 'An import is running. Leave anyway?'
+    }
+    const click = (e) => {
+      const a = e.target.closest?.('a')
+      if (!a || a.target === '_blank' || a.hasAttribute('download')) return
+      if (!window.confirm('An import is running. Leave anyway?')) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    window.addEventListener('beforeunload', warn)
+    document.addEventListener('click', click, true)
+    return () => {
+      window.removeEventListener('beforeunload', warn)
+      document.removeEventListener('click', click, true)
+    }
+  }, [busy])
+
   async function pick(f) {
     setFile(f)
     setDone(null)
@@ -70,8 +86,9 @@ export default function StaffImportPage({ provider = false }) {
       const [head = [], ...body] = sheet
       const map = head.map((h) => HEADERS[key(h)] || null).map((f) => (!provider && PROVIDER_ONLY.includes(f) ? null : f))
       // Everyone on file, also people who left: the same NPI is the same person
-      const onFile = provider ? await ops.providers() : []
+      const onFile = provider ? await ops.providers() : await ops.staff()
       const seen = new Set()
+      const seenEmail = new Set()
       if (!map.includes('firstName') || !map.includes('lastName')) {
         throw new Error('The first row needs at least “First name” and “Last name” columns.')
       }
@@ -86,8 +103,26 @@ export default function StaffImportPage({ provider = false }) {
           DATES.filter((f) => v[f]).forEach((f) => {
             const d = toIsoDate(v[f])
             if (!d || Number.isNaN(Date.parse(d))) problems.push(`Check the date “${v[f]}”`)
+            else if (d < '1950-01-01') problems.push(`The date “${v[f]}” is too far in the past`)
             v[f] = d || ''
           })
+          if (v.dateOfBirth) {
+            const dob = dateOfBirthError(v.dateOfBirth)
+            if (dob) problems.push(dob)
+          }
+          if (v.email) {
+            const emailProblem = emailError(v.email)
+            if (emailProblem) problems.push(emailProblem)
+            const keyEmail = v.email.toLowerCase()
+            const sameEmail = onFile.find((p) => String(p.email || '').toLowerCase() === keyEmail)
+            if (sameEmail) problems.push(`Already here: ${sameEmail.firstName} ${sameEmail.lastName}`)
+            else if (seenEmail.has(keyEmail)) problems.push('The same email is twice in this file')
+            seenEmail.add(keyEmail)
+          }
+          if (v.mobilePhone) {
+            const phoneProblem = phoneError(v.mobilePhone, { label: 'Mobile phone' })
+            if (phoneProblem) problems.push(phoneProblem)
+          }
           if (v.licenseState) {
             v.licenseState = v.licenseState.toUpperCase()
             if (!US_STATES.includes(v.licenseState)) problems.push('Use two letters for the license state')
@@ -95,7 +130,7 @@ export default function StaffImportPage({ provider = false }) {
           if (v.npi) {
             v.npi = v.npi.replace(/\D/g, '')
             const same = onFile.find((p) => p.npi === v.npi)
-            if (!validNpi(v.npi)) problems.push('The NPI is not valid')
+            if (npiError(v.npi)) problems.push('The NPI is not valid')
             else if (same) problems.push(`Already here: ${same.firstName} ${same.lastName}`)
             else if (seen.has(v.npi)) problems.push('The same NPI is twice in this file')
             seen.add(v.npi)
@@ -111,6 +146,11 @@ export default function StaffImportPage({ provider = false }) {
           if (lastProblem) problems.push(lastProblem)
           return { id: idx, ...v, problems, note }
         })
+      if (!out.length) {
+        setRows([])
+        setError(provider ? 'The file has a header row but no providers.' : 'The file has a header row but no staff.')
+        return
+      }
       setRows(out)
     } catch (e) {
       setRows([])
@@ -160,7 +200,7 @@ export default function StaffImportPage({ provider = false }) {
         <input type="file" accept=".csv,.txt,.xlsx,.xls,.xlsm,.ods" onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} className="block w-full max-w-md rounded-lg border border-mist-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-mist-100 file:px-3 file:py-1 file:text-[12.5px] file:font-semibold" />
         {mapped.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {mapped.map((m, i) => <Pill key={i} tone={m.field ? 'green' : 'gray'}>{m.header || '(blank)'}{m.field ? ` → ${m.field}` : ' · skipped'}</Pill>)}
+            {mapped.map((m, i) => <Pill key={i} tone={m.field ? 'green' : 'gray'}>{m.header || '(blank)'}{m.field ? ' · recognised' : ' · skipped'}</Pill>)}
           </div>
         )}
       </Card>

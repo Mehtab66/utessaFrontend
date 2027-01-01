@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert, Button, Card, ConfirmModal, DataTable, Field, FilterSelect, Modal, PageHeader, Pill, SearchInput, Tabs, Toolbar,
   bulkResult, deleteAction, fmtDate, fmtMoney, useToast,
@@ -47,10 +47,12 @@ const WORD_TONE = {
 }
 
 /** Coloured cell for due dates and statuses, like the Providers table. */
+const isDueField = (f) => f.type === 'expiry' || f.id === 'due'
+
 function cellTone(f, v, vals) {
   if (!v) return null
   if (f.type === 'select') return WORD_TONE[v] || null
-  return f.type === 'expiry' ? dueNow(v, vals)?.tone || null : null
+  return isDueField(f) ? dueNow(v, vals)?.tone || null : null
 }
 
 /** What is close or late. A finished step (status Done) never is. */
@@ -67,12 +69,12 @@ function dueText(v, vals) {
 /* The few facts every tracker has, so records of different trackers fit in one table */
 const filled = (tab, r, test) => tab?.fields.find((f) => test(f) && r.vals?.[f.id])
 const statusField = (tab, r) => filled(tab, r, (f) => f.type === 'select' && WORD_TONE[r.vals[f.id]])
-const dueField = (tab, r) => filled(tab, r, (f) => f.type === 'expiry')
+const dueField = (tab, r) => filled(tab, r, (f) => isDueField(f))
 const recordText = (tab, r) => {
   const main = filled(tab, r, (f) => f.type === 'text' || (f.type === 'select' && !WORD_TONE[r.vals[f.id]]))
   return main ? String(r.vals[main.id]) : ''
 }
-const needsAttention = (tab, r) => Boolean(tab?.fields.some((f) => f.type === 'expiry' && dueNow(r.vals?.[f.id], r.vals)))
+const needsAttention = (tab, r) => Boolean(tab?.fields.some((f) => isDueField(f) && dueNow(r.vals?.[f.id], r.vals)))
 
 export function cellValue(f, v) {
   if (v === undefined || v === null || v === '') return null
@@ -104,6 +106,11 @@ export function TrackerRowModal({ open, tab, tabs, onTab, row, people, fixedStaf
     if (tab.code === 'cme') {
       if (!(Number(v.credits) > 0)) return setError('Credits must be more than 0.')
       if (v.done && v.done > new Date().toISOString().slice(0, 10)) return setError('Completed date cannot be in the future.')
+    }
+    if (v.grad && v.grad > new Date().toISOString().slice(0, 10)) return setError('Graduation date cannot be in the future.')
+    if (tab.code === 'seval') {
+      if (v.on && v.on > new Date().toISOString().slice(0, 10)) return setError('Review date cannot be in the future.')
+      if (v.on && v.next && v.next <= v.on) return setError('Next review must be after the review date.')
     }
     setSaving(true)
     setError('')
@@ -179,7 +186,7 @@ export function TrackerTable({ tab, rows, people, files = [], showPerson = true,
       desc: FIELD_DESC[f.type] || 'Tracker field',
       sortValue: (r) => r.vals?.[f.id] ?? '',
       nowrap: f.type === 'expiry' || f.type === 'date',
-      render: (r) => (f.type === 'expiry' && r.vals?.[f.id] ? dueText(r.vals[f.id], r.vals) : cellValue(f, r.vals?.[f.id])),
+      render: (r) => (isDueField(f) && r.vals?.[f.id] ? dueText(r.vals[f.id], r.vals) : cellValue(f, r.vals?.[f.id])),
       tone: (r) => cellTone(f, r.vals?.[f.id], r.vals),
     })),
     ...(tab.fields.some((f) => f.type === 'file') ? [{
@@ -223,6 +230,7 @@ export function TrackerEditor({ open, tab, scope, onClose, onSaved }) {
   const [v, setV] = useState({ name: '', groupName: '', description: '', fields: [] })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const savingLock = useRef(false)
   useEffect(() => {
     if (!open) return
     setError('')
@@ -251,6 +259,8 @@ export function TrackerEditor({ open, tab, scope, onClose, onSaved }) {
       if (ids.has(f.id)) return setError('Two fields share the same id.')
       ids.add(f.id)
     }
+    if (savingLock.current) return
+    savingLock.current = true
     setSaving(true)
     setError('')
     try {
@@ -261,6 +271,7 @@ export function TrackerEditor({ open, tab, scope, onClose, onSaved }) {
     } catch (e) {
       setError(e.message)
     } finally {
+      savingLock.current = false
       setSaving(false)
     }
   }
@@ -534,7 +545,7 @@ export default function TrackersPage({ scope = 'PROVIDER' }) {
             <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <span className="min-w-0">
                 <b className="text-[13.5px] font-semibold text-ink-950">{t.name}</b>
-                <span className="ml-2 text-[12px] text-mist-500">{t.groupName || 'Custom'} · {t.fields.length} fields</span>
+                <span className="ml-2 text-[12px] text-mist-500">{t.groupName || 'Custom'} · {t.fields.length} {t.fields.length === 1 ? 'field' : 'fields'}</span>
                 {t.hidden && <Pill tone="gray" className="ml-2">Hidden</Pill>}
               </span>
               <span className="flex gap-1">

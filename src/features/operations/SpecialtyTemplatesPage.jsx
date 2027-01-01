@@ -14,7 +14,7 @@ function textToFolders(text) {
     const [a, b] = line.split('>').map((s) => s.trim())
     if (b) {
       if (!tops.has(a)) { tops.add(a); out.push({ name: a, parent: null }) }
-      out.push({ name: b, parent: a })
+      if (!out.some((f) => f.parent === a && f.name.toLowerCase() === b.toLowerCase())) out.push({ name: b, parent: a })
     } else if (!tops.has(a)) {
       tops.add(a)
       out.push({ name: a, parent: null })
@@ -22,7 +22,7 @@ function textToFolders(text) {
   })
   return out
 }
-const lines = (t) => String(t || '').split('\n').map((l) => l.trim()).filter(Boolean)
+const lines = (t) => [...new Set(String(t || '').split('\n').map((l) => l.trim()).filter(Boolean))]
 
 /** Per-specialty templates: vendor folders, required provider credentials and patient intake questions. */
 export default function SpecialtyTemplatesPage() {
@@ -77,15 +77,15 @@ export default function SpecialtyTemplatesPage() {
                   <ul className="m-0 list-none space-y-1 p-0 text-[13px]">
                     {tops.map((f) => (
                       <li key={f.name}>
-                        <span className="font-semibold text-ink-950">{f.name}</span>
-                        {t.folders.filter((c) => c.parent === f.name).map((c) => <span key={c.name} className="block pl-3 text-mist-600">{c.name}</span>)}
+                        <span className="break-words font-semibold text-ink-950">{f.name}</span>
+                        {t.folders.filter((c) => c.parent === f.name).map((c) => <span key={`${f.name}>${c.name}`} className="block break-words pl-3 text-mist-600">{c.name}</span>)}
                       </li>
                     ))}
                   </ul>
                 </div>
                 <div>
                   <p className="m-0 mb-1.5 text-[12px] font-semibold text-brand-700">Required credentials</p>
-                  <ul className="m-0 list-disc space-y-1 pl-4 text-[13px] text-ink-950">{t.credentials.map((c) => <li key={c}>{c}</li>)}</ul>
+                  <ul className="m-0 list-disc space-y-1 pl-4 text-[13px] text-ink-950">{t.credentials.map((c) => <li key={c} className="break-words">{c}</li>)}</ul>
                 </div>
                 <div>
                   <p className="m-0 mb-1.5 text-[12px] font-semibold text-brand-700">Intake questions</p>
@@ -109,13 +109,16 @@ export default function SpecialtyTemplatesPage() {
         sections={[{
           fields: [
             { name: 'name', label: 'Specialty name *', required: true, span: 2 },
-            { name: 'folders', label: 'Vendor folders (one per line; write “Parent > Child” for a subfolder)', type: 'textarea', rows: 8 },
-            { name: 'credentials', label: 'Required provider credentials (one per line)', type: 'textarea', rows: 5 },
-            { name: 'intake', label: 'Patient intake questions (one per line)', type: 'textarea', rows: 5 },
+            { name: 'folders', label: 'Vendor folders (one per line; write “Parent > Child” for a subfolder)', type: 'textarea', rows: 8, maxLength: 4000 },
+            { name: 'credentials', label: 'Required provider credentials (one per line)', type: 'textarea', rows: 5, maxLength: 2000 },
+            { name: 'intake', label: 'Patient intake questions (one per line)', type: 'textarea', rows: 5, maxLength: 2000 },
           ],
         }]}
         onClose={() => setForm(null)}
         onSubmit={async (v) => {
+          const tooLong = [...String(v.folders || '').split('\n'), ...String(v.credentials || '').split('\n'), ...String(v.intake || '').split('\n')]
+            .map((l) => l.trim()).find((l) => l.replace(/^.*?>\s*/, '').length > 80 || l.length > 80)
+          if (tooLong) throw new Error('Each folder, credential or question can be up to 80 characters.')
           const body = { name: v.name, folders: textToFolders(v.folders), credentials: lines(v.credentials), intake: lines(v.intake) }
           if (form.id) await ops.specialties.update(form.id, body)
           else await ops.specialties.create(body)
@@ -138,7 +141,12 @@ export default function SpecialtyTemplatesPage() {
       <ConfirmModal
         open={Boolean(confirm)}
         title="Delete specialty template?"
-        message={`Delete ${confirm?.name}? Vendors keep their records; they just no longer belong to this template.`}
+        message={(() => {
+          const n = vendors.filter((v) => v.specialty === confirm?.name).length
+          return n
+            ? `Delete ${confirm?.name}? ${n} vendor${n === 1 ? '' : 's'} ${n === 1 ? 'uses' : 'use'} this template. Their specialty will be cleared.`
+            : `Delete ${confirm?.name}? No vendors use this template.`
+        })()}
         onClose={() => setConfirm(null)}
         onConfirm={async () => {
           try { await ops.specialties.remove(confirm.id); showToast('Deleted'); load() } catch (e) { showToast(e.message, 'error') }

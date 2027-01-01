@@ -443,7 +443,7 @@ export function staffSections({ providerMode = false, canInvite = false } = {}) 
         },
         { name: 'separationNotes', label: 'Separation notes (HR only)', type: 'textarea', full: true },
         { name: '_h_notes', type: 'heading', label: 'Notes' },
-        { name: 'notes', label: 'Internal notes', type: 'textarea', full: true, rows: 4 },
+        { name: 'notes', label: 'Internal notes', type: 'textarea', full: true, rows: 4, maxLength: 4000 },
       ],
     },
   ]

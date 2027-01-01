@@ -6,6 +6,7 @@ import { DisclosureForm, DisclosureReader } from './DisclosureQuestions'
 import { LinkButton, today } from './opsShared'
 import { CopySheet } from './PrepareApplication'
 import { cellValue, toField } from './TrackersPage'
+import { emailError, phoneError } from '../../shared/validation/contact'
 
 /* Everything insurance applications ask about a provider, and what is still missing. The provider sees it in My profile
    (own), the office on the provider's page. What Utessa already knows is shown, not asked again. */
@@ -34,8 +35,8 @@ const REFERENCE_FIELDS = [
   { name: 'title', label: 'Title or specialty' },
   { name: 'organization', label: 'Practice or hospital' },
   { name: 'relationship', label: 'How do they know your work? *', required: true, placeholder: 'e.g. Worked together for 3 years' },
-  { name: 'phone', label: 'Phone', type: 'tel', hint: 'A phone number or an email is needed.' },
-  { name: 'email', label: 'Email', type: 'email' },
+  { name: 'phone', label: 'Phone', type: 'tel', hint: 'A phone number or an email is needed.', validate: (v) => phoneError(v, { label: 'Phone' }) },
+  { name: 'email', label: 'Email', type: 'email', validate: (v) => emailError(v, { label: 'Email' }) },
   { name: 'knownSince', label: 'Known since (year)' },
 ]
 const DETAIL_LABELS = [
@@ -285,7 +286,10 @@ export default function ApplicationFile({ staffId, name, showToast, onUpload, on
         open={form?.type === 'record'} size="md" title={`${form?.record ? 'Edit' : 'Add'}: ${form?.tab?.name || ''}`} subtitle={name} initial={form?.record?.vals || {}}
         sections={[{ fields: (form?.tab?.fields || []).map((f) => ({ ...toField(f), name: f.id, required: Boolean(f.required) })) }]}
         onClose={close}
-        onSubmit={async (v) => saved(await api.saveRecord(form.record?.id, form.tab.tabId, v))}
+        onSubmit={async (v) => {
+          if (v.grad && v.grad > today()) throw new Error('Graduation date cannot be in the future.')
+          saved(await api.saveRecord(form.record?.id, form.tab.tabId, v))
+        }}
       />
       <FormModal
         open={form?.type === 'locations'} size="md" title="Practice locations" subtitle={name}

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert, Button, ConfirmModal, DataTable, Field, FilterSelect, FormModal, Modal, PageHeader, Pill, SearchInput,
   Segmented, Toolbar, bulkResult, deleteAction, fmtDate, useToast,
 } from '../crm/ui'
 import { ops } from './opsApi'
 import { DueCell, HistoryList, dueCol, dueState, personName, personOptions, searchHit, today } from './opsShared'
+import { notFutureDateError } from '../../shared/validation/contact'
 
 /** Small icon and one-line description for each column in the + list. */
 const PRIV_COLUMN_INFO = {
@@ -40,6 +41,7 @@ export function PrivilegeModal({ open, record, providers, facilities, statuses, 
   const [v, setV] = useState({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const savingLock = useRef(false)
   useEffect(() => {
     if (!open) return
     setError('')
@@ -50,7 +52,12 @@ export function PrivilegeModal({ open, record, providers, facilities, statuses, 
   }, [open, record, fixedStaffId])
 
   async function save() {
-    if (!v.staffId || !v.facilityId) return setError('Pick the provider and the facility.')
+    if (!v.staffId) return setError('Pick the provider.')
+    if (!v.facilityId) return setError('Pick the facility.')
+    const approved = notFutureDateError(v.approvedOn, { label: 'Approval date' })
+    if (approved) return setError(approved)
+    if (savingLock.current) return
+    savingLock.current = true
     setSaving(true)
     setError('')
     try {
@@ -63,6 +70,7 @@ export function PrivilegeModal({ open, record, providers, facilities, statuses, 
     } catch (e) {
       setError(e.message)
     } finally {
+      savingLock.current = false
       setSaving(false)
     }
   }

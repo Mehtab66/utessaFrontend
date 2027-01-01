@@ -446,6 +446,8 @@ export default function LibraryBrowser({ space, vendorId, writer = false, extraC
         title="New folder"
         label={`Folder name${path.length ? ` (inside ${path[path.length - 1].name})` : ''}`}
         required
+        fileName
+        maxLength={150}
         confirmLabel="Create"
         onClose={() => setNewFolder(false)}
         onConfirm={async (name) => {
@@ -461,6 +463,9 @@ export default function LibraryBrowser({ space, vendorId, writer = false, extraC
         title={rename?.folder ? 'Rename folder' : 'Rename file'}
         label="New name"
         required
+        fileName
+        initialValue={rename?.folder ? rename.folder.name : rename?.file?.name || ''}
+        maxLength={rename?.folder ? 150 : 255}
         confirmLabel="Rename"
         onClose={() => setRename(null)}
         onConfirm={async (name) => {

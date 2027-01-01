@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, DataTable, FormModal, Pill, bulkResult, deleteAction, fmtDate } from '../crm/ui'
 import { ops } from './opsApi'
+import { invoiceFileError } from './opsShared'
 import { daysUntil, today } from './opsShared'
 
 /** Small icon and one-line description for each column in the + list. */
@@ -100,9 +101,9 @@ export function InvoiceTable({ invoices, vendors, loading, showVendor = true, on
             { name: 'status', label: 'Status', type: 'select', noEmpty: true, options: ['Unpaid', 'Paid', 'Disputed', 'Void'] },
           ] },
           { title: 'Payment', fields: [
-            { name: 'paidOn', label: 'Paid on', type: 'date', show: (v) => v.status === 'Paid' },
-            { name: 'paidAmount', label: 'Amount paid', type: 'number', step: '0.01', min: 0, minMessage: 'Amount paid cannot be negative.', show: (v) => v.status === 'Paid' },
-            { name: 'method', label: 'Method', type: 'select', options: ['ACH', 'Autopay', 'Check', 'Credit card', 'Wire'], show: (v) => v.status === 'Paid' },
+            { name: 'paidOn', label: 'Paid on *', type: 'date', required: true, show: (v) => v.status === 'Paid', validate: (v, values) => (!v ? 'Enter the paid date.' : v && values?.invoiceDate && v < values.invoiceDate ? 'Paid date cannot be before the invoice date.' : '') },
+            { name: 'paidAmount', label: 'Amount paid', type: 'number', step: '0.01', min: 0, minMessage: 'Amount paid cannot be negative.', show: (v) => v.status === 'Paid', validate: (v, values) => (v !== '' && values?.amount != null && Number(v) > Number(values.amount) ? 'Amount paid cannot be more than the invoice amount.' : '') },
+            { name: 'method', label: 'Method *', type: 'select', required: true, options: ['ACH', 'Autopay', 'Check', 'Credit card', 'Wire'], show: (v) => v.status === 'Paid', validate: (v) => (v ? '' : 'Enter the payment method.') },
             { name: 'reference', label: 'Payment reference', show: (v) => v.status === 'Paid' },
           ] },
         ]}
@@ -117,6 +118,8 @@ export function InvoiceTable({ invoices, vendors, loading, showVendor = true, on
           const vendorId = fixedVendorId || v.vendorId || form.vendorId
           let fileId = form.fileId || null
           if (file) {
+            const bad = invoiceFileError(file)
+            if (bad) throw new Error(bad)
             const folders = await ops.folders('VENDOR', vendorId)
             const inv = folders.find((f) => f.locked && f.name === 'Invoices')
             const up = await ops.uploadFile('VENDOR', file, { vendorId, folderId: inv?.id || '' })

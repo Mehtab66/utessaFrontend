@@ -188,7 +188,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
   if (!isProvider) {
     data.rows.forEach((r) => {
       const t = data.trackers.find((x) => x.id === r.tabId)
-      t?.fields.filter((f) => f.type === 'expiry').forEach((f) => { const st = dueState(r.vals?.[f.id]); if (st && st.n <= 90) { counts[`t:${t.id}`] = (counts[`t:${t.id}`] || 0) + 1; if (st.tone === 'red') late[`t:${t.id}`] = true } })
+      t?.fields.filter((f) => f.type === 'expiry' || f.id === 'due').forEach((f) => { const st = r.vals?.status === 'Done' ? null : dueState(r.vals?.[f.id]); if (st && st.n <= 90) { counts[`t:${t.id}`] = (counts[`t:${t.id}`] || 0) + 1; if (st.tone === 'red') late[`t:${t.id}`] = true } })
     })
     if (missingDocs.length) counts.docs = missingDocs.length
     const found = (data.checks?.findings || []).filter((f) => ['OPEN', 'CONFIRMED'].includes(f.status))
@@ -224,7 +224,7 @@ export default function PersonProfilePage({ mode = 'provider' }) {
   const activity = [
     ...data.enrollments.flatMap((e) => (e.history || []).map((h) => ({ ...h, what: payerById[e.payerId]?.shortName || 'Payer', key: `p:${e.payerId}` }))),
     ...data.privileges.flatMap((p) => (p.history || []).map((h) => ({ ...h, what: facById[p.facilityId]?.name || 'Facility', key: 'hp' }))),
-    ...data.changes.map((c) => ({ date: c.createdAt, what: c.field, status: c.oldValue === c.newValue ? 'changed' : c.oldValue == null ? `added ${c.newValue}` : c.newValue == null ? `removed ${c.oldValue}` : `${c.oldValue} → ${c.newValue}`, by: c.changedBy, key: 'notes' })),
+    ...data.changes.map((c) => ({ date: c.createdAt, what: c.field, status: c.oldValue === c.newValue ? 'changed' : c.oldValue == null ? (['added', 'changed', 'updated'].includes(c.newValue) ? c.newValue : `added ${c.newValue}`) : c.newValue == null ? (c.oldValue === 'removed' ? 'removed' : `removed ${c.oldValue}`) : `${c.oldValue} → ${c.newValue}`, by: c.changedBy, key: 'notes' })),
     ...data.files.map((f) => ({ date: f.createdAt, what: 'Document', status: `${f.docType || f.name} added`, by: f.uploadedBy, key: 'docs' })),
   ].sort((a, b) => String(b.date).localeCompare(String(a.date)))
 
@@ -341,14 +341,14 @@ export default function PersonProfilePage({ mode = 'provider' }) {
             sel.every((r) => r.index != null) && {
               label: 'Delete',
               tone: 'danger',
-              confirm: { title: sel.length === 1 ? `Remove ${sel[0].label}?` : `Remove ${sel.length} records?`, message: 'They are removed from this profile.' },
+              confirm: { title: sel.length === 1 ? `Remove ${sel[0].label || sel[0].type}?` : `Remove ${sel.length} records?`, message: 'They are removed from this profile.' },
               onClick: async () => {
                 const drop = sel.map((r) => r.index)
                 try { await saveCredentials((person.credentials || []).filter((_, i) => !drop.includes(i))); showToast('Removed'); load() } catch (e) { showToast(e.message, 'error') }
               },
             },
           ]}
-          rows={rows.map((r, i) => ({ ...r, id: r.id ?? `rec-${r.index ?? 'x'}-${i}` }))}
+          rows={rows.map((r, i) => ({ ...r, id: `rec-${r.index ?? 'x'}-${i}` }))}
           empty="Nothing on file yet."
         />
         {note && <p className="m-0 border-t border-mist-200 px-4 py-2.5 text-[12.5px] text-mist-600">{note}</p>}
@@ -360,7 +360,13 @@ export default function PersonProfilePage({ mode = 'provider' }) {
     if (section === 'overview') {
       /* Calm overview: only what needs action now and what is coming up next.
          Everything else lives in the folders (activity is under Records › Notes & activity). */
-      const attention = comp ? comp.openItems : missingDocs.map((d) => ({ label: d, kind: 'Document', state: 'MISSING', __key: 'docs' }))
+      const checkItems = (data.checks?.findings || []).filter((f) => ['OPEN', 'CONFIRMED'].includes(f.status)).map((f) => ({ label: f.title, kind: 'Check', state: 'ACTION', __key: 'checks' }))
+      const overdueSteps = !isProvider ? data.rows.flatMap((r) => {
+        const t = data.trackers.find((x) => x.id === r.tabId)
+        return (t?.fields || []).filter((f) => (f.id === 'due' || f.type === 'expiry') && r.vals?.status !== 'Done' && dueState(r.vals?.[f.id])?.n < 0)
+          .map((f) => ({ label: `${t.name}: ${r.vals?.task || r.vals?.kind || f.label}`, kind: 'Onboarding', state: 'EXPIRED', days: dueState(r.vals[f.id]).n, __key: `t:${t.id}` }))
+      }) : []
+      const attention = comp ? comp.openItems : [...missingDocs.map((d) => ({ label: d, kind: 'Document', state: 'MISSING', __key: 'docs' })), ...checkItems, ...overdueSteps]
       const shownAttention = showAllOpen ? attention : attention.slice(0, 3)
       const inDays = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`)
       const rowCls = 'flex w-full items-center gap-3 border-t border-mist-100 px-5 py-3 text-left text-[13.5px]'
@@ -650,7 +656,11 @@ export default function PersonProfilePage({ mode = 'provider' }) {
           </span>
         )}
         title={`${name}${isProvider && credentialSuffix(person.designation) ? `, ${credentialSuffix(person.designation)}` : ''}`}
-        pills={comp ? <Pill tone={COMP_TONE[comp.status]} dot>{comp.status}</Pill> : <Pill tone={missingDocs.length ? 'amber' : 'green'} dot>{missingDocs.length ? 'Documents missing' : 'File complete'}</Pill>}
+        pills={comp ? <Pill tone={COMP_TONE[comp.status]} dot>{comp.status}</Pill> : (() => {
+          const checkProblem = (data.checks?.findings || []).some((f) => ['OPEN', 'CONFIRMED'].includes(f.status))
+          if (checkProblem) return <Pill tone="red" dot>Check found a problem</Pill>
+          return <Pill tone={missingDocs.length ? 'amber' : 'green'} dot>{missingDocs.length ? 'Documents missing' : 'File complete'}</Pill>
+        })()}
         meta={headerMeta.length > 0 ? headerMeta.join(' · ') : null}
         metaIcon={person.location ? 'mapPin' : null}
         aside={(
@@ -772,8 +782,8 @@ export default function PersonProfilePage({ mode = 'provider' }) {
             { name: 'state', label: 'State' },
             { name: 'issuer', label: 'Issuing body' },
             { name: 'issuedOn', label: 'Issued', type: 'date' },
-            { name: 'expiresOn', label: 'Expires', type: 'date' },
-            { name: 'notes', label: 'Notes', type: 'textarea' },
+            { name: 'expiresOn', label: 'Expires', type: 'date', validate: (v, values) => (v && values?.issuedOn && v <= values.issuedOn ? 'Expiry must be after the issue date.' : v && cred?.expiresOn && v < cred.expiresOn ? 'The new expiry date is earlier than the current expiry date.' : '') },
+            { name: 'notes', label: 'Notes', type: 'textarea', maxLength: 4000 },
           ],
         }]}
         onClose={() => setCred(null)}

@@ -47,7 +47,7 @@ export default function OfficialChecksPage() {
       render: (r) => (
         <button type="button" onClick={() => navigate(`/app/${r.provider ? 'providers' : 'staff'}/${r.staffId}`)} className="flex items-center gap-2.5 text-left">
           <Avatar name={r.name} size="sm" />
-          <span><b className="block font-semibold text-ink-950 hover:text-brand-700">{r.name}</b><span className="text-[12.5px] text-mist-600">{r.provider ? 'Provider' : 'Staff'}{r.jobTitle ? ` · ${r.jobTitle}` : ''}</span></span>
+          <span className="min-w-0"><b className="block font-semibold text-ink-950 hover:text-brand-700">{r.name}</b><span className="block break-words text-[12.5px] text-mist-600">{[r.provider ? 'Provider' : 'Staff', r.jobTitle, r.department].filter(Boolean).join(' · ')}</span></span>
         </button>
       ),
     },
@@ -79,7 +79,9 @@ export default function OfficialChecksPage() {
       <PageHeader
         title="Official checks"
         count={loading ? null : rows.length}
-        subtitle="Everyone who works here, checked against the federal exclusion lists and the NPI registry. New and changed people are checked within the hour, and everyone again when a new list comes."
+        subtitle={lists.some((l) => l.source === 'SAM' && !l.setUp)
+          ? 'Everyone who works here, checked against the OIG exclusion list and the NPI registry. SAM.gov is not set up yet, so those results stay empty until a SAM.gov API key is added.'
+          : 'Everyone who works here, checked against the federal exclusion lists and the NPI registry. New and changed people are checked within the hour, and everyone again when a new list comes.'}
         actions={<Button variant="secondary" onClick={exportRows} disabled={!shown.length}>Export</Button>}
       />
       <Alert>{error}</Alert>

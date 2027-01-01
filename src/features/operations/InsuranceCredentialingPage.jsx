@@ -12,6 +12,7 @@ import { useAuth } from '../../shared/auth/AuthContext'
 import { accessServices, isModuleEnabled } from '../../shared/security/roles'
 import { US_STATES } from '../../shared/usStates'
 import { DueCell, HistoryList, LinkButton, personName, personOptions, searchHit, today } from './opsShared'
+import { notFutureDateError } from '../../shared/validation/contact'
 
 /** Small icon and one-line description for each column in the + list. */
 const ENROLL_COLUMN_INFO = {
@@ -80,6 +81,11 @@ export function EnrollmentModal({ open, record, waiting, providers, payers, stat
   async function save() {
     if (!v.staffId) return setError('Pick the provider.')
     if (isNew && !v.allPayers && !v.payerId) return setError('Pick a payer or “All payers”.')
+    const sent = notFutureDateError(v.submittedOn, { label: 'Submitted date' })
+    if (sent) return setError(sent)
+    if (v.submittedOn && v.effectiveOn && v.effectiveOn < v.submittedOn) return setError('Effective date cannot be before the submitted date.')
+    if (v.effectiveOn && v.recredDue && v.recredDue <= v.effectiveOn) return setError('Re-credentialing due must be after the effective date.')
+    if (v.followUpOn && v.followUpOn < today() && v.followUpOn !== record?.followUpOn) return setError('Follow-up date cannot be in the past.')
     setSaving(true)
     setError('')
     try {

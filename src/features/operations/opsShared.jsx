@@ -203,8 +203,18 @@ const ALLOWED_UPLOAD = /\.(pdf|png|jpe?g|gif|webp|tiff?|docx?|xlsx?|pptx?|txt|cs
 export function uploadFileError(file) {
   if (!file) return 'Choose a file.'
   if (!file.size) return 'This file is empty.'
-  if (file.size > 10 * 1024 * 1024) return `${file.name} is larger than 10 MB.`
+  if (file.size > 10 * 1024 * 1024) return 'File is too big. Files can be up to 10 MB.'
+  if ((file.name || '').length > 150) return 'File name can be up to 150 characters.'
   if (!ALLOWED_UPLOAD.test(file.name || '')) return 'Upload a PDF, image, or office file.'
+  return ''
+}
+
+export function invoiceFileError(file) {
+  if (!file) return ''
+  if (!file.size) return 'This file is empty.'
+  if (file.size > 10 * 1024 * 1024) return 'File is too big. Files can be up to 10 MB.'
+  if ((file.name || '').length > 150) return 'File name can be up to 150 characters.'
+  if (!/\.(pdf|png|jpe?g|gif|webp|tiff?)$/i.test(file.name || '')) return 'Upload a PDF or image of the invoice.'
   return ''
 }
 

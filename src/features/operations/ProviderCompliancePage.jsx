@@ -148,7 +148,7 @@ export default function ProviderCompliancePage() {
   function exportRows() {
     const items = (r, state) => r.openItems.filter((i) => i.state === state).map((i) => (i.dueOn ? `${i.label} (${i.dueOn})` : i.label)).join('; ')
     downloadCsv(`provider-compliance-${today()}.csv`, [
-      ['Provider', 'Status', 'Readiness %', 'Expired', 'Action needed', 'Missing', 'Due in 90 days', 'Payers approved', 'Payers', 'Privileges granted', 'Privileges', 'CME credits', 'CME needed'],
+      ['Provider', 'Status', 'Readiness %', 'Expired', 'Action needed', 'Missing', 'Due in 60 days', 'Payers approved', 'Payers', 'Privileges granted', 'Privileges', 'CME credits', 'CME needed'],
       ...shown.map((r) => [r.name, r.status, r.readiness, ...['EXPIRED', 'ACTION', 'MISSING', 'DUE'].map((s) => items(r, s)), r.payersApproved, r.payersTotal, r.privilegesGranted, r.privilegesTotal, r.cmeCredits, r.cmeNeeded]),
     ])
   }
@@ -183,7 +183,7 @@ export default function ProviderCompliancePage() {
             { value: 'enrolling', label: 'Enrollment in progress', count: counts.enrolling },
             { value: 'open', label: 'Has open items', count: counts.open },
             { value: 'expired', label: 'Expired', count: counts.expired },
-            { value: 'due', label: 'Due in 90 days', count: counts.due },
+            { value: 'due', label: 'Due in 60 days', count: counts.due },
             { value: 'missing', label: 'Missing credentials or documents', count: counts.missing },
             { value: 'payer', label: 'Payer needs action', count: counts.payer },
             { value: 'cme', label: 'CME behind', count: counts.cme },

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../../shared/api/client'
 import { ResourceWorkspace, useResourceList } from '../../shared/ui/ResourceWorkspace'
 import { dateCol, dueCol, textCol } from './opsShared'
@@ -64,6 +64,10 @@ const COLUMNS = [
 
 export default function VendorsPage() {
   const { rows, loading, error, refresh } = useResourceList(() => api('/api/v1/vendors'))
+  const [params] = useSearchParams()
+  const rowFilter = params.get('baa') === 'open'
+    ? (r) => r.active !== false && (r.baaStatus === 'PENDING' || r.baaStatus === 'MISSING')
+    : undefined
   const [specialties, setSpecialties] = useState([])
   useEffect(() => {
     api('/api/v1/operations/specialty-templates').then((t) => setSpecialties(t.map((x) => x.name))).catch(() => setSpecialties([]))
@@ -86,6 +90,7 @@ export default function VendorsPage() {
       exportName="vendors"
       searchPlaceholder="Search vendor, specialty, contact, email…"
       searchFields={['contactRole', 'phone', 'email', 'website', 'notes', 'paymentTerms']}
+      rowFilter={rowFilter}
       statusField={{ key: 'active', label: 'Status', options: [{ value: true, label: 'Active' }, { value: false, label: 'Inactive' }] }}
       onRefresh={refresh}
       onCreate={(body) => api('/api/v1/vendors', { method: 'POST', body: toPayload(body) })}
@@ -149,7 +154,7 @@ const vendorForm = {
     {
       title: '1 · Vendor profile',
       fields: [
-        { name: 'name', label: 'Vendor name *', required: true },
+        { name: 'name', label: 'Vendor name *', required: true, maxLength: 255 },
         {
           name: 'folder',
           label: 'Folder *',
@@ -197,7 +202,7 @@ const vendorForm = {
             { value: 'NOT_REQUIRED', label: 'Not required' },
           ],
         },
-        { name: 'baaSignedOn', label: 'BAA signed', type: 'date', validate: (v) => notFutureDateError(v, { label: 'BAA signed date' }) },
+        { name: 'baaSignedOn', label: 'BAA signed', type: 'date', show: (v) => v.baaStatus === 'SIGNED', validate: (v) => notFutureDateError(v, { label: 'BAA signed date' }) },
       ],
     },
     {
@@ -207,7 +212,7 @@ const vendorForm = {
         { name: 'contractEnd', label: 'Contract end / renewal date', type: 'date', validate: (v, values) => (v && values?.contractStart && v <= values.contractStart ? 'Contract end must be after contract start.' : '') },
         { name: 'autoRenews', label: 'Auto-renews?', type: 'checkbox', hint: 'Yes' },
         { name: 'cancellationNoticeDays', label: 'Cancellation notice (days)', type: 'number', min: 0, minMessage: 'Cancellation notice cannot be negative.' },
-        { name: 'monthlyCost', label: 'Monthly cost (USD)', type: 'number', step: '0.01', min: 0, minMessage: 'Monthly cost cannot be negative.' },
+        { name: 'monthlyCost', label: 'Monthly cost (USD)', type: 'number', step: '0.01', min: 0, max: 9999999.99, minMessage: 'Monthly cost cannot be negative.', maxMessage: 'Enter an amount up to 9999999.99.' },
         { name: 'paymentTerms', label: 'Payment terms' },
         { name: 'active', label: 'Active vendor', type: 'checkbox', hint: 'Currently engaged' },
         { name: 'notes', label: 'Notes', type: 'textarea', full: true },

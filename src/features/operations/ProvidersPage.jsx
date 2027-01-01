@@ -1,10 +1,10 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../../shared/api/client'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { canManageTeam } from '../../shared/security/roles'
 import { ops } from './opsApi'
 import { ResourceWorkspace, useResourceList } from '../../shared/ui/ResourceWorkspace'
-import { dateCol, dueCol, openItemTone, peopleStatusCol, textCol } from './opsShared'
+import { dateCol, daysUntil, dueCol, openItemTone, peopleStatusCol, textCol } from './opsShared'
 import { PEOPLE_STATUS, inviteAfterSave, staffDefaults, staffFromRow, staffSections, toStaffPayload } from './staffFormConfig'
 
 const TABS = [
@@ -23,7 +23,7 @@ const COLUMNS = [
   {
     key: 'name', label: 'Provider', locked: true, type: 'person', desc: 'Name, links to the profile', tab: 'details',
     csv: (r) => `${r.firstName || ''} ${r.lastName || ''}`.trim(),
-    render: (r) => <Link to={`/app/providers/${r.id}`} className="font-bold text-ink-950 hover:text-brand-700">{r.firstName} {r.lastName}</Link>,
+    render: (r) => <Link to={`/app/providers/${r.id}`} className="block max-w-[16rem] break-all font-bold text-ink-950 hover:text-brand-700">{r.firstName} {r.lastName}</Link>,
   },
   textCol('specialty', 'Specialty', 'Main specialty', { csv: (r) => r.specialty || r.jobTitle, render: (r) => r.specialty || r.jobTitle }),
   textCol('subspecialty', 'Subspecialty', 'Subspecialty, if any'),
@@ -43,7 +43,10 @@ const COLUMNS = [
   textCol('npi', 'NPI', 'Individual NPI', { type: 'number' }),
   textCol('taxonomyCode', 'Taxonomy code', 'Provider taxonomy code'),
   textCol('caqhId', 'CAQH ID', 'CAQH ProView ID', { type: 'number' }),
-  textCol('deaNumber', 'DEA', 'DEA registration number'),
+  textCol('deaNumber', 'DEA', 'DEA registration number', {
+    csv: (r) => (r.deaNumber ? `${String(r.deaNumber).slice(0, 2)}•••••${String(r.deaNumber).slice(-2)}` : ''),
+    render: (r) => (r.deaNumber ? `${String(r.deaNumber).slice(0, 2)}•••••${String(r.deaNumber).slice(-2)}` : ''),
+  }),
   dueCol('deaExpiresOn', 'DEA expires'),
   textCol('license', 'License', 'Primary license type and number', { csv: licenseText, render: licenseText }),
   dueCol('licenseExpiresOn', 'License expires'),
@@ -119,9 +122,36 @@ async function loadProviders() {
   return providers.map((p) => ({ ...p, compliance: byId[p.id] || null, file: fileById[p.id] || null }))
 }
 
+async function confirmInactive(providers) {
+  const lines = []
+  for (const row of providers) {
+    const impact = await api(`/api/v1/providers/${row.id}/inactive-impact`)
+    const visits = Number(impact.bookedVisits || 0)
+    const enrolments = Number(impact.enrollments || 0)
+    if (visits || enrolments) {
+      const name = `${row.firstName || ''} ${row.lastName || ''}`.trim() || 'This provider'
+      lines.push(`${name} has ${visits} booked visit${visits === 1 ? '' : 's'} and ${enrolments} enrolment${enrolments === 1 ? '' : 's'}.`)
+    }
+  }
+  const extra = lines.length
+    ? `${lines.join(' ')} They will be hidden from booking.`
+    : 'They will be hidden from booking.'
+  return window.confirm(`Set ${providers.length === 1 ? 'this provider' : 'these providers'} to Inactive? ${extra}`)
+}
+
 export default function ProvidersPage() {
   const { rows, loading, error, refresh } = useResourceList(loadProviders)
   const canInvite = canManageTeam(useAuth().user?.role)
+  const [params] = useSearchParams()
+  const license = params.get('license')
+  const rowFilter = license === 'expired'
+    ? (r) => r.licenseExpiresOn && daysUntil(r.licenseExpiresOn) < 0
+    : license === 'due60'
+      ? (r) => {
+        const n = daysUntil(r.licenseExpiresOn)
+        return n != null && n >= 0 && n <= 60
+      }
+      : undefined
 
   return (
     <ResourceWorkspace
@@ -139,9 +169,17 @@ export default function ProvidersPage() {
       exportName="providers"
       searchPlaceholder="Search provider, specialty, NPI, license…"
       statusField={PEOPLE_STATUS}
+      rowFilter={rowFilter}
+      beforeStatusChange={async (selected, value) => (value === 'INACTIVE' ? confirmInactive(selected) : true)}
       onRefresh={refresh}
       onCreate={async (body) => inviteAfterSave(body, await api('/api/v1/providers', { method: 'POST', body: toStaffPayload(body, { forceProvider: true }) }))}
-      onEdit={async (id, body) => inviteAfterSave(body, await api(`/api/v1/providers/${id}`, { method: 'PUT', body: toStaffPayload(body, { forceProvider: true }) }))}
+      onEdit={async (id, body) => {
+        const row = rows.find((r) => r.id === id)
+        if (body.status === 'INACTIVE' && row?.status !== 'INACTIVE' && !(await confirmInactive([row || { id, firstName: body.firstName, lastName: body.lastName }]))) {
+          throw new Error('Status was not changed.')
+        }
+        return inviteAfterSave(body, await api(`/api/v1/providers/${id}`, { method: 'PUT', body: toStaffPayload(body, { forceProvider: true }) }))
+      }}
       onDelete={(id) => api(`/api/v1/providers/${id}`, { method: 'DELETE' })}
       form={{
         defaults: () => staffDefaults(true),

@@ -73,8 +73,15 @@ export function stateError(value, { required = false, label = 'State' } = {}) {
 export function npiError(value, { required = false, label = 'NPI' } = {}) {
   const raw = String(value ?? '').trim()
   if (!raw) return required ? `${label} is required.` : ''
-  if (!/^\d{10}$/.test(raw)) return `${label} must be 10 digits.`
+  if (!/^[12]\d{9}$/.test(raw) || !validNpi(raw)) return 'The NPI is not valid.'
   return ''
+}
+
+/** The last digit of an NPI is a check digit (Luhn, with 80840 in front). */
+export function validNpi(npi) {
+  if (!/^[12]\d{9}$/.test(npi)) return false
+  const sum = [...npi].reverse().reduce((s, c, i) => { const d = Number(c) * (i % 2 ? 2 : 1); return s + (d > 9 ? d - 9 : d) }, 24)
+  return sum % 10 === 0
 }
 
 export function deaError(value, { required = false, label = 'DEA number' } = {}) {

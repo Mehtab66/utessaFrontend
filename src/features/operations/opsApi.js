@@ -1,5 +1,5 @@
 import { API_ROOT } from '../../shared/auth/practiceAddress'
-import { api } from '../../shared/api/client'
+import { api, reachError } from '../../shared/api/client'
 
 /* Practice Operations API (all under /api/v1/operations, gated by the Operations module). */
 
@@ -16,12 +16,17 @@ function qs(params = {}) {
 }
 
 async function upload(path, form) {
-  const res = await fetch(`${API_ROOT}${path}`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'X-Requested-With': 'Utessa' },
-    body: form,
-  })
+  let res
+  try {
+    res = await fetch(`${API_ROOT}${path}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'X-Requested-With': 'Utessa' },
+      body: form,
+    })
+  } catch (err) {
+    throw reachError(err)
+  }
   const text = await res.text()
   let data = null
   try {
@@ -30,7 +35,7 @@ async function upload(path, form) {
     data = null
   }
   if (!res.ok) {
-    const error = new Error(data?.message || (res.status === 413 ? 'That file is too large (10 MB max).' : 'Upload failed'))
+    const error = new Error(data?.message || (res.status === 413 ? 'File is too big. Files can be up to 10 MB.' : 'Upload failed'))
     error.status = res.status
     throw error
   }

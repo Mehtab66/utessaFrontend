@@ -8,6 +8,7 @@ import { ops } from './opsApi'
 import {
   DOC_CATALOG, DueCell, EXPIRING_DOCS, LinkButton, UploadModal, daysUntil, fileMatches, fmtSize, personName, personOptions, requiredDocs, useFileViewer,
 } from './opsShared'
+import { expiryDateError } from '../../shared/validation/contact'
 
 /** Small icon and one-line description for each column in the + list. */
 const DOC_COLUMN_INFO = {
@@ -97,7 +98,7 @@ export default function DocumentVaultPage() {
     { key: 'docType', label: 'Document', render: (f) => <button type="button" className="text-left font-semibold text-brand-700 hover:underline" onClick={() => viewer.open(f)}>{f.docType || f.name}</button> },
     { key: 'category', label: 'Category' },
     { key: 'expiresOn', label: 'Expires', render: (f) => <DueCell date={f.expiresOn} />, sortValue: (f) => f.expiresOn || '9999' },
-    { key: 'name', label: 'File', render: (f) => <span className="text-mist-600">{f.name} · {fmtSize(f.sizeBytes)}</span> },
+    { key: 'name', label: 'File', render: (f) => <span className="block max-w-[16rem] truncate text-mist-600" title={f.name}>{f.name} · {fmtSize(f.sizeBytes)}</span> },
     { key: 'createdAt', label: 'Added', render: (f) => `${fmtDate(f.createdAt)}${f.uploadedBy ? ` · ${f.uploadedBy}` : ''}` },
     // Extra columns owners and admins can add with the + at the end of the column titles
     { key: 'role', label: 'Role', desc: 'Person’s role in the practice', render: (f) => byId[f.staffId]?.designation || byId[f.staffId]?.jobTitle },
@@ -112,7 +113,7 @@ export default function DocumentVaultPage() {
     sel.length === 1 && { label: 'Download', href: ops.fileUrl(sel[0].id, true), download: true },
     sel.length === 1 && { label: 'Edit', tone: 'primary', onClick: () => setEdit(sel[0]) },
     deleteAction(sel, {
-      one: 'document', many: 'documents', message: 'This cannot be undone.', remove: (f) => ops.deleteFile(f.id),
+      one: sel[0].name || 'document', many: 'documents', message: 'This cannot be undone.', remove: (f) => ops.deleteFile(f.id),
       after: (r) => { showToast(bulkResult('deleted', r), r.failed ? 'error' : undefined); load() },
     }),
   ]
@@ -168,7 +169,7 @@ export default function DocumentVaultPage() {
           { name: 'staffId', label: 'Person *', required: true, type: 'select', options: personOptions(people), span: 2 },
           { name: 'category', label: 'Category *', required: true, type: 'select', noEmpty: true, options: DOC_CATALOG.map(([c]) => c) },
           { name: 'docType', label: 'Document type *', required: true, type: 'select', options: (v) => DOC_CATALOG.find(([c]) => c === v.category)?.[1] || [] },
-          { name: 'expiresOn', label: 'Expires', type: 'date', show: (v) => EXPIRING_DOCS.has(v.docType) },
+          { name: 'expiresOn', label: 'Expires', type: 'date', show: (v) => EXPIRING_DOCS.has(v.docType), validate: (v) => expiryDateError(v, { label: 'Expiry date' }) },
           { name: 'notes', label: 'Notes', type: 'textarea' },
         ]}
         onClose={() => setUpload(null)}
@@ -188,7 +189,7 @@ export default function DocumentVaultPage() {
             { name: 'staffId', label: 'Person', type: 'select', noEmpty: true, options: personOptions(people), span: 2 },
             { name: 'category', label: 'Category', type: 'select', noEmpty: true, options: DOC_CATALOG.map(([c]) => c) },
             { name: 'docType', label: 'Document type', type: 'select', options: (v) => DOC_CATALOG.find(([c]) => c === v.category)?.[1] || [] },
-            { name: 'expiresOn', label: 'Expires', type: 'date' },
+            { name: 'expiresOn', label: 'Expires', type: 'date', validate: (v) => expiryDateError(v, { label: 'Expiry date' }) },
             { name: 'notes', label: 'Notes', type: 'textarea' },
           ],
         }]}

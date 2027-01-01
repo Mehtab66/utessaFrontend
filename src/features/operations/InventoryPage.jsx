@@ -410,15 +410,15 @@ export default function InventoryPage() {
           fields: orderForm?.mode === 'Ordered' ? [
             { name: 'vendorName', label: 'Vendor' },
             { name: 'poNumber', label: 'PO #' },
-            { name: 'eta', label: 'Expected', type: 'date' },
-            { name: 'unitCost', label: 'Unit cost (USD)', type: 'number', step: '0.01' },
+            { name: 'eta', label: 'Expected', type: 'date', validate: (v) => notPastDateError(v, { label: 'Expected date' }) },
+            { name: 'unitCost', label: 'Unit cost (USD)', type: 'number', step: '0.01', min: 0, minMessage: 'Unit cost cannot be negative.' },
             { name: 'note', label: 'Note', type: 'textarea' },
           ] : orderForm?.mode === 'Received' ? [
-            { name: 'receivedQty', label: 'Quantity received', type: 'number', hint: orderForm?.request.itemId ? 'Added to the item’s stock' : 'New item: add it under Supplies to track stock' },
-            { name: 'unitCost', label: 'Unit cost (USD)', type: 'number', step: '0.01' },
+            { name: 'receivedQty', label: 'Quantity received', type: 'number', min: 1, minMessage: 'Quantity received must be at least 1.', hint: orderForm?.request.itemId ? 'Added to the item’s stock' : 'New item: add it under Supplies to track stock' },
+            { name: 'unitCost', label: 'Unit cost (USD)', type: 'number', step: '0.01', min: 0, minMessage: 'Unit cost cannot be negative.' },
             { name: 'note', label: 'Note', type: 'textarea' },
           ] : [
-            { name: 'note', label: 'Reason (shown to the requester)', type: 'textarea' },
+            { name: 'note', label: 'Reason (shown to the requester) *', type: 'textarea', required: true, validate: (v) => (String(v || '').trim() ? '' : 'Enter a reason for denying this request.') },
           ],
         }]}
         submitLabel={orderForm?.mode === 'Ordered' ? 'Mark ordered' : orderForm?.mode === 'Received' ? 'Receive' : 'Deny'}
