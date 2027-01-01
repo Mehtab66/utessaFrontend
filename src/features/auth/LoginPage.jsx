@@ -86,7 +86,7 @@ export default function LoginPage() {
         <div className="auth-topbar">
           <Wordmark />
           <span>
-            Need an account?{' '}
+            Don't have an account?{' '}
             <Link to="/signup">Sign up</Link>
           </span>
         </div>
@@ -138,7 +138,7 @@ export default function LoginPage() {
         ) : (
         <form className="auth-form-wrap" onSubmit={onSubmit} noValidate>
           <h1>Sign in</h1>
-          <p className="auth-subtitle">Welcome back! Please enter your details.</p>
+          <p className="auth-subtitle">Welcome back! Please enter your email and password to continue.</p>
           {notice && (
             <div role="status" style={{ margin: '0 0 16px', padding: '12px 14px', borderRadius: 5, background: 'var(--color-brand-50)', border: '1px solid var(--color-brand-100)', color: 'var(--color-brand-800)', fontSize: 14 }}>
               {notice}
@@ -163,7 +163,7 @@ export default function LoginPage() {
                   }}
                   autoComplete="email"
                   autoFocus
-                  placeholder="your@email.com"
+                  placeholder="Enter your email"
                 />
               </div>
             </div>
@@ -184,7 +184,7 @@ export default function LoginPage() {
                     if (error) setError('')
                   }}
                   autoComplete="current-password"
-                  placeholder="••••••••"
+                  placeholder="Enter your password"
                   className="auth-with-toggle"
                 />
                 <button
