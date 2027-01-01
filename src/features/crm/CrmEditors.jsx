@@ -5,6 +5,8 @@ import {
   TASK_TYPES, crm, payerChoices, providerChoices,
 } from './crmApi'
 import { Button, FormModal, fromLocalInput, nullify, toLocalInput, useCrmRefs } from './ui'
+import { US_STATES } from '../../shared/usStates'
+import { notPastDateError } from '../../shared/validation/contact'
 import { calendarApi } from '../calendar/calendarApi'
 import BillingCheck from './BillingCheck'
 import ReferralForm from './ReferralForm'
@@ -34,7 +36,7 @@ const patientSections = (isEdit, isNewLead = false) => [
       { name: 'leadStatus', label: 'Lead status', type: 'select', options: isNewLead ? LEAD_STATUSES.filter((s) => OPEN_LEAD_STATUSES.includes(s.value)) : LEAD_STATUSES, noEmpty: true },
       { name: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, noEmpty: true },
       { name: 'ownerUserId', label: 'Assigned to', type: 'member' },
-      { name: 'nextFollowUp', label: isEdit ? 'Schedule a follow-up on' : 'First follow-up on', type: 'date', hint: 'Creates a follow-up call task for the assignee.' },
+      { name: 'nextFollowUp', label: isEdit ? 'Schedule a follow-up on' : 'First follow-up on', type: 'date', hint: 'Creates a follow-up call task for the assignee.', validate: (v) => notPastDateError(v, { label: isEdit ? 'Follow-up date' : 'First follow-up' }) },
       { name: 'lostReason', label: 'Lost / not-qualified reason', show: (v) => v.leadStatus === 'LOST' || v.leadStatus === 'NOT_QUALIFIED' },
     ],
   },
@@ -53,7 +55,7 @@ const patientSections = (isEdit, isNewLead = false) => [
       { name: 'interestedService', label: 'Service / reason category', placeholder: 'e.g. Physical therapy' },
       { name: 'preferredProvider', label: 'Preferred provider' },
       { name: 'preferredLocation', label: 'Preferred location' },
-      { name: 'reasonForVisit', label: 'Reason for visit / chief complaint', type: 'textarea', hint: 'Keep clinical detail minimal — full notes belong in the EHR.' },
+      { name: 'reasonForVisit', label: 'Reason for visit / chief complaint', type: 'textarea', maxLength: 500, hint: 'Keep clinical detail minimal — full notes belong in the EHR.' },
     ],
   },
   {
@@ -71,9 +73,9 @@ const patientSections = (isEdit, isNewLead = false) => [
       { name: 'preferredContact', label: 'Preferred contact', type: 'select', options: CONTACT_METHODS },
       { name: 'preferredLanguage', label: 'Preferred language', type: 'select', options: LANGUAGES },
       { name: 'bestTimeToCall', label: 'Best time to call', type: 'select', options: ['Morning', 'Midday', 'Afternoon', 'Evening', 'Any time'] },
-      { name: 'consentCall', label: 'OK to call', type: 'checkbox' },
-      { name: 'consentSms', label: 'SMS consent (TCPA)', type: 'checkbox' },
-      { name: 'consentEmail', label: 'Email consent', type: 'checkbox' },
+      { name: 'consentCall', label: 'OK to call', type: 'checkbox', disabled: (v) => Boolean(v.doNotContact) },
+      { name: 'consentSms', label: 'SMS consent (TCPA)', type: 'checkbox', disabled: (v) => Boolean(v.doNotContact) },
+      { name: 'consentEmail', label: 'Email consent', type: 'checkbox', disabled: (v) => Boolean(v.doNotContact) },
       { name: 'doNotContact', label: 'Do not contact', type: 'checkbox' },
     ],
   },
@@ -82,14 +84,14 @@ const patientSections = (isEdit, isNewLead = false) => [
     fields: [
       { name: 'street', label: 'Street', span: 2 },
       { name: 'city', label: 'City' },
-      { name: 'state', label: 'State' },
+      { name: 'state', label: 'State', type: 'select', options: US_STATES },
       { name: 'zip', label: 'ZIP' },
     ],
   },
   {
     title: 'Chart link & notes',
     fields: [
-      { name: 'mrn', label: 'MRN / chart #', show: (v) => v.lifecycleStage === 'PATIENT' },
+      { name: 'mrn', label: 'MRN / chart #', maxLength: 100, mrn: true, show: (v) => v.lifecycleStage === 'PATIENT' },
       { name: 'tags', label: 'Tags', placeholder: 'Comma separated, e.g. VIP, Spanish, Medicare' },
       { name: 'notes', label: 'Notes', type: 'textarea' },
       { name: '__meet', label: 'Create a Google Meet link (on your Google Calendar)', type: 'checkbox', span: 2, show: (v) => v.mode === 'TELEHEALTH' && !v.id },
@@ -132,9 +134,9 @@ const opportunitySections = [
       { name: 'providerName', label: 'Provider' },
       { name: 'stage', label: 'Stage', type: 'select', options: OPP_STAGES, noEmpty: true },
       { name: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, noEmpty: true },
-      { name: 'estimatedValue', label: 'Estimated value ($)', type: 'number', min: 0, step: '0.01' },
-      { name: 'probability', label: 'Probability (%)', type: 'number', min: 0, max: 100, hint: 'Leave blank to use the stage default.' },
-      { name: 'expectedCloseDate', label: 'Expected decision date', type: 'date' },
+      { name: 'estimatedValue', label: 'Estimated value ($)', type: 'number', min: 0, step: '0.01', minMessage: 'Estimated value cannot be negative.' },
+      { name: 'probability', label: 'Probability (%)', type: 'number', min: 0, max: 100, minMessage: 'Probability must be between 0 and 100%.', maxMessage: 'Probability must be between 0 and 100%.', hint: 'Leave blank to use the stage default.' },
+      { name: 'expectedCloseDate', label: 'Expected decision date', type: 'date', validate: (v) => notPastDateError(v, { label: 'Expected decision date' }) },
       { name: 'ownerUserId', label: 'Owner', type: 'member' },
       { name: 'lostReason', label: 'Lost reason', show: (v) => v.stage === 'LOST', required: true },
       { name: 'notes', label: 'Notes', type: 'textarea' },
@@ -150,8 +152,16 @@ const appointmentSections = [
       { name: 'patientId', label: 'Patient / lead *', type: 'patient', required: true, span: 2 },
       { name: 'appointmentType', label: 'Type', type: 'select', options: APPT_TYPES, noEmpty: true },
       { name: 'mode', label: 'Visit mode', type: 'select', options: APPT_MODES, noEmpty: true },
-      { name: 'startsAt', label: 'Date & time *', type: 'datetime', required: true },
-      { name: 'durationMinutes', label: 'Duration (minutes)', type: 'number', min: 5, max: 600, step: 5 },
+      { name: 'startsAt', label: 'Date & time *', type: 'datetime', required: true, validate: (v, values) => {
+        if (!v) return ''
+        const when = new Date(v)
+        if (Number.isNaN(when.getTime())) return 'Date and time is not valid.'
+        if (when.getTime() < Date.now() && (!values?.status || values.status === 'SCHEDULED')) {
+          return 'A scheduled appointment cannot be in the past. Use Completed or No-show for a past visit.'
+        }
+        return ''
+      } },
+      { name: 'durationMinutes', label: 'Duration (minutes)', type: 'number', min: 5, max: 600, step: 5, minMessage: 'Duration must be at least 5 minutes.', maxMessage: 'Duration cannot be more than 600 minutes.' },
       { name: 'providerName', label: 'Provider', type: 'suggest', load: providerChoices, hint: 'Choose from the list, or type another name. Double-booking the same provider is blocked.' },
       { name: 'location', label: 'Location / room' },
       {
@@ -359,7 +369,8 @@ export function useCrmEditors({ onSaved, toast } = {}) {
         onClose={close}
         onSubmit={async (v) => {
           const { __meet: meet, __invitePatient: invitePatient, ...fields } = v
-          const body = nullify({ ...fields, startsAt: fromLocalInput(v.startsAt), durationMinutes: Number(v.durationMinutes) || 30 })
+          const duration = v.durationMinutes === '' || v.durationMinutes == null ? 30 : Number(v.durationMinutes)
+          const body = nullify({ ...fields, startsAt: fromLocalInput(v.startsAt), durationMinutes: duration })
           const result = isEdit ? await crm.updateAppointment(state.row.id, body) : await crm.createAppointment(body)
           let message = isEdit ? 'Appointment updated' : 'Appointment booked'
           if (!isEdit && meet && result?.mode === 'TELEHEALTH') {

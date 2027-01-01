@@ -31,7 +31,7 @@ const BUCKETS = [
 export default function TasksPage() {
   const [toastNode, toast] = useToast()
   const { team } = useCrmRefs()
-  const [bucket, setBucket] = useState('today')
+  const [bucket, setBucket] = useState('open')
   const [who, setWho] = useState('ALL')
   const [type, setType] = useState('ALL')
   const [completing, setCompleting] = useState(null)

@@ -32,7 +32,9 @@ export function fmtDateTime(value) {
   if (!value) return '—'
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return String(value)
-  return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const opts = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric'
+  return d.toLocaleString('en-US', opts)
 }
 export function fmtTime(value) {
   if (!value) return ''
@@ -1059,7 +1061,7 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
         nextErrors[f.name] = `Please complete ${f.label.replace(' *', '').toLowerCase()}`
         return
       }
-      const format = formFieldError(f, raw)
+      const format = formFieldError(f, raw, values)
       if (format) nextErrors[f.name] = format
     })
     if (Object.keys(nextErrors).length) {
@@ -1100,7 +1102,7 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
         </>
       }
     >
-      <form onSubmit={submit} className="space-y-5">
+      <form noValidate onSubmit={submit} className="space-y-5">
         {sections.map((section, i) => {
           const fields = section.fields.filter((f) => !f.show || f.show(values))
           if (!fields.length) return null
@@ -1143,7 +1145,13 @@ export function Field({ field, value, values, onChange, onBlur, setFields, team 
     const off = typeof field.disabled === 'function' ? field.disabled(values || {}) : Boolean(field.disabled)
     return (
       <label className={`flex items-start gap-2 pt-1 text-[13px] font-semibold text-navy ${off ? 'opacity-50' : ''} ${span}`}>
-        <input type="checkbox" className="mt-0.5" checked={Boolean(value)} disabled={off} onChange={(e) => onChange(e.target.checked)} />
+        <input type="checkbox" className="mt-0.5" checked={Boolean(value)} disabled={off} onChange={(e) => {
+          const checked = e.target.checked
+          onChange(checked)
+          if (field.name === 'doNotContact' && checked && setFields) {
+            setFields({ consentCall: false, consentSms: false, consentEmail: false })
+          }
+        }} />
         <span>
           {field.label}
           {field.hint && <span className="block text-[12px] font-normal text-mist-600">{field.hint}</span>}
@@ -1166,7 +1174,12 @@ export function Field({ field, value, values, onChange, onBlur, setFields, team 
       </Select>
     )
   } else if (field.type === 'textarea') {
-    control = <textarea className={INPUT} rows={field.rows || 3} value={value ?? ''} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} />
+    control = (
+      <>
+        <textarea className={INPUT} rows={field.rows || 3} value={value ?? ''} placeholder={field.placeholder} maxLength={field.maxLength} onChange={(e) => onChange(e.target.value)} />
+        {field.maxLength && <span className="mt-1 block text-[12px] font-normal text-mist-500">{String(value ?? '').length} / {field.maxLength}</span>}
+      </>
+    )
   } else if (field.type === 'file') {
     control = <input className={INPUT} type="file" accept={field.accept} onChange={(e) => onChange(e.target.files[0] || null)} />
   } else if (field.type === 'custom') {

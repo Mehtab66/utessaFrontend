@@ -4,6 +4,7 @@ import BillingCheck from './BillingCheck'
 import { COMMON_PAYERS, LANGUAGES, POLICY_HOLDERS, crm } from './crmApi'
 import { Button, Field, Loading, Modal, dayOf, fmtDate, fmtDateTime, useCrmRefs } from './ui'
 import { normalizePersonName, personNameError } from '../../shared/validation/personName'
+import { dateOfBirthError, zipError, stateError } from '../../shared/validation/contact'
 
 const STEPS = ['Patient', 'Insurance', 'Appointment', 'Review']
 const VISIT_TYPES = [
@@ -106,13 +107,20 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
       setLastError(lastMessage)
       if (firstMessage || lastMessage) return firstMessage || lastMessage
       if (!f.dateOfBirth) return 'Date of birth is required.'
+      const dobProblem = dateOfBirthError(f.dateOfBirth)
+      if (dobProblem) return dobProblem
       if (f.phone.replace(/\D/g, '').length < 10) return 'Enter a 10-digit mobile number.'
+      const zipProblem = zipError(f.zip)
+      if (zipProblem) return zipProblem
+      const stateProblem = stateError(f.state)
+      if (stateProblem) return stateProblem
     }
     if (i === 1 && f.coverageType === 'INSURANCE' && (!payer || !f.insuranceMemberId.trim())) {
       return 'Choose the insurance company and enter the member ID, or switch to self-pay.'
     }
     if (i === 2) {
       if (!f.reasonForVisit.trim()) return 'Reason for visit is required.'
+      if (f.reasonForVisit.trim().length > 500) return 'Reason for visit can be at most 500 characters.'
       if (!f.startsAt) return 'Pick an opening.'
     }
     return ''
@@ -244,7 +252,7 @@ export default function NewPatientWizard({ open, onClose, number, line, timer, e
       {step === 2 && (
         <div>
           <div className="grid gap-3 sm:grid-cols-6">
-            <div className="sm:col-span-4"><Field field={{ name: 'rs', label: 'Reason for visit *', placeholder: 'e.g. Palpitations, referred by primary care' }} value={f.reasonForVisit} onChange={set('reasonForVisit')} /></div>
+            <div className="sm:col-span-4"><Field field={{ name: 'rs', label: 'Reason for visit *', maxLength: 500, placeholder: 'e.g. Palpitations, referred by primary care' }} value={f.reasonForVisit} onChange={set('reasonForVisit')} /></div>
             <div className="sm:col-span-2"><Field field={{ name: 'vt', label: 'Visit type', type: 'select', options: VISIT_TYPES, noEmpty: true }} value={f.visit} onChange={(v) => setF((p) => ({ ...p, visit: v, startsAt: '' }))} /></div>
             <div className="sm:col-span-4">
               <p className="m-0 mb-1 text-[12.5px] font-semibold text-navy">Provider</p>

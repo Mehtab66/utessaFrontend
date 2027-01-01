@@ -16,6 +16,7 @@ import {
   Alert, Avatar, Button, Card, ConfirmModal, DataTable, DetailGrid, EnumPill, Field, FromReferral, Loading, Modal, Pill, PromptModal,
   StagePath, Tabs, Timeline, ageFrom, formatPhone, fmtDate, fmtDateTime, fmtMoney, fmtRelative, useAsync, useToast, AppLink,
 } from './ui'
+import { mrnError } from '../../shared/validation/contact'
 
 const PATH = LEAD_STATUSES.filter((s) => !['NOT_QUALIFIED', 'LOST'].includes(s.value))
 const COMPOSER_TYPES = [
@@ -92,8 +93,12 @@ export default function PatientDetailPage() {
                 {p.doNotContact && <Pill tone="red">Do not contact</Pill>}
               </div>
               <p className="m-0 mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-mist-700">
-                {p.phone && <a href={`tel:${p.phone}`} className="inline-flex items-center gap-1 font-semibold text-brand-700"><Icon name="phone" className="h-3.5 w-3.5" /> {formatPhone(p.phone)}</a>}
-                {p.email && <a href={`mailto:${p.email}`} className="text-brand-700">{p.email}</a>}
+                {p.phone && (p.doNotContact
+                  ? <span className="inline-flex items-center gap-1 font-semibold text-mist-500"><Icon name="phone" className="h-3.5 w-3.5" /> {formatPhone(p.phone)}</span>
+                  : <a href={`tel:${p.phone}`} className="inline-flex items-center gap-1 font-semibold text-brand-700"><Icon name="phone" className="h-3.5 w-3.5" /> {formatPhone(p.phone)}</a>)}
+                {p.email && (p.doNotContact
+                  ? <span className="text-mist-500">{p.email}</span>
+                  : <a href={`mailto:${p.email}`} className="text-brand-700">{p.email}</a>)}
                 {p.dateOfBirth && <span>DOB {fmtDate(p.dateOfBirth)}{age != null ? ` · ${age} yrs` : ''}</span>}
                 {p.mrn && <span>MRN {p.mrn}</span>}
                 <span>Owner: {p.ownerName || 'Unassigned'}</span>
@@ -102,7 +107,7 @@ export default function PatientDetailPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             {p.phone && (
-              <Button variant="secondary" onClick={() => navigate(`/app/crm/call-desk?phone=${encodeURIComponent(p.phone)}&direction=OUTBOUND`)}>
+              <Button variant="secondary" disabled={p.doNotContact} title={p.doNotContact ? 'This person asked not to be contacted.' : undefined} onClick={() => navigate(`/app/crm/call-desk?phone=${encodeURIComponent(p.phone)}&direction=OUTBOUND`)}>
                 <Icon name="phone" /> Call
               </Button>
             )}
@@ -405,6 +410,14 @@ export function Composer({ patient, opportunityId, onSaved }) {
       setError('Write something first.')
       return
     }
+    if (patient?.doNotContact && ['CALL_INBOUND', 'CALL_OUTBOUND', 'SMS', 'EMAIL'].includes(type)) {
+      setError('This person asked not to be contacted. Calls, texts and emails cannot be logged.')
+      return
+    }
+    if (isCall && outcome === 'Reached' && !patient?.phone) {
+      setError('Reached cannot be logged when there is no phone number.')
+      return
+    }
     setSaving(true)
     setError('')
     try {
@@ -478,6 +491,8 @@ function ConvertModal({ open, patient, onClose, onDone }) {
             setBusy(true)
             setError('')
             try {
+              const mrnProblem = mrn.trim() ? mrnError(mrn) : ''
+              if (mrnProblem) { setError(mrnProblem); setBusy(false); return }
               await crm.convertPatient(patient.id, { mrn: mrn.trim() || null, pushToEhr: push })
               await onDone()
             } catch (err) {
@@ -490,7 +505,7 @@ function ConvertModal({ open, patient, onClose, onDone }) {
       }
     >
       <div className="space-y-3">
-        <Field field={{ name: 'mrn', label: 'MRN / chart number', hint: 'Optional — fills in automatically when the EHR is connected.' }} value={mrn} onChange={setMrn} />
+        <Field field={{ name: 'mrn', label: 'MRN / chart number', maxLength: 100, mrn: true, hint: 'Optional — fills in automatically when the EHR is connected.' }} value={mrn} onChange={setMrn} />
         <Field field={{ name: 'push', label: 'Create this patient in the EHR', type: 'checkbox' }} value={push} onChange={setPush} />
       </div>
     </Modal>

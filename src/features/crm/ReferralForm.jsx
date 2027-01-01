@@ -5,6 +5,7 @@ import { PRIORITIES, crm } from './crmApi'
 import { DOC_FILES, isOut } from './referralShared'
 import { Alert, Button, Field, SidePanel, formatPhone, nullify, useCrmRefs, useDebounced } from './ui'
 import { normalizePersonName, personNameError } from '../../shared/validation/personName'
+import { icd10Error, npiError, phoneError } from '../../shared/validation/contact'
 
 const today = () => {
   const d = new Date()
@@ -126,6 +127,12 @@ function Form({ id, row, defaults, out, busy, setBusy, onSaved, inline = false, 
     if (noOffice && !values.referringProviderName.trim()) return 'Enter the referring office or doctor.'
     if (out && (!values.serviceRequested.trim() || !values.reason.trim())) return 'Enter the service and the reason.'
     if (fromAi && !checked) return 'Compare the details with the fax, then tick the box.'
+    const fax = phoneError(values.officeFax, { label: 'Office fax' })
+    if (fax) return fax
+    const npi = npiError(values.referringProviderNpi, { label: 'NPI' })
+    if (npi) return npi
+    const icd = icd10Error(values.diagnosisCodes)
+    if (icd) return icd
     return ''
   }
 
