@@ -29,6 +29,8 @@ export function ResourceWorkspace({
   tableKey,
   defaultColumns,
   columnTabs = [{ key: 'details', label: 'Details' }],
+  rowFilter,
+  beforeStatusChange,
 }) {
   const layout = useTableColumns(tableKey, columnCatalog, defaultColumns || columnCatalog.map((c) => c.key))
   const allColumns = columnCatalog
@@ -47,7 +49,8 @@ export function ResourceWorkspace({
   /* Search looks only at what the table shows (each column's text) plus the extra fields a page names in
      `searchFields`, so private details that are not on screen (SSN, date of birth…) are never searchable. */
   const needle = q.trim().toLowerCase()
-  const shownRows = !needle ? rows : rows.filter((r) => [
+  const visibleRows = rowFilter ? rows.filter(rowFilter) : rows
+  const shownRows = !needle ? visibleRows : visibleRows.filter((r) => [
     ...columns.map((col) => (col.csv ? col.csv(r) : r[col.key])),
     ...searchFields.map((k) => r[k]),
   ].some((v) => v !== null && v !== undefined && typeof v !== 'object' && String(v).toLowerCase().includes(needle)))
@@ -90,9 +93,16 @@ export function ResourceWorkspace({
   }
 
   /* Saves a record the same way the Edit form does, changing only the status field. */
-  function setStatus(value) {
+  async function setStatus(value) {
     const option = statusField.options.find((o) => String(o.value) === value)
     if (!option) return
+    if (beforeStatusChange) {
+      const ok = await beforeStatusChange(selectedRows, option.value)
+      if (!ok) {
+        setBulkStatus('')
+        return
+      }
+    }
     runBulk(`Status set to ${option.label}`, (row) => {
       const values = form.fromRow(row)
       Object.keys(values).forEach((k) => { if (k in row && typeof values[k] !== 'boolean') values[k] = row[k] ?? '' })
@@ -101,8 +111,16 @@ export function ResourceWorkspace({
     })
   }
 
+  function recordLabel(row) {
+    return row.name || [row.firstName, row.lastName].filter(Boolean).join(' ') || row.number || 'this record'
+  }
+
   function deleteSelected() {
-    if (!window.confirm(`Delete ${selectedRows.length} record${selectedRows.length === 1 ? '' : 's'}? This cannot be undone.`)) return
+    const names = selectedRows.map(recordLabel)
+    const label = selectedRows.length === 1
+      ? names[0]
+      : `${selectedRows.length} records (${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''})`
+    if (!window.confirm(`Delete ${label}? This cannot be undone.`)) return
     runBulk('Deleted', (row) => onDelete(row.id))
   }
 
@@ -127,6 +145,7 @@ export function ResourceWorkspace({
   const [formError, setFormError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  const savingLock = useRef(false)
   const [step, setStep] = useState(0)
   const [dirty, setDirty] = useState(false) // something was typed: ask before closing
   const [asking, setAsking] = useState(false)
@@ -276,6 +295,8 @@ export function ResourceWorkspace({
     sections.flatMap((section) => section.fields || []).forEach((field) => {
       if (field.personName || field.personFullName) payload[field.name] = normalizePersonName(payload[field.name])
     })
+    if (savingLock.current) return
+    savingLock.current = true
     setSaving(true)
     setFormError('')
     setNotice(null)
@@ -288,6 +309,7 @@ export function ResourceWorkspace({
     } catch (err) {
       setFormError(err.message || 'Could not save.')
     } finally {
+      savingLock.current = false
       setSaving(false)
     }
   }
@@ -520,9 +542,9 @@ export function ResourceWorkspace({
       </Modal>
       <ConfirmModal
         open={open && asking}
-        title="Close without saving?"
+        title="Discard changes?"
         message="What you typed in this window will be lost."
-        confirmLabel="Close without saving"
+        confirmLabel="Discard changes"
         onClose={() => setAsking(false)}
         onConfirm={() => { setAsking(false); setOpen(false) }}
       />

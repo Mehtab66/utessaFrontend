@@ -42,7 +42,7 @@ export function fmtTime(value) {
 }
 export function fmtMoney(value) {
   const n = Number(value || 0)
-  return n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+  return n.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 export function fmtRelative(value) {
   if (!value) return '—'
@@ -948,7 +948,7 @@ export function ActionMenu({ items, label = 'More actions' }) {
 export function Modal({ open, title, subtitle, onClose, children, footer, size = 'lg' }) {
   useEffect(() => {
     if (!open) return undefined
-    const onKey = (e) => e.key === 'Escape' && onClose?.()
+    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose?.() }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [open, onClose])
@@ -983,6 +983,8 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [asking, setAsking] = useState(false)
   const submitting = useRef(false)
   const { team, partners } = useCrmRefs()
 
@@ -991,11 +993,14 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
       setValues(initial || {})
       setError('')
       setFieldErrors({})
+      setDirty(false)
+      setAsking(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   const set = (name, v) => {
+    setDirty(true)
     setValues((prev) => ({ ...prev, [name]: v }))
     setFieldErrors((prev) => {
       if (!prev[name]) return prev
@@ -1003,6 +1008,12 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
       delete next[name]
       return next
     })
+  }
+
+  function requestClose() {
+    if (saving) return
+    if (dirty) setAsking(true)
+    else onClose()
   }
 
   const blurName = (field, next) => {
@@ -1087,40 +1098,51 @@ export function FormModal({ open, title, subtitle, sections, initial, onSubmit, 
   }
 
   return (
-    <Modal
-      open={open}
-      title={title}
-      subtitle={subtitle}
-      onClose={onClose}
-      size={size}
-      footer={
-        <>
-          {error && <p className="mr-auto max-w-[60%] text-[13px] font-semibold text-warn" role="alert">{error}</p>}
-          {typeof extraFooter === 'function' ? extraFooter(values, run, saving) : extraFooter}
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button onClick={submit} disabled={saving}>{saving ? 'Saving…' : submitLabel}</Button>
-        </>
-      }
-    >
-      <form noValidate onSubmit={submit} className="space-y-5">
-        {sections.map((section, i) => {
-          const fields = section.fields.filter((f) => !f.show || f.show(values))
-          if (!fields.length) return null
-          return (
-            <section key={section.title || i}>
-              {section.title && <h3 className="m-0 mb-0.5 text-[12px] font-semibold text-brand-700">{section.title}</h3>}
-              {section.hint && <p className="m-0 mb-2 text-[12.5px] text-mist-700">{section.hint}</p>}
-              <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                {fields.map((field) => (
-                  <Field key={field.name} field={field} value={values[field.name]} values={values} error={fieldErrors[field.name]} onChange={(v) => set(field.name, v)} onBlur={(next) => blurName(field, next)} setFields={(patch) => setValues((prev) => ({ ...prev, ...patch }))} team={team} partners={partners} />
-                ))}
-              </div>
-            </section>
-          )
-        })}
-        <button type="submit" className="hidden" aria-hidden="true" tabIndex={-1} />
-      </form>
-    </Modal>
+    <>
+      <Modal
+        open={open}
+        title={title}
+        subtitle={subtitle}
+        onClose={asking ? () => setAsking(false) : requestClose}
+        size={size}
+        footer={
+          <>
+            {error && <p className="mr-auto max-w-[60%] text-[13px] font-semibold text-warn" role="alert">{error}</p>}
+            {typeof extraFooter === 'function' ? extraFooter(values, run, saving) : extraFooter}
+            <Button variant="secondary" onClick={requestClose}>Cancel</Button>
+            <Button onClick={submit} disabled={saving}>{saving ? 'Saving…' : submitLabel}</Button>
+          </>
+        }
+      >
+        <form noValidate onSubmit={submit} className="space-y-5">
+          {sections.map((section, i) => {
+            const fields = section.fields.filter((f) => !f.show || f.show(values))
+            if (!fields.length) return null
+            return (
+              <section key={section.title || i}>
+                {section.title && <h3 className="m-0 mb-0.5 text-[12px] font-semibold text-brand-700">{section.title}</h3>}
+                {section.hint && <p className="m-0 mb-2 text-[12.5px] text-mist-700">{section.hint}</p>}
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {fields.map((field) => (
+                    <Field key={field.name} field={field} value={values[field.name]} values={values} error={fieldErrors[field.name]} onChange={(v) => set(field.name, v)} onBlur={(next) => blurName(field, next)} setFields={(patch) => { setDirty(true); setValues((prev) => ({ ...prev, ...patch })) }} team={team} partners={partners} />
+                  ))}
+                </div>
+              </section>
+            )
+          })}
+          <button type="submit" className="hidden" aria-hidden="true" tabIndex={-1} />
+        </form>
+      </Modal>
+      <ConfirmModal
+        open={open && asking}
+        title="Discard changes?"
+        message="What you typed in this window will be lost."
+        confirmLabel="Discard changes"
+        danger={false}
+        onClose={() => setAsking(false)}
+        onConfirm={() => { setAsking(false); onClose() }}
+      />
+    </>
   )
 }
 
@@ -1360,16 +1382,16 @@ export function PatientPicker({ value, label, onChange, lifecycle }) {
 }
 
 /** Small prompt for a single reason / note (status changes, cancellations). */
-export function PromptModal({ open, title, label, required, confirmLabel = 'Confirm', onConfirm, onClose, options }) {
+export function PromptModal({ open, title, label, required, confirmLabel = 'Confirm', onConfirm, onClose, options, maxLength, initialValue = '', fileName = false }) {
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
     if (open) {
-      setValue('')
+      setValue(initialValue || '')
       setError('')
     }
-  }, [open])
+  }, [open, initialValue])
   return (
     <Modal
       open={open}
@@ -1384,7 +1406,15 @@ export function PromptModal({ open, title, label, required, confirmLabel = 'Conf
             disabled={busy}
             onClick={async () => {
               if (required && !value.trim()) {
-                setError('This is required.')
+                setError(fileName ? 'Enter a name.' : 'This is required.')
+                return
+              }
+              if (fileName && /[\\/:*?"<>|]/.test(value) || (fileName && [...value].some((c) => c.charCodeAt(0) < 32))) {
+                setError('A name cannot contain \\ / : * ? " < > |')
+                return
+              }
+              if (maxLength && value.trim().length > maxLength) {
+                setError(`This can be up to ${maxLength} characters.`)
                 return
               }
               setBusy(true)
@@ -1410,7 +1440,7 @@ export function PromptModal({ open, title, label, required, confirmLabel = 'Conf
             {options.map((o) => <option key={o} value={o}>{o}</option>)}
           </Select>
         ) : (
-          <textarea className={INPUT} rows={3} value={value} onChange={(e) => setValue(e.target.value)} />
+          <textarea className={INPUT} rows={3} maxLength={maxLength} value={value} onChange={(e) => setValue(e.target.value)} />
         )}
       </label>
     </Modal>

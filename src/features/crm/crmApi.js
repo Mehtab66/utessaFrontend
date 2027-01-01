@@ -1,5 +1,5 @@
 import { API_ROOT } from '../../shared/auth/practiceAddress'
-import { api } from '../../shared/api/client'
+import { api, reachError } from '../../shared/api/client'
 
 /* ─── Query helper ─────────────────────────────────────────────────────── */
 function qs(params = {}) {
@@ -21,12 +21,17 @@ export function notifyCrmCounts() {
 
 /** Multipart upload (the JSON client can't send files). */
 async function upload(path, form) {
-  const res = await fetch(`${API_ROOT}${path}`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'X-Requested-With': 'Utessa' },
-    body: form,
-  })
+  let res
+  try {
+    res = await fetch(`${API_ROOT}${path}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'X-Requested-With': 'Utessa' },
+      body: form,
+    })
+  } catch (err) {
+    throw reachError(err)
+  }
   const text = await res.text()
   const data = text ? JSON.parse(text) : null
   if (!res.ok) {
